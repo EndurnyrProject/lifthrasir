@@ -21,6 +21,8 @@ pub use crate::domain::skill_units::components::{SkillUnitCell, SkillUnitGroup};
 
 use bevy::prelude::*;
 
+pub(crate) const TATAMI_GAESHI: u32 = 527;
+
 /// Registers the skill-unit lifecycle systems. The lifecycle messages themselves
 /// are registered by `NetContractPlugin`.
 pub struct SkillUnitsPlugin;

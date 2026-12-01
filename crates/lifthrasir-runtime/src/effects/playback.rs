@@ -224,7 +224,19 @@ fn create_effect_layer_mesh() -> Mesh {
     mesh
 }
 
-type EffectInitQuery<'w, 's> = Query<'w, 's, (Entity, &'static mut ActiveEffect)>;
+/// Time to wait after the STR is ready before playing its first frame.
+#[derive(Component)]
+pub struct EffectStartDelay(pub Timer);
+
+type EffectInitQuery<'w, 's> = Query<
+    'w,
+    's,
+    (
+        Entity,
+        &'static mut ActiveEffect,
+        Option<&'static mut EffectStartDelay>,
+    ),
+>;
 
 /// Lazily create the per-layer child entities once the `LoadedEffectAsset` is
 /// available. Each layer is its own billboarded `Mesh3d` + `EffectMaterial`
@@ -233,13 +245,14 @@ type EffectInitQuery<'w, 's> = Query<'w, 's, (Entity, &'static mut ActiveEffect)
 /// `.str` finishes loading (async asset load).
 pub fn initialize_effect_layers(
     mut commands: Commands,
+    time: Res<Time>,
     asset_server: Res<AssetServer>,
     mut effects: EffectInitQuery,
     loaded: Res<Assets<LoadedEffectAsset>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<EffectMaterial>>,
 ) {
-    for (entity, mut effect) in &mut effects {
+    for (entity, mut effect, delay) in &mut effects {
         if effect.layers_initialized {
             continue;
         }
@@ -253,6 +266,10 @@ pub fn initialize_effect_layers(
             }
             continue;
         };
+
+        if delay.is_some_and(|mut delay| !delay.0.tick(time.delta()).is_finished()) {
+            continue;
+        }
 
         // The timer's fps/max_key live in the asset, which may not have been
         // loaded when the effect was spawned, so set them here once it is.
@@ -858,6 +875,35 @@ mod tests {
             .iter(app.world())
             .count();
         assert_eq!(layer_children, 3);
+    }
+
+    #[test]
+    fn delayed_effect_creates_no_layers_until_its_delay_elapses() {
+        let mut app = test_app();
+        app.add_systems(Update, initialize_effect_layers);
+        warm_up(&mut app);
+        let handle = app
+            .world_mut()
+            .resource_mut::<Assets<LoadedEffectAsset>>()
+            .add(stub_effect(1, 4));
+        let effect = spawn_effect(
+            &mut app.world_mut().commands(),
+            handle,
+            EffectAnchor::Position(Vec3::ZERO),
+            false,
+            Color::WHITE,
+            None,
+        );
+        app.world_mut()
+            .commands()
+            .entity(effect)
+            .insert(EffectStartDelay(Timer::from_seconds(0.25, TimerMode::Once)));
+        app.world_mut().flush();
+
+        advance(&mut app, 0.125);
+        assert!(app.world().get::<Children>(effect).is_none());
+        advance(&mut app, 0.125);
+        assert_eq!(app.world().get::<Children>(effect).unwrap().len(), 1);
     }
 
     #[test]

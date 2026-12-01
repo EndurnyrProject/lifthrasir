@@ -1096,6 +1096,60 @@ fn seeded_firewall_and_firepillar_are_cell_anchored_sprites() {
 }
 
 #[test]
+fn tatami_flips_once_on_each_placed_cell_above_its_terrain() {
+    use crate::domain::world::components::CurrentMapAltitude;
+    use crate::infrastructure::ro_formats::{GatCell, GatCellType, RoAltitude};
+    use lifthrasir_assets::loaders::RoAltitudeAsset;
+    use lifthrasir_runtime::effects::sprites::EffectSpriteOnce;
+
+    let mut app = test_app(seeded_catalog());
+    app.add_plugins(TransformPlugin)
+        .init_asset::<RoAltitudeAsset>();
+    let cells = (0..64 * 64)
+        .map(|index| GatCell {
+            height: [if index % 64 < 40 { 3.0 } else { -6.0 }; 4],
+            cell_type: GatCellType::WALKABLE,
+        })
+        .collect();
+    let map = app
+        .world_mut()
+        .resource_mut::<Assets<RoAltitudeAsset>>()
+        .add(RoAltitudeAsset {
+            altitude: RoAltitude {
+                version: "1.2".into(),
+                width: 64,
+                height: 64,
+                cells,
+            },
+        });
+    app.insert_resource(CurrentMapAltitude(map));
+    app.world_mut().write_message(SkillUnitSpawned {
+        group: group(
+            1,
+            527,
+            vec![cell(100, 39, 50, true), cell(101, 42, 50, true)],
+        ),
+    });
+    app.update();
+
+    let world = app.world_mut();
+    let mut positions = world
+        .query_filtered::<(&EffectSprite, &GlobalTransform), With<EffectSpriteOnce>>()
+        .iter(world)
+        .map(|(sprite, transform)| {
+            assert_eq!(sprite.path, "이팩트/다다미 뒤집기");
+            transform.translation()
+        })
+        .collect::<Vec<_>>();
+    positions.sort_by(|a, b| a.x.total_cmp(&b.x));
+    assert_eq!(positions.len(), 2);
+    assert_eq!((positions[0].x, positions[0].z), (195.0, -250.0));
+    assert_eq!((positions[1].x, positions[1].z), (210.0, -250.0));
+    assert!(positions[0].y > -3.0 && positions[1].y > 6.0);
+    assert_eq!(positions[1].y - positions[0].y, 9.0);
+}
+
+#[test]
 fn targetable_cell_registers_non_targetable_does_not() {
     let mut app = test_app(seeded_catalog());
     app.world_mut().write_message(SkillUnitSpawned {

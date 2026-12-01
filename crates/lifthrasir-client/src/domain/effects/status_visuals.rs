@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 use net_contract::events::{StatusEffectChanged, UnitEntered, UnitStateChanged};
 
+use super::mirror_image::MirrorImage;
 use crate::domain::entities::registry::EntityRegistry;
 use lifthrasir_assets::catalogs::effect::EffectCatalog;
 use lifthrasir_runtime::effects::EffectAnchor;
@@ -190,6 +191,10 @@ fn apply_body_state(
 const OPT3_EXPLOSIONSPIRITS: u32 = 8;
 const OPT3_STEELBODY: u32 = 16;
 const OPT3_BERSERK: u32 = 128;
+const OPT3_BUNSIN: u32 = 0x4000;
+
+/// Mirror Image's blue-violet tint, from roBrowserLegacy's EntityState.js.
+const BUNSIN_VIOLET: Color = Color::srgb(0.5, 0.5, 0.85);
 
 /// Fury and Berserk tint: an enraged red flush.
 const FURY_RED: Color = Color::srgb(1.0, 0.5, 0.42);
@@ -210,6 +215,7 @@ fn virtue_tint(virtue: u32) -> Option<Color> {
         (OPT3_EXPLOSIONSPIRITS, FURY_RED),
         (OPT3_STEELBODY, STEEL_GOLD),
         (OPT3_BERSERK, FURY_RED),
+        (OPT3_BUNSIN, BUNSIN_VIOLET),
     ]
     .into_iter()
     .filter(|(bit, _)| virtue & bit != 0)
@@ -256,6 +262,14 @@ pub fn virtue_visuals(
 }
 
 fn apply_virtue(commands: &mut Commands, entity: Entity, virtue: u32) {
+    if virtue & OPT3_BUNSIN != 0 {
+        commands
+            .entity(entity)
+            .insert_if_new(MirrorImage::default());
+    } else {
+        commands.entity(entity).remove::<MirrorImage>();
+    }
+
     match virtue_tint(virtue) {
         Some(color) => {
             commands.entity(entity).insert(Opt3Tint(color));
@@ -711,6 +725,32 @@ mod tests {
                 virtue,
             });
         app.update();
+    }
+
+    #[test]
+    fn mirror_image_tints_from_spawn_until_the_status_clears() {
+        let mut app = app();
+        let unit = app.world_mut().spawn_empty().id();
+        register(&mut app, 7, unit);
+        app.world_mut().write_message(UnitEntered {
+            gid: 7,
+            virtue: 0x4000,
+            ..entered_stub()
+        });
+        app.update();
+
+        assert_eq!(
+            app.world().get::<Opt3Tint>(unit),
+            Some(&Opt3Tint(Color::srgb(0.5, 0.5, 0.85)))
+        );
+        assert!(app.world().get::<MirrorImage>(unit).is_some());
+
+        emit_virtue(&mut app, 7, OPT3_STEELBODY);
+        assert!(app.world().get::<MirrorImage>(unit).is_none());
+        assert_eq!(
+            app.world().get::<Opt3Tint>(unit),
+            Some(&Opt3Tint(STEEL_GOLD))
+        );
     }
 
     #[test]

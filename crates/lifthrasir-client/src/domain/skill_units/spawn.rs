@@ -12,17 +12,21 @@ use lifthrasir_data::GroundAnchor;
 use net_contract::dto::{SkillUnitCellState, SkillUnitGroupState, SkillUnitPhase};
 use net_contract::events::{SkillUnitSnapshotReceived, SkillUnitSpawned};
 
+use crate::domain::effects::triggers::ground_world_position;
 use crate::domain::entities::character::components::core::Grounded;
 use crate::domain::entities::components::NetworkEntity;
 use crate::domain::entities::picking::{on_sprite_click, on_sprite_out, on_sprite_over};
 use crate::domain::entities::registry::EntityRegistry;
 use crate::domain::entities::types::ObjectType;
+use crate::domain::skill_units::TATAMI_GAESHI;
 use crate::domain::skill_units::components::{ScribbleMessage, SkillUnitCell, SkillUnitGroup};
 use crate::domain::skill_units::visuals::{
     ground_drift_sprite, spawn_effect_child, spawn_sprite_child,
 };
-use crate::domain::world::map_scoped::MapScoped;
-use lifthrasir_assets::catalogs::effect::EffectCatalog;
+use crate::domain::world::{components::CurrentMapAltitude, map_scoped::MapScoped};
+use lifthrasir_assets::{catalogs::effect::EffectCatalog, loaders::RoAltitudeAsset};
+use lifthrasir_runtime::effects::descriptor_tint;
+use lifthrasir_runtime::effects::sprites::{EffectSprite, EffectSpriteAction, EffectSpriteOnce};
 use lifthrasir_runtime::rendering::coordinates::spawn_coords_to_world_position;
 
 /// Half-extent of a targetable cell's click collider, matching the 5.0-unit
@@ -30,6 +34,9 @@ use lifthrasir_runtime::rendering::coordinates::spawn_coords_to_world_position;
 /// exactly one cell.
 const CELL_COLLIDER_HALF_SIZE: f32 = 2.5;
 const GROUND_DRIFT: u32 = 521;
+/// Native Tatami art is wider than a cell and its flat frame extends below the anchor.
+const TATAMI_SCALE: f32 = 0.4;
+const TATAMI_LIFT: f32 = 3.0;
 
 /// RO grid coordinates are non-negative; a negative wire value is malformed.
 /// Reject it (the caller warns and skips) rather than wrapping it into a bogus
@@ -55,6 +62,8 @@ pub fn spawn_skill_units(
     mut entity_registry: ResMut<EntityRegistry>,
     existing: Query<(Entity, &SkillUnitGroup)>,
     existing_cells: Query<&SkillUnitCell>,
+    map_altitude: Option<Res<CurrentMapAltitude>>,
+    altitude_assets: Option<Res<Assets<RoAltitudeAsset>>>,
 ) {
     if spawned.is_empty() && snapshots.is_empty() {
         return;
@@ -89,6 +98,8 @@ pub fn spawn_skill_units(
             catalog,
             &mut live_groups,
             &event.group,
+            map_altitude.as_deref(),
+            altitude_assets.as_deref(),
         );
     }
     for snapshot in snapshots.read() {
@@ -105,6 +116,8 @@ pub fn spawn_skill_units(
                 catalog,
                 &mut live_groups,
                 group,
+                map_altitude.as_deref(),
+                altitude_assets.as_deref(),
             );
         }
     }
@@ -132,6 +145,8 @@ fn spawn_group(
     catalog: Option<&EffectCatalog>,
     live_groups: &mut HashMap<u64, LiveGroup>,
     group: &SkillUnitGroupState,
+    map_altitude: Option<&CurrentMapAltitude>,
+    altitude_assets: Option<&Assets<RoAltitudeAsset>>,
 ) {
     if let Some(old_group) = live_groups.remove(&group.group_id) {
         despawn_group(commands, entity_registry, &old_group);
@@ -145,6 +160,12 @@ fn spawn_group(
         return;
     };
     let center = spawn_coords_to_world_position(cx, cy);
+    let tatami = (group.skill_id == TATAMI_GAESHI && group.phase == SkillUnitPhase::Active)
+        .then(|| catalog?.skill(TATAMI_GAESHI))
+        .flatten();
+    let center_height = tatami.map_or(0.0, |_| {
+        ground_world_position(cx, cy, map_altitude, altitude_assets).y
+    });
 
     let root = commands
         .spawn((
@@ -159,7 +180,7 @@ fn spawn_group(
                 created_tick: group.created_tick,
                 expires_tick: group.expires_tick,
             },
-            Transform::from_translation(center),
+            Transform::from_translation(center + Vec3::Y * center_height),
             Visibility::default(),
             // Snap the group to terrain height like any unit; cells inherit it.
             Grounded,
@@ -218,6 +239,24 @@ fn spawn_group(
                 .insert(ScribbleMessage(message.clone()));
         }
         cell_entities.push((cell_entity, cell));
+
+        if let Some(descriptor) = tatami
+            && let Some(stem) = descriptor.sprite_stem()
+        {
+            let height = ground_world_position(cell_x, cell_y, map_altitude, altitude_assets).y;
+            commands.spawn((
+                EffectSprite {
+                    path: stem.into(),
+                    tint: descriptor_tint(descriptor),
+                },
+                EffectSpriteOnce,
+                EffectSpriteAction(usize::from(cell_x > cx || cell_y < cy)),
+                Transform::from_xyz(0.0, height - center_height + TATAMI_LIFT, 0.0)
+                    .with_scale(Vec3::splat(TATAMI_SCALE)),
+                Visibility::default(),
+                ChildOf(cell_entity),
+            ));
+        }
     }
     live_groups.insert(group.group_id, live_group);
 

@@ -1,4 +1,5 @@
 use crate::core::GameState;
+use crate::domain::effects::mirror_image::mirror_afterimages;
 use crate::domain::effects::{
     PendingAilments, PendingBodyStates, PendingEffectStates, PendingSpiritSpheres, PendingVirtues,
     ailment_visuals, body_state_visuals, clear_pending_ailments, efst_auras, on_ground_skill,
@@ -6,6 +7,7 @@ use crate::domain::effects::{
     spirit_sphere_visuals, sync_curse_direction, virtue_visuals,
 };
 use crate::domain::system_sets::EntityLifecycleSystems;
+use bevy::camera::visibility::VisibilitySystems;
 use bevy::prelude::*;
 
 /// Client skill/status handlers; the binary owns shared playback composition.
@@ -45,11 +47,20 @@ impl Plugin for EffectsPlugin {
                         .after(lifthrasir_runtime::rendering::SpriteRenderingSystems::AnimationSync)
                         .before(lifthrasir_runtime::effects::sprites::spawn_effect_sprites),
                     body_state_visuals.after(EntityLifecycleSystems::Spawning),
-                    virtue_visuals.after(EntityLifecycleSystems::Spawning),
+                    virtue_visuals
+                        .after(EntityLifecycleSystems::Spawning)
+                        .before(lifthrasir_runtime::effects::overlays::apply_body_state_tint),
                     option_visuals.after(EntityLifecycleSystems::Spawning),
                     spirit_sphere_visuals.after(EntityLifecycleSystems::Spawning),
                     efst_auras.after(EntityLifecycleSystems::Spawning),
                 ),
+            )
+            .add_systems(
+                PostUpdate,
+                mirror_afterimages
+                    .after(bevy::transform::TransformSystems::Propagate)
+                    .after(VisibilitySystems::VisibilityPropagate)
+                    .before(VisibilitySystems::CheckVisibility),
             );
     }
 }

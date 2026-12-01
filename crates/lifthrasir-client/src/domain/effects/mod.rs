@@ -2,6 +2,7 @@ pub mod ailment_visuals;
 pub mod hallucination;
 pub mod level_up;
 pub mod map_effects;
+pub(crate) mod mirror_image;
 pub mod performance;
 pub mod spirit_spheres;
 pub mod status_visuals;

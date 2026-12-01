@@ -26,6 +26,7 @@ use crate::domain::combat::events::{DamageDisplayType, DisplayDamageNumber};
 use crate::domain::combat::systems::start_attack_animation;
 use crate::domain::entities::character::states::AnimationState;
 use crate::domain::entities::registry::EntityRegistry;
+use crate::domain::skill_units::TATAMI_GAESHI;
 use crate::domain::world::components::CurrentMapAltitude;
 use lifthrasir_assets::catalogs::{effect::EffectCatalog, shader_fx::ShaderFxCatalog};
 #[cfg(test)]
@@ -34,7 +35,7 @@ use lifthrasir_assets::loaders::RoAltitudeAsset;
 use lifthrasir_runtime::audio::events::PlaySkillSfx;
 use lifthrasir_runtime::effects::EffectAnchor;
 use lifthrasir_runtime::effects::events::PlayProceduralVfx;
-use lifthrasir_runtime::effects::playback::spawn_effect;
+use lifthrasir_runtime::effects::playback::{EffectStartDelay, spawn_effect};
 use lifthrasir_runtime::effects::sprites::spawn_effect_sprite_once;
 use lifthrasir_runtime::rendering::coordinates::spawn_coords_to_world_position;
 use net_contract::events::{
@@ -60,6 +61,7 @@ const VFX_BODY_HEIGHT: f32 = 9.0;
 /// Delay between successive damage numbers of a multi-hit skill (bolts, Napalm
 /// Beat), so `div` hits read as a sequence rather than one stacked total.
 const HIT_STAGGER_SECS: f32 = 0.15;
+const NJ_KOUENKA: u32 = 534;
 
 /// Sanity cap on hit count: no real skill exceeds ~10 hits, but a malformed or
 /// hostile `div` must never drive the allocation below.
@@ -477,6 +479,31 @@ pub fn on_skill_damage(
             None,
         );
 
+        // Aesir batches all Fire Petal hits in one packet. The first burst
+        // starts above; subsequent bursts follow the damage-number cadence.
+        if event.skill_id == NJ_KOUENKA
+            && !event.missed
+            && hit_count > 1
+            && let Some(effect) = load_effect(&ctx.asset_server, descriptor)
+        {
+            for i in 1..hit_count {
+                let burst = spawn_effect(
+                    &mut ctx.commands,
+                    effect.clone(),
+                    EffectAnchor::Entity(anchor),
+                    false,
+                    descriptor_tint(descriptor),
+                    None,
+                );
+                ctx.commands
+                    .entity(burst)
+                    .insert(EffectStartDelay(Timer::from_seconds(
+                        i as f32 * HIT_STAGGER_SECS,
+                        TimerMode::Once,
+                    )));
+            }
+        }
+
         play_procedural_sound(&mut ctx.sfx, shader_fx, descriptor, emitter);
         play_shake(&mut ctx.shake, descriptor);
         emit_procedural_vfx(
@@ -544,32 +571,34 @@ pub fn on_ground_skill(
         // A ground skill with no `Str` layer, or a repeating one whose visual
         // now belongs to the skill unit, has no spawned effect to anchor to, so
         // its sound anchors to the caster if present.
-        let ground_effect =
-            if descriptor.repeating || descriptor.placement != EffectPlacement::Ground {
-                None
-            } else {
-                let position = ground_world_position(
-                    event.x as u16,
-                    event.y as u16,
-                    map_altitude.as_deref(),
-                    altitude_assets.as_deref(),
-                );
-                spawn_sprite_once(
+        let ground_effect = if descriptor.repeating
+            || descriptor.placement != EffectPlacement::Ground
+            || event.skill_id == TATAMI_GAESHI
+        {
+            None
+        } else {
+            let position = ground_world_position(
+                event.x as u16,
+                event.y as u16,
+                map_altitude.as_deref(),
+                altitude_assets.as_deref(),
+            );
+            spawn_sprite_once(
+                &mut ctx.commands,
+                descriptor,
+                EffectAnchor::Position(position),
+            );
+            load_effect(&ctx.asset_server, descriptor).map(|effect| {
+                spawn_effect(
                     &mut ctx.commands,
-                    descriptor,
+                    effect,
                     EffectAnchor::Position(position),
-                );
-                load_effect(&ctx.asset_server, descriptor).map(|effect| {
-                    spawn_effect(
-                        &mut ctx.commands,
-                        effect,
-                        EffectAnchor::Position(position),
-                        false,
-                        descriptor_tint(descriptor),
-                        None,
-                    )
-                })
-            };
+                    false,
+                    descriptor_tint(descriptor),
+                    None,
+                )
+            })
+        };
 
         // Sound anchors to the caster when resolved: unit entities are the
         // exercised spatial-emitter path, and they outlive a short effect (a
@@ -790,6 +819,79 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn fire_petal_plays_one_staggered_native_burst_per_hit() {
+        let mut app = test_app();
+        app.add_systems(Update, on_skill_damage);
+        spawn_unit(&mut app, 100);
+        let target = spawn_unit(&mut app, 200);
+        app.world_mut().write_message(SkillDamageReceived {
+            skill_id: 534,
+            level: 3,
+            src_id: 100,
+            target_id: 200,
+            server_tick: 0,
+            damage: 300,
+            div: 3,
+            type_: 0,
+            src_delay: 100,
+            dst_delay: 100,
+            missed: false,
+        });
+        app.update();
+        let world = app.world_mut();
+        let mut delays: Vec<_> = world
+            .query_filtered::<(&EffectAnchor, Option<&EffectStartDelay>), With<ActiveEffect>>()
+            .iter(world)
+            .filter(|(anchor, _)| matches!(anchor, EffectAnchor::Entity(e) if *e == target))
+            .map(|(_, delay)| delay.map_or(0.0, |delay| delay.0.duration().as_secs_f32()))
+            .collect();
+        delays.sort_by(f32::total_cmp);
+        assert_eq!(delays, [0.0, 0.15, 0.3]);
+    }
+
+    #[test]
+    fn raging_fire_dragon_plays_on_the_primary_target_but_not_on_damage_ticks() {
+        let mut app = test_app();
+        app.add_systems(Update, (on_skill_effect, on_skill_damage));
+        spawn_unit(&mut app, 100);
+        let primary = spawn_unit(&mut app, 200);
+        spawn_unit(&mut app, 300);
+        app.world_mut().write_message(SkillEffectShown {
+            skill_id: 536,
+            level: 5,
+            src_id: 100,
+            target_id: 200,
+            result: 1,
+        });
+        app.world_mut().write_message(SkillDamageReceived {
+            skill_id: 536,
+            level: 5,
+            src_id: 100,
+            target_id: 300,
+            server_tick: 1,
+            damage: 120,
+            div: 1,
+            type_: 0,
+            src_delay: 0,
+            dst_delay: 0,
+            missed: false,
+        });
+        app.update();
+
+        let world = app.world_mut();
+        let anchor = world
+            .query_filtered::<&EffectAnchor, With<ActiveEffect>>()
+            .single(world)
+            .expect("only the effect event plays the dragon");
+        assert!(matches!(anchor, EffectAnchor::Entity(entity) if *entity == primary));
+        assert_eq!(
+            world.resource::<Messages<DisplayDamageNumber>>().len(),
+            1,
+            "suppressing duplicate VFX must not suppress field damage numbers"
+        );
     }
 
     #[test]

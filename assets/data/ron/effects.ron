@@ -70,7 +70,7 @@
 //     here.
 (
     // These skills receive both effect and damage events for the same cast.
-    skill_effect_only: [375], // PF_SOULBURN
+    skill_effect_only: [375, 536], // PF_SOULBURN, NJ_BAKUENRYU
     skill_presentation: {
         143: (motion: None), // NV_TRICKDEAD: EFST 29 owns the dead pose; a pose races it.
         50: (success_only: true), // TF_STEAL
@@ -111,6 +111,7 @@
         475: (success_only: true), // ST_PRESERVE
         476: (success_only: true), // ST_FULLSTRIP
         482: (success_only: true), // PF_DOUBLECASTING
+        532: (success_only: true), // NJ_BUNSINJYUTSU: Aesir reports whether the status started.
         // Twilight Alchemy brews on the spot: no attack swing, and the shown
         // effect still precedes a reported batch failure.
     },
@@ -2216,6 +2217,35 @@
         519: (visuals: [Sprite("이팩트/m_ef02")], sound: Some("effect/풀버스터.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // GS_FULLBUSTER (EF_M02)
         520: (visuals: [Sprite("이팩트/스프레드")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // GS_SPREADATTACK (EF_SPREADATTACK)
         521: (visuals: [], sound: None, placement: Ground, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // GS_GROUNDDRIFT: skill_units::ground_drift_sprite owns the five spheres.
+        // Ninja: roBrowserLegacy SkillEffect.js / EffectTable.js. The two
+        // passives (522, 533) have no cast feedback.
+        523: (visuals: [Shader("ninja_shuriken")], sound: Some("effect/닌자_던지기.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_SYURIKEN (EF_THROWITEM7)
+        524: (visuals: [Shader("ninja_kunai")], sound: Some("effect/닌자_던지기.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_KUNAI (EF_THROWITEM8)
+        525: (visuals: [Shader("ninja_huuma")], sound: Some("effect/닌자_던지기.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_HUUMA (EF_THROWITEM9)
+        526: (visuals: [Shader("ninja_zeny")], sound: Some("effect/닌자_던지기.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_ZENYNAGE (EF_THROWITEM10)
+        527: ( // NJ_TATAMIGAESHI (EF_TATAMI): the cast plays sound; each placed skill-unit cell flips one mat.
+            visuals: [Sprite("이팩트/다다미 뒤집기")],
+            sound: Some("effect/다다미뒤집기.wav"),
+            placement: Ground,
+            color: (1.0, 1.0, 1.0, 1.0),
+            repeating: false,
+        ),
+        528: (visuals: [Sprite("이팩트/안개베기")], sound: Some("effect/안개베기.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_KASUMIKIRI (EF_KASUMIKIRI)
+        529: (visuals: [], sound: None, placement: Ground, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_SHADOWJUMP: movement is the reference feedback.
+        530: (visuals: [Sprite("이팩트/그림자베기")], sound: Some("effect/그림자베기.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_KIRIKAGE (EF_KIRIKAGE)
+        531: (visuals: [], sound: None, placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_UTSUSEMI: no mapped cast art; status and evasion are separate.
+        532: (visuals: [], sound: None, placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_BUNSINJYUTSU: OPT3_BUNSIN owns the tint and attack afterimage.
+        534: (visuals: [Str("firehit.str")], sound: Some("effect/ef_firearrow1.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_KOUENKA (EF_KOUENKA): stagger the native flame ring per hit.
+        535: (visuals: [], sound: Some("effect/화염진.wav"), placement: Ground, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_KAENSIN: sound once; native flames live in skill_units.
+        536: (visuals: [Str("fire dragon.str")], sound: Some("effect/폭염룡.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_BAKUENRYU (EF_BAKU): Aesir sends one effect event, then field damage.
+        537: (visuals: [Str("freeze.str")], sound: Some("effect/ef_icearrow1.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_HYOUSENSOU (EF_HYOUSENSOU)
+        538: (visuals: [], sound: Some("effect/수둔.wav"), placement: Ground, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_SUITON: sound once; water lives in skill_units.
+        539: (visuals: [Str("icy.str")], sound: Some("effect/빙정락.wav"), placement: Ground, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_HYOUSYOURAKU (EF_HYOUSYOURAKU): one storm at placement, not per tick.
+        540: (visuals: [], sound: Some("effect/풍인.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_HUUJIN (EF_STIN4, sound-only)
+        541: (visuals: [Str("setsudan.str")], sound: Some("effect/ef_thunderstorm.wav"), placement: Ground, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_RAIGEKISAI (EF_THUNDERSTORM2): cell in renewal, caster's cell in pre-renewal.
+        542: (visuals: [Str("windhit1.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_KAMAITACHI: EF_STIN5 is undefined; use a retail wind hit.
+        543: (visuals: [Str("call_spirits.strfx.ron")], sound: None, placement: Caster, color: (0.85, 0.85, 1.0, 1.0), repeating: false), // NJ_NEN: approximate the cast flash; no mapped reference art.
+        544: (visuals: [Sprite("이팩트/일섬")], sound: Some("effect/일섬.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NJ_ISSEN (EF_ISSEN)
         1001: ( // KN_CHARGEATK (Charge Attack) -- hardcoded in the official
                 // client, no native STR; authored rush impact on the target.
                 // No dedicated wav in the GRF; generic effect hit sound.
@@ -2475,6 +2505,22 @@
         673: (visuals: [Str("cwound.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_CRITICALWOUND
     },
     skill_units: {
+        535: ( // NJ_KAENSIN (UNT_KAEN): one looping flame per surviving server cell.
+            ground_anchor: Footprint,
+            visuals: [Sprite("이팩트/화염진")],
+            sound: None,
+            placement: Ground,
+            color: (1.0, 1.0, 1.0, 1.0),
+            repeating: true,
+        ),
+        538: ( // NJ_SUITON (UNT_SUITON): EF_BOTTOM_SUITON has no mapped art; borrow Deluge's cell geometry.
+            ground_anchor: Footprint,
+            visuals: [Bespoke("sage_deluge")],
+            sound: None,
+            placement: Ground,
+            color: (1.0, 1.0, 1.0, 1.0),
+            repeating: true,
+        ),
         229: ( // AM_DEMONSTRATION -- EF_DEMONSTRATION (302), the retail flame-cluster
                // sprite roBrowserLegacy maps UNT_DEMONSTRATION to, looping on the cell.
             ground_anchor: Footprint,
@@ -3113,6 +3159,47 @@
                 texture: Some("data/texture/유저인터페이스/item/베넘나이프.bmp"),
                 aim: Some(225.0), // the icon's blade points down-left
             )),
+        ),
+        // EF_THROWITEM7–10: send the retail item art from caster to victim.
+        "ninja_shuriken": (
+            kind: 100,
+            primary: (1.0, 1.0, 1.0, 1.0),
+            secondary: (0.0, 0.0, 0.0, 0.0),
+            shape: (0.0, 0.0, 0.0, 1.0),
+            duration: 0.08,
+            scale: 6.0,
+            texture: Some("data/texture/유저인터페이스/item/수리검.bmp"),
+            travel: Some((speed: 150.0, scale: 6.0)),
+        ),
+        "ninja_kunai": (
+            kind: 100,
+            primary: (1.0, 1.0, 1.0, 1.0),
+            secondary: (0.0, 0.0, 0.0, 0.0),
+            shape: (0.0, 0.0, 0.0, 1.0),
+            duration: 0.08,
+            scale: 6.0,
+            texture: Some("data/texture/유저인터페이스/item/쿠나이_독.bmp"),
+            travel: Some((speed: 150.0, scale: 6.0, aim: Some(225.0))),
+        ),
+        "ninja_huuma": (
+            kind: 100,
+            primary: (1.0, 1.0, 1.0, 1.0),
+            secondary: (0.0, 0.0, 0.0, 0.0),
+            shape: (0.0, 0.0, 0.0, 1.0),
+            duration: 0.08,
+            scale: 8.0,
+            texture: Some("data/texture/유저인터페이스/item/풍마_뇌우.bmp"),
+            travel: Some((speed: 150.0, scale: 8.0)),
+        ),
+        "ninja_zeny": (
+            kind: 100,
+            primary: (1.0, 1.0, 1.0, 1.0),
+            secondary: (0.0, 0.0, 0.0, 0.0),
+            shape: (0.0, 0.0, 0.0, 1.0),
+            duration: 0.08,
+            scale: 4.0,
+            texture: Some("data/texture/effect/coin_a.bmp"),
+            travel: Some((speed: 150.0, scale: 4.0)),
         ),
         "soul_breaker": ( // EF_SOULBREAKER -- purpleslash.tga flies from the caster into the victim.
             kind: 100,
