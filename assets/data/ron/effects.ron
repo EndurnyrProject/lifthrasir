@@ -2181,6 +2181,41 @@
             color: (0.95, 1.0, 0.85, 1.0),
             repeating: false,
         ),
+        // Gunslinger: roBrowserLegacy SkillEffect.js / EffectTable.js. Native
+        // SPR/ACT sequences are one-shots; the server owns all ground lifetimes.
+        500: (visuals: [], sound: Some("effect/플립.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // GS_GLITTERING: flip sound; the coin count arrives separately.
+        501: (visuals: [Str("steal_coin.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // GS_FLING: borrowed coin flash; reference has no mapped effect.
+        502: (visuals: [Sprite("이팩트/트리플액션")], sound: Some("effect/트리플액션.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // GS_TRIPLEACTION (EF_TRIPLEACTION)
+        503: (visuals: [Str("불스아이.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // GS_BULLSEYE (EF_BULLSEYE)
+        // EF_MADNESS_BLUE/RED have no reference recipe. Use the existing
+        // short power-up flash, with the blue/red tint those ids specify.
+        504: (visuals: [Str("twohand.str")], sound: None, placement: Caster, color: (0.4, 0.65, 1.0, 1.0), repeating: false), // GS_MADNESSCANCEL (EF_MADNESS_BLUE)
+        505: (visuals: [Str("twohand.str")], sound: None, placement: Caster, color: (1.0, 0.45, 0.4, 1.0), repeating: false), // GS_ADJUSTMENT (EF_MADNESS_RED)
+        506: ( // GS_INCREASING: native completion STR and EF_AGIUP sound.
+            visuals: [Str("increasing_activity/increasing_activity/increasing_activity.str")],
+            sound: Some("effect/mon_폭기.wav"),
+            placement: Caster,
+            color: (1.0, 1.0, 1.0, 1.0),
+            repeating: false,
+        ),
+        507: (visuals: [Sprite("이팩트/매지컬불릿")], sound: Some("effect/매지컬블릿.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // GS_MAGICALBULLET: self in renewal, enemy in pre-renewal.
+        508: (visuals: [], sound: Some("effect/크래커.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // GS_CRACKER: sound-only; stun is separate.
+        512: (visuals: [Sprite("이팩트/트래킹")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // GS_TRACKING (EF_TRACKING); EF_TRACKCASTING is played at cast start.
+        513: (visuals: [], sound: Some("effect/디스암.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // GS_DISARM (EF_RG_COIN3, sound-only)
+        514: (visuals: [], sound: Some("effect/피어싱샷.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // GS_PIERCINGSHOT: EF_CHEMICAL4 is undefined; use the retail shot sound.
+        515: (visuals: [Sprite("이팩트/래피드샤워")], sound: Some("effect/래피드샤워.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // GS_RAPIDSHOWER (EF_RAPIDSHOWER)
+        516: ( // GS_DESPERADO (EF_DESPERADO): the invisible server field ticks damage; play once at placement.
+            visuals: [Sprite("이팩트/데스페라도")],
+            sound: Some("effect/데스페라도.wav"),
+            placement: Ground,
+            color: (1.0, 1.0, 1.0, 1.0),
+            repeating: false,
+        ),
+        517: (visuals: [Str("twohand.str")], sound: None, placement: Caster, color: (1.0, 0.45, 0.4, 1.0), repeating: false), // GS_GATLINGFEVER: shares EF_MADNESS_RED with Adjustment.
+        518: (visuals: [Str("ki_impact.strfx.ron")], sound: Some("effect/더스트샷.wav"), placement: Target, color: (1.0, 0.8, 0.55, 1.0), repeating: false), // GS_DUST: approximate EF_BASH3D5's hardcoded radial burst.
+        519: (visuals: [Sprite("이팩트/m_ef02")], sound: Some("effect/풀버스터.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // GS_FULLBUSTER (EF_M02)
+        520: (visuals: [Sprite("이팩트/스프레드")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // GS_SPREADATTACK (EF_SPREADATTACK)
+        521: (visuals: [], sound: None, placement: Ground, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // GS_GROUNDDRIFT: skill_units::ground_drift_sprite owns the five spheres.
         1001: ( // KN_CHARGEATK (Charge Attack) -- hardcoded in the official
                 // client, no native STR; authored rush impact on the target.
                 // No dedicated wav in the GRF; generic effect hit sound.
@@ -2704,6 +2739,7 @@
         ),
     },
     special: {
+        646: (visuals: [Str("트랙킹.str")], sound: None, placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // EF_TRACKCASTING
         568: (visuals: [Str("h_levelup.str")], placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // EF_HO_UP
         44: ( // EF_SMOKE — non-STR, procedural (rising/fading smoke column).
             visuals: [Bespoke("smoke")],

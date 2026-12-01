@@ -1460,6 +1460,60 @@ mod tests {
     }
 
     #[test]
+    fn desperado_plays_once_on_placement_even_without_a_hit() {
+        let mut app = test_app();
+        app.add_systems(Update, (on_ground_skill, on_skill_damage));
+        let caster = spawn_unit(&mut app, 100);
+        spawn_unit(&mut app, 200);
+
+        app.world_mut().write_message(GroundSkillPlaced {
+            skill_id: 516,
+            src_id: 100,
+            level: 10,
+            x: 40,
+            y: 50,
+            server_tick: 0,
+        });
+        app.update();
+        assert_eq!(
+            position_anchored(&mut app),
+            [spawn_coords_to_world_position(40, 50)]
+        );
+
+        app.world_mut().write_message(SkillDamageReceived {
+            skill_id: 516,
+            level: 10,
+            src_id: 100,
+            target_id: 200,
+            server_tick: 1,
+            damage: 120,
+            div: 1,
+            type_: 0,
+            src_delay: 0,
+            dst_delay: 0,
+            missed: false,
+        });
+        app.update();
+
+        let world = app.world_mut();
+        let (sprite, anchor) = world
+            .query_filtered::<(&EffectSprite, &EffectAnchor), With<EffectSpriteOnce>>()
+            .single(world)
+            .expect("one Desperado burst, unaffected by damage ticks");
+        assert_eq!(sprite.path, "이팩트/데스페라도");
+        assert!(
+            matches!(anchor, EffectAnchor::Position(p) if *p == spawn_coords_to_world_position(40, 50))
+        );
+        let sounds: Vec<_> = world
+            .resource_mut::<Messages<PlaySkillSfx>>()
+            .drain()
+            .collect();
+        assert_eq!(sounds.len(), 1);
+        assert_eq!(sounds[0].emitter, caster);
+        assert_eq!(sounds[0].sound, "effect/데스페라도.wav");
+    }
+
+    #[test]
     fn grand_cross_ground_event_spawns_one_effect_and_damage_ticks_add_nothing() {
         let mut app = test_app();
         app.add_systems(Update, (on_ground_skill, on_skill_damage));

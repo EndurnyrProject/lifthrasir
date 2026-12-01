@@ -10,7 +10,11 @@
 use crate::domain::combat::components::DeadEntity;
 use bevy::prelude::*;
 use bevy_auto_plugin::prelude::*;
+use lifthrasir_assets::catalogs::effect::EffectCatalog;
 use lifthrasir_runtime::audio::events::PlaySkillSfx;
+use lifthrasir_runtime::effects::{
+    EffectAnchor, descriptor_tint, load_effect, playback::spawn_effect,
+};
 use lifthrasir_runtime::rendering::coordinates::Direction;
 use moonshine_behavior::prelude::*;
 use net_contract::events::{CastCancelled, SkillCastStarted};
@@ -26,7 +30,11 @@ use {
 #[derive(Component, Debug, Clone)]
 pub struct CastTimer {
     pub timer: Timer,
+    effect: Option<Entity>,
 }
+
+const GS_TRACKING: u32 = 512;
+const EF_TRACKCASTING: u32 = 646;
 
 /// The reference client's generic cast-start chime, played for every timed cast.
 const CAST_START_SFX: &str = "effect/ef_beginspell.wav";
@@ -72,6 +80,7 @@ pub(crate) fn play_cast_pose(
     face_target(commands, transforms, caster, target);
     commands.entity(caster).insert(CastTimer {
         timer: Timer::from_seconds(CAST_POSE_SECS, TimerMode::Once),
+        effect: None,
     });
     if let Ok(mut behavior) = behaviors.get_mut(caster) {
         behavior.start(AnimationState::Casting);
@@ -90,6 +99,7 @@ pub fn start_cast_pose(
     mut behaviors: Query<BehaviorMut<AnimationState>>,
     transforms: Query<&Transform>,
     mut sfx: MessageWriter<PlaySkillSfx>,
+    assets: Option<(Res<EffectCatalog>, Res<AssetServer>)>,
 ) {
     for event in events.read() {
         if event.cast_time == 0 {
@@ -111,9 +121,24 @@ pub fn start_cast_pose(
             registry.get_entity(event.target_id),
         );
 
-        commands.entity(caster).insert(CastTimer {
-            timer: Timer::from_seconds(event.cast_time as f32 / 1000.0, TimerMode::Once),
-        });
+        let timer = Timer::from_seconds(event.cast_time as f32 / 1000.0, TimerMode::Once);
+        let effect = if event.skill_id == GS_TRACKING
+            && let Some((catalog, asset_server)) = &assets
+            && let Some(descriptor) = catalog.special(EF_TRACKCASTING)
+            && let Some(asset) = load_effect(asset_server, descriptor)
+        {
+            Some(spawn_effect(
+                &mut commands,
+                asset,
+                EffectAnchor::Entity(caster),
+                false,
+                descriptor_tint(descriptor),
+                Some(timer.clone()),
+            ))
+        } else {
+            None
+        };
+        commands.entity(caster).insert(CastTimer { timer, effect });
         if let Ok(mut behavior) = behaviors.get_mut(caster) {
             behavior.start(AnimationState::Casting);
         }
@@ -156,11 +181,17 @@ pub fn cancel_cast_pose(
     mut events: MessageReader<CastCancelled>,
     registry: Res<EntityRegistry>,
     mut behaviors: Query<BehaviorMut<AnimationState>>,
+    timers: Query<&CastTimer>,
 ) {
     for event in events.read() {
         let Some(entity) = registry.get_entity(event.gid) else {
             continue;
         };
+        if let Some(effect) = timers.get(entity).ok().and_then(|cast| cast.effect)
+            && let Ok(mut effect) = commands.get_entity(effect)
+        {
+            effect.try_despawn();
+        }
         commands.entity(entity).remove::<CastTimer>();
 
         if let Ok(mut behavior) = behaviors.get_mut(entity)
@@ -243,6 +274,39 @@ mod tests {
         assert_eq!(sfx.len(), 1);
         assert_eq!(sfx[0].emitter, caster);
         assert_eq!(sfx[0].sound, CAST_START_SFX);
+    }
+
+    #[test]
+    fn tracking_cast_plays_its_aiming_effect_until_cancelled() {
+        use lifthrasir_assets::effects::LoadedEffectAsset;
+        use lifthrasir_runtime::effects::ActiveEffect;
+
+        let mut app = cast_app();
+        app.add_plugins((
+            bevy::app::TaskPoolPlugin::default(),
+            bevy::asset::AssetPlugin::default(),
+        ))
+        .init_asset::<LoadedEffectAsset>();
+        let data =
+            ron::from_str(include_str!("../../../../../assets/data/ron/effects.ron")).unwrap();
+        app.insert_resource(EffectCatalog::build(&data).unwrap());
+        let caster = spawn_caster(&mut app, 7);
+        app.world_mut().write_message(SkillCastStarted {
+            skill_id: 512,
+            ..cast_started(7, 1000)
+        });
+        app.update();
+
+        let world = app.world_mut();
+        let (effect, anchor) = world
+            .query_filtered::<(Entity, &EffectAnchor), With<ActiveEffect>>()
+            .single(world)
+            .expect("Tracking uses its native aiming STR at cast start");
+        assert!(matches!(anchor, EffectAnchor::Entity(e) if *e == caster));
+
+        app.world_mut().write_message(CastCancelled { gid: 7 });
+        app.update();
+        assert!(app.world().get_entity(effect).is_err());
     }
 
     #[test]
