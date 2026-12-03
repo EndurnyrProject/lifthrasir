@@ -1,8 +1,8 @@
-//! The toast stack in the screen's lower right corner, after the
+//! The toast stack at the top center of the screen, after the
 //! `Announcements & Toasts` artboard.
 //!
 //! Any system raises a toast by writing a [`ShowToast`] message. At most
-//! [`MAX_TOASTS`] show at once, newest at the bottom; each drains its life bar and
+//! [`MAX_TOASTS`] show at once, newest at the top; each drains its life bar and
 //! leaves, and the stack holds still while the pointer is on it. [`feeds`] raises the
 //! toasts the game events call for.
 //!
@@ -148,7 +148,7 @@ impl Toasts {
     }
 }
 
-/// The corner the toasts stack in.
+/// The column the toasts stack in.
 #[derive(Component, Default, Clone)]
 struct ToastStack;
 
@@ -204,9 +204,11 @@ fn stack() -> impl Scene {
         ToastStack
         Node {
             position_type: PositionType::Absolute,
-            right: px(16),
-            bottom: px(16),
-            flex_direction: FlexDirection::ColumnReverse,
+            left: px(0),
+            top: px(16),
+            width: percent(100),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Center,
             row_gap: px(8),
         }
         GlobalZIndex(STACK_Z)
@@ -249,7 +251,7 @@ fn rebuild(
     for child in children.into_iter().flatten() {
         commands.entity(*child).despawn();
     }
-    // The stack grows upwards, so the newest toast is spawned first.
+    // The stack grows downwards from its newest toast, so it is spawned first.
     for toast in toasts.live.iter().rev() {
         commands
             .spawn_scene(scene::card(toast.id, &toast.show))
