@@ -17,6 +17,18 @@ use bevy_kira_audio::prelude::{SpatialAudioEmitter, SpatialAudioReceiver};
 use lifthrasir_runtime::rendering::coordinates::spawn_coords_to_world_position;
 use net_contract::state::UserSession;
 
+/// A status the server has not filled in yet. Levels and the weight limit start at
+/// zero, which the level-up banner and the zeny/weight toasts read as "still
+/// loading", so the values a hero logs in with are not announced as gains.
+fn unfilled_status() -> CharacterStatus {
+    CharacterStatus {
+        base_level: 0,
+        job_level: 0,
+        max_weight: 0,
+        ..default()
+    }
+}
+
 /// Completes the selected character entity when the first map has loaded.
 #[allow(clippy::too_many_arguments)]
 #[auto_add_system(
@@ -56,7 +68,7 @@ pub fn spawn_character_sprite_on_game_start(
     commands.entity(character_entity).insert((
         NetworkEntity::new(account_id, char_id, ObjectType::Pc),
         LocalPlayer,
-        CharacterStatus::default(),
+        unfilled_status(),
         EntityName::new(character.name.clone()),
         SpatialAudioReceiver,
         lifthrasir_runtime::audio::ContentAudioListener,
