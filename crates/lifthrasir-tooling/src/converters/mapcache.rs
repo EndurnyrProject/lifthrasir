@@ -5,6 +5,7 @@
 //! below the RSW water level become water cells.
 
 use crate::OperationReport;
+use crate::converters::resnametable;
 use crate::grf_vfs::AssetRead;
 use anyhow::Context;
 use flate2::Compression;
@@ -37,10 +38,7 @@ pub fn run(
     map_lists: &[PathBuf],
     out: &Path,
 ) -> anyhow::Result<OperationReport> {
-    let aliases = vfs
-        .read_asset("data/resnametable.txt")
-        .map(|table| parse_resnametable(vfs, &String::from_utf8_lossy(&table)))
-        .unwrap_or_default();
+    let aliases = parse_resnametable(vfs, &resnametable::read(vfs));
 
     let mut seen = HashSet::new();
     let mut names = Vec::new();
@@ -72,24 +70,11 @@ pub fn run(
 }
 
 /// Lowercased source file to the file it reads, for `.gat`/`.rsw` rows whose
-/// target exists. A target aliased by an earlier row resolves to that row's file.
+/// final target exists.
 fn parse_resnametable(vfs: &impl AssetRead, table: &str) -> HashMap<String, String> {
-    let mut aliases: HashMap<String, String> = HashMap::new();
-    for row in table.lines() {
-        let Some((src, rest)) = row.split_once('#') else {
-            continue;
-        };
-        let dst = rest.split('#').next().unwrap_or_default();
-        if src.is_empty() || dst.is_empty() || !(dst.contains(".gat") || dst.contains(".rsw")) {
-            continue;
-        }
-        let target = match aliases.get(&dst.to_ascii_lowercase()) {
-            Some(target) => target.clone(),
-            None if vfs.has_asset(&format!("data/{dst}")) => dst.to_string(),
-            None => continue,
-        };
-        aliases.insert(src.to_ascii_lowercase(), target);
-    }
+    let exists = |file: &str| vfs.has_asset(&format!("data/{file}"));
+    let mut aliases = resnametable::aliases(table, "gat", exists);
+    aliases.extend(resnametable::aliases(table, "rsw", exists));
     aliases
 }
 

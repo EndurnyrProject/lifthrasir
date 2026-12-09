@@ -66,6 +66,28 @@ pub struct AccessoryData {
     pub names: BTreeMap<u16, String>,
 }
 
+/// Map aliases from the retail `resnametable.txt`, as lowercase name stems.
+///
+/// A server map name in `maps` shows another map's converted glb, and one in
+/// `minimaps` shows another map's minimap. Names with no row show themselves.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MapAliasData {
+    pub maps: BTreeMap<String, String>,
+    pub minimaps: BTreeMap<String, String>,
+}
+
+impl MapAliasData {
+    /// The map whose glb `name` loads.
+    pub fn map<'a>(&'a self, name: &'a str) -> &'a str {
+        self.maps.get(name).map_or(name, String::as_str)
+    }
+
+    /// The map whose minimap `name` shows.
+    pub fn minimap<'a>(&'a self, name: &'a str) -> &'a str {
+        self.minimaps.get(name).map_or(name, String::as_str)
+    }
+}
+
 /// Weapon sprite/SFX metadata decoded from `weapontable.lub`.
 /// Keyed by `BTreeMap`/`BTreeSet` for stable, key-ordered RON diffs.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

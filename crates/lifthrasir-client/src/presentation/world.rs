@@ -1,6 +1,7 @@
 //! Client map selection, retained-scene policy and activation of neutral scene outcomes.
 
 use bevy::prelude::*;
+use lifthrasir_assets::catalogs::MapAliases;
 use lifthrasir_assets::loaders::RoAltitudeAsset;
 use lifthrasir_runtime::world::water::begin_water_loading;
 use lifthrasir_runtime::world::{
@@ -38,6 +39,7 @@ struct LoadedMapScene {
 
 pub(crate) fn register_client_world(app: &mut App) {
     app.register_type::<GltfMapLoader>()
+        .init_resource::<MapAliases>()
         .add_systems(
             Update,
             request_client_scene
@@ -63,22 +65,35 @@ pub(crate) fn register_client_world(app: &mut App) {
 fn fail_selected_scene_immediately(
     inserted: On<Insert<MapSceneStatus>>,
     selected: Option<Res<SelectedMapScene>>,
-    scenes: Query<(&GltfMapLoader, &MapSceneStatus, Has<LifMapLoadError>)>,
+    scenes: Query<(
+        &GltfMapLoader,
+        &MapSceneRequest,
+        &MapSceneStatus,
+        Has<LifMapLoadError>,
+    )>,
 ) {
     if selected.is_none_or(|selected| selected.0 != inserted.entity) {
         return;
     }
-    if let Ok((map, MapSceneStatus::Failed(error), decoded_error)) = scenes.get(inserted.entity) {
-        fail_client_map(map, error, decoded_error);
+    if let Ok((map, request, MapSceneStatus::Failed(error), decoded_error)) =
+        scenes.get(inserted.entity)
+    {
+        fail_client_map(map, request, error, decoded_error);
     }
 }
 
-fn fail_client_map(map: &GltfMapLoader, error: &str, decoded_error: bool) -> ! {
+/// `request` names the glb actually loaded, which `resnametable` may alias.
+fn fail_client_map(
+    map: &GltfMapLoader,
+    request: &MapSceneRequest,
+    error: &str,
+    decoded_error: bool,
+) -> ! {
     let name = &map.map_name;
     if decoded_error {
         panic!("map glb for '{name}' is unusable: {error}");
     }
-    panic!("failed to load map glb 'maps/{name}/{name}.glb': {error}");
+    panic!("failed to load map glb '{}': {error}", request.path);
 }
 
 pub(crate) fn register_client_prop_inputs(app: &mut App) {
@@ -109,6 +124,7 @@ fn request_client_scene(
     mut commands: Commands,
     selected: Option<Res<SelectedMapScene>>,
     retained: Option<Res<LoadedMapScene>>,
+    aliases: Res<MapAliases>,
     mut requests: Query<&mut MapRequestLoader, Without<GltfMapLoader>>,
 ) {
     let Some(selected) = selected else {
@@ -121,7 +137,8 @@ fn request_client_scene(
         return;
     }
     let map_name = request.map_name.trim_end_matches(".gat").to_lowercase();
-    let path = format!("ro://maps/{map_name}/{map_name}.glb");
+    let glb = aliases.map(&map_name);
+    let path = format!("ro://maps/{glb}/{glb}.glb");
     let mut entity = commands.entity(selected.0);
     if let Some(retained) = retained
         && retained.handle.path == path
@@ -156,6 +173,7 @@ type ActivationScenes<'w, 's> = Query<
     's,
     (
         &'static GltfMapLoader,
+        &'static MapSceneRequest,
         &'static MapSceneStatus,
         Option<&'static LifMapData>,
         Option<&'static LifMapLoadError>,
@@ -173,11 +191,11 @@ pub(crate) fn activate_selected_scene(
     let Some(selected) = selected else {
         return;
     };
-    let Ok((map, status, data, decode_error, activated)) = scenes.get(selected.0) else {
+    let Ok((map, request, status, data, decode_error, activated)) = scenes.get(selected.0) else {
         return;
     };
     if let MapSceneStatus::Failed(error) = status {
-        fail_client_map(map, error, decode_error.is_some());
+        fail_client_map(map, request, error, decode_error.is_some());
     }
     if activated || *status != MapSceneStatus::Ready {
         return;

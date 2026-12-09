@@ -417,6 +417,28 @@ mod tests {
     }
 
     #[test]
+    fn an_aliased_map_loads_its_target_glb_under_the_server_name() {
+        let root = stage_map("mini_map", "mini_map.glb");
+        let mut app = map_app(&root);
+        app.insert_resource(lifthrasir_assets::catalogs::MapAliases(
+            lifthrasir_data::MapAliasData {
+                maps: [("new_1-1".to_string(), "mini_map".to_string())].into(),
+                ..default()
+            },
+        ));
+        let entity = request_map(&mut app, "new_1-1.gat");
+        app.update();
+        wait_for_scene(&mut app, entity);
+
+        let world = app.world();
+        assert_eq!(
+            world.get::<MapSceneRequest>(entity).unwrap().path,
+            "ro://maps/mini_map/mini_map.glb"
+        );
+        assert_eq!(world.get::<MapData>(entity).unwrap().name, "new_1-1");
+    }
+
+    #[test]
     #[should_panic(expected = "maps/prontera/prontera.glb")]
     fn a_map_without_a_glb_panics_with_the_expected_path() {
         let root = stage_map("mini_map", "mini_map.glb");

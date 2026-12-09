@@ -12,6 +12,7 @@ pub mod model;
 pub mod props;
 pub mod quest;
 pub mod random_option;
+pub(crate) mod resnametable;
 pub mod skill;
 pub mod status_icon;
 pub mod weapon;

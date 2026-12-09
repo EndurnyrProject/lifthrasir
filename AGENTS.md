@@ -137,6 +137,11 @@ Consequences worth knowing before changing map code:
   rewrite the GAT heights under it with this rule.
 - **Props resolve only to `.glb`.** Conversion fails loudly on a prop it could
   not convert, so a written map glb is loadable by construction.
+- **Map aliases come from retail `resnametable.txt`.** `convert-maps` writes
+  `maps/aliases.ron` (server map name to the map whose glb/minimap it shows,
+  e.g. `new_1-1` to `new_zone01`) and skips maps the table shadows. The client
+  resolves only the glb and minimap paths through it; BGM, display names,
+  quests and `MapData.name` keep the server name.
 - Adding a map feature means extending the **converter schema**
   (`crates/lifthrasir-data/src/lif.rs`) and the glb writer, not adding a runtime
   parser. Bump `lif::MAP_FORMAT_VERSION` for map schema changes and

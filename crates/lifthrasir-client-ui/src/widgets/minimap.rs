@@ -3,6 +3,7 @@
 
 use bevy::asset::LoadState;
 use bevy::prelude::*;
+use lifthrasir_assets::catalogs::MapAliases;
 use lifthrasir_assets::paths::{minimap_path, quest_mark_icon_path};
 use lifthrasir_client::core::state::GameState;
 use lifthrasir_client::domain::entities::markers::LocalPlayer;
@@ -285,6 +286,7 @@ impl Plugin for MinimapPlugin {
 /// again.
 fn sync_minimap_image(
     map_query: Query<&MapData>,
+    aliases: Option<Res<MapAliases>>,
     asset_server: Res<AssetServer>,
     mut minimap_state: ResMut<MinimapState>,
     mut image_query: Query<(&mut ImageNode, &mut Visibility), With<MinimapImage>>,
@@ -301,7 +303,10 @@ fn sync_minimap_image(
         minimap_state.name = map.name.clone();
         minimap_state.width = map.width;
         minimap_state.height = map.height;
-        minimap_state.handle = Some(asset_server.load(minimap_path(&map.name)));
+        let minimap = aliases
+            .as_ref()
+            .map_or(map.name.as_str(), |a| a.minimap(&map.name));
+        minimap_state.handle = Some(asset_server.load(minimap_path(minimap)));
     }
 
     let Some(handle) = minimap_state.handle.clone() else {
@@ -838,6 +843,37 @@ mod tests {
             .single(app.world())
             .unwrap();
         assert_eq!(node.image, cached);
+    }
+
+    #[test]
+    fn an_aliased_map_shows_its_target_minimap() {
+        use bevy::asset::{AssetApp, AssetPlugin};
+        use lifthrasir_assets::source::{CompositeAssetSource, register_ro_asset_source};
+        use std::sync::{Arc, RwLock};
+
+        let mut app = App::new();
+        register_ro_asset_source(&mut app, Arc::new(RwLock::new(CompositeAssetSource::new())));
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<Image>()
+            .init_resource::<MinimapState>()
+            .insert_resource(MapAliases(lifthrasir_data::MapAliasData {
+                minimaps: [("new_1-1".to_string(), "new_zone01".to_string())].into(),
+                ..default()
+            }))
+            .add_systems(Update, sync_minimap_image);
+        app.world_mut().spawn(MapData {
+            name: "new_1-1".to_string(),
+            width: 100,
+            height: 100,
+        });
+        app.world_mut()
+            .spawn((MinimapImage, ImageNode::default(), Visibility::default()));
+        app.update();
+
+        let state = app.world().resource::<MinimapState>();
+        assert_eq!(state.name, "new_1-1");
+        let path = state.handle.as_ref().unwrap().path().unwrap().to_string();
+        assert!(path.ends_with("map/new_zone01.bmp"), "{path}");
     }
 
     #[test]

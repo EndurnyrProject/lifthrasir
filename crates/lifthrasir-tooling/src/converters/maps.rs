@@ -1,14 +1,21 @@
 use crate::converters::map;
 use crate::converters::model::{ModelCache, TexturePool};
-use crate::grf_vfs::{GrfVfs, PhysicalAsset, effective_entries, normalize_path};
+use crate::converters::resnametable;
+use crate::grf_vfs::{AssetRead, GrfVfs, PhysicalAsset, effective_entries, normalize_path};
 use crate::{BatchFailure, Diagnostic, DiagnosticLevel, OperationReport, Progress};
+use anyhow::Context;
+use lifthrasir_data::MapAliasData;
 use rayon::prelude::*;
-use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// A map needs all three of these to be convertible.
 const REQUIRED_EXTENSIONS: [&str; 3] = ["rsw", "gnd", "gat"];
+/// Where `resnametable.txt` minimap rows live, under `data\texture\`.
+const MINIMAP_DIR: &str = "유저인터페이스\\map\\";
+/// The alias catalog the client reads as `ro://maps/aliases.ron`.
+const ALIASES_FILE: &str = "aliases.ron";
 
 pub fn run(
     vfs: &GrfVfs,
@@ -19,11 +26,20 @@ pub fn run(
     progress: &(dyn Fn(Progress<'_>) + Sync),
 ) -> anyhow::Result<OperationReport> {
     let assets: Vec<_> = vfs.physical_assets().collect();
-    let inventory = map_inventory(&assets);
+    let mut inventory = map_inventory(&assets);
+    let aliases = map_aliases(vfs, &resnametable::read(vfs), &inventory.convertible);
+    // The client never loads a map that resnametable sends elsewhere.
+    let total_found = inventory.convertible.len();
+    inventory
+        .convertible
+        .retain(|map_name| !aliases.maps.contains_key(map_name));
+    let shadowed = total_found - inventory.convertible.len();
+    let aliases_path = write_aliases(out_dir, &aliases)?;
 
     // Everything a long run has to say goes to the host sink as it happens: a
     // collected batch stays silent until the end, which looks hung.
     let mut report = OperationReport::default();
+    report.outputs.push(aliases_path);
     let total = inventory.convertible.len();
     let skipped: Vec<_> = inventory
         .incomplete
@@ -95,11 +111,59 @@ pub fn run(
     report.diagnostics.extend(pool.diagnostics());
     report.diagnostics.extend(ground_pool.diagnostics());
     report.info(format!(
-        "maps: {converted} converted, {} failed, {} skipped",
+        "maps: {converted} converted, {} failed, {} skipped, {shadowed} shadowed by resnametable",
         failures.len(),
         inventory.incomplete.len()
     ));
+    report.info(format!(
+        "{ALIASES_FILE}: {} map and {} minimap aliases",
+        aliases.maps.len(),
+        aliases.minimaps.len()
+    ));
     report.finish(failures)
+}
+
+/// What `resnametable.txt` makes the client show in place of a map: another
+/// map's glb, for rows whose target converts in this run, and another map's
+/// minimap.
+///
+/// NOTE: retail aliases each map file on its own, and six `ordeal_*` maps take
+/// their gnd from a different map than their rsw. A glb follows the rsw row;
+/// give such maps their own glb if their ground ever looks wrong.
+fn map_aliases(vfs: &impl AssetRead, table: &str, convertible: &[String]) -> MapAliasData {
+    let maps = resnametable::aliases(table, "rsw", |file| {
+        file.strip_suffix(".rsw")
+            .is_some_and(|map_name| convertible.iter().any(|c| c == map_name))
+    });
+    let minimaps = resnametable::aliases(table, "bmp", |file| {
+        vfs.has_asset(&format!("data/texture/{file}"))
+    });
+    MapAliasData {
+        maps: stems(maps, ""),
+        minimaps: stems(minimaps, MINIMAP_DIR),
+    }
+}
+
+/// `<dir><name>.<ext>` rows as name to name, without rows that alias a map to itself.
+fn stems(files: HashMap<String, String>, dir: &str) -> BTreeMap<String, String> {
+    let stem = |file: &str| {
+        let name = file.strip_prefix(dir)?.rsplit_once('.')?.0;
+        (!name.contains('\\')).then(|| name.to_string())
+    };
+    files
+        .iter()
+        .filter_map(|(src, dst)| Some((stem(src)?, stem(dst)?)))
+        .filter(|(src, dst)| src != dst)
+        .collect()
+}
+
+fn write_aliases(out_dir: &Path, aliases: &MapAliasData) -> anyhow::Result<PathBuf> {
+    let path = out_dir.join(ALIASES_FILE);
+    let ron = ron::ser::to_string_pretty(aliases, ron::ser::PrettyConfig::default())?;
+    std::fs::create_dir_all(out_dir)
+        .and_then(|()| std::fs::write(&path, ron))
+        .with_context(|| format!("writing map aliases: {}", path.display()))?;
+    Ok(path)
 }
 
 /// What one map reported, which a partial failure keeps alongside its errors.
@@ -180,6 +244,7 @@ fn map_source(path: &str) -> Option<(String, &'static str)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::converters::model::fixtures::FakeVfs;
     use crate::grf_vfs::PhysicalAsset;
     use ro_formats::grf::GrfEntry;
     use std::path::PathBuf;
@@ -259,5 +324,31 @@ mod tests {
 
         assert!(inventory.convertible.is_empty());
         assert!(inventory.incomplete.is_empty());
+    }
+
+    #[test]
+    fn aliases_point_at_converted_maps_and_existing_minimaps() {
+        let vfs = FakeVfs::with(&[("data/texture/유저인터페이스/map/new_zone01.bmp", Vec::new())]);
+        let table = "new_1-1.rsw#new_zone01.rsw#\r\n\
+            tra_fild03.rsw#tra_fild02.rsw#\r\n\
+            prontera.rsw#prontera.rsw#\r\n\
+            ghost.rsw#incomplete.rsw#\r\n\
+            유저인터페이스\\map\\new_1-1.bmp#유저인터페이스\\map\\new_zone01.bmp#\r\n\
+            유저인터페이스\\map\\ghost.bmp#유저인터페이스\\map\\missing.bmp#\r\n";
+        let convertible = ["new_zone01", "prontera", "tra_fild02", "tra_fild03"].map(String::from);
+
+        let aliases = map_aliases(&vfs, table, &convertible);
+
+        assert_eq!(
+            aliases.maps,
+            BTreeMap::from([
+                ("new_1-1".to_string(), "new_zone01".to_string()),
+                ("tra_fild03".to_string(), "tra_fild02".to_string()),
+            ])
+        );
+        assert_eq!(
+            aliases.minimaps,
+            BTreeMap::from([("new_1-1".to_string(), "new_zone01".to_string())])
+        );
     }
 }
