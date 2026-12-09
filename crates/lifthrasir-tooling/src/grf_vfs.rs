@@ -46,6 +46,11 @@ pub(crate) fn first_hit(sources: &[impl GrfReadable], logical: &str) -> Option<V
 /// against an in-memory source instead of the retail GRFs.
 pub trait AssetRead {
     fn read_asset(&self, logical_path: &str) -> Option<Vec<u8>>;
+
+    /// Whether `logical_path` exists, without decompressing it.
+    fn has_asset(&self, logical_path: &str) -> bool {
+        self.read_asset(logical_path).is_some()
+    }
 }
 
 struct GrfSource {
@@ -76,6 +81,13 @@ pub struct GrfVfs {
 impl AssetRead for GrfVfs {
     fn read_asset(&self, logical_path: &str) -> Option<Vec<u8>> {
         self.read(logical_path)
+    }
+
+    fn has_asset(&self, logical_path: &str) -> bool {
+        let key = normalize_path(logical_path).to_ascii_lowercase();
+        self.sources
+            .iter()
+            .any(|s| s.grf.entry_map.contains_key(&key))
     }
 }
 

@@ -6,6 +6,7 @@ pub mod item;
 pub mod job;
 pub mod ktx2_out;
 pub mod map;
+pub mod mapcache;
 pub mod maps;
 pub mod model;
 pub mod props;

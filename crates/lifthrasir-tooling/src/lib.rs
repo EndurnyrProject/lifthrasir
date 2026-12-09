@@ -16,7 +16,7 @@ pub use report::{
 pub use config::LoaderConfig;
 pub use converters::model::corpus::{CorpusReport, PreflightReport};
 pub use grf_vfs::{AssetRead, GrfVfs};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub fn convert_catalogs(
     only: Option<&str>,
@@ -97,6 +97,16 @@ pub fn convert_gr2(
     selected: Option<&str>,
 ) -> anyhow::Result<OperationReport> {
     converters::gr2::run(source, out, selected)
+}
+
+/// Writes the server map cache (rAthena `map_cache.dat` layout) for the maps
+/// named in `map_lists`.
+pub fn export_mapcache(
+    source: &GrfVfs,
+    map_lists: &[PathBuf],
+    out: &Path,
+) -> anyhow::Result<OperationReport> {
+    converters::mapcache::run(source, map_lists, out)
 }
 
 pub fn extract_corpus(source: &GrfVfs, extracted_root: &Path) -> anyhow::Result<usize> {

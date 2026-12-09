@@ -5562,6 +5562,7 @@ dependencies = [
  "blake3",
  "ctt",
  "encoding_rs",
+ "flate2",
  "gag",
  "glam 0.33.5",
  "gltf",

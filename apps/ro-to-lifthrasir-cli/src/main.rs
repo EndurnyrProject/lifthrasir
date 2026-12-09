@@ -70,6 +70,16 @@ enum Command {
         #[command(subcommand)]
         action: ModelCorpusCommand,
     },
+    /// Write the server map cache (rAthena `map_cache.dat` layout) from the GRFs
+    ExportMapcache {
+        #[arg(long, default_value = "assets/convert.toml")]
+        loader: PathBuf,
+        /// Map list in rAthena `db/map_index.txt` format (repeatable, read in order)
+        #[arg(long = "map-list", required = true)]
+        map_lists: Vec<PathBuf>,
+        #[arg(long)]
+        out: PathBuf,
+    },
     GenProto {
         #[arg(long)]
         src: PathBuf,
@@ -231,6 +241,15 @@ fn main() -> anyhow::Result<()> {
                 &out,
                 model.as_deref(),
             ))?;
+        }
+        Command::ExportMapcache {
+            loader,
+            map_lists,
+            out,
+        } => {
+            let config = LoaderConfig::from_path(&loader)?;
+            let vfs = GrfVfs::open(&config.grfs_by_priority())?;
+            present(lifthrasir_tooling::export_mapcache(&vfs, &map_lists, &out))?;
         }
         Command::ModelCorpus { action } => match action {
             ModelCorpusCommand::Extract { loader, out } => {
