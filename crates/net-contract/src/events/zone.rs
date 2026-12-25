@@ -421,6 +421,8 @@ pub enum SkillCastFailureReason {
     InsufficientSp,
     InsufficientZeny,
     NoAmmo,
+    /// Too few bullets, grenades or shells, for a skill or a plain gun attack.
+    NeedMoreAmmo,
     OnCooldown,
     InvalidTarget,
     NotLearned,
@@ -437,6 +439,12 @@ pub enum SkillCastFailureReason {
     NeedEquipment,
     /// A basic action was refused; `detail` is 1 for an emote, 2 for sitting down.
     BasicSkillLevel,
+    /// Too few coins; `detail` is the number required.
+    Coins,
+    /// Full Strip on a target whose whole equipment is chemically protected.
+    FullyProtected,
+    /// A production skill lacked materials or room, or its attempt failed.
+    ProductionFailed,
     Failed,
 }
 
@@ -446,7 +454,7 @@ pub enum SkillCastFailureReason {
 pub struct SkillCastFailed {
     pub skill_id: u32,
     pub reason: SkillCastFailureReason,
-    /// Required sphere count for `Spirits`, item id for `NeedEquipment`, refused action for
+    /// Required count for `Spirits` and `Coins`, item id for `NeedEquipment`, refused action for
     /// `BasicSkillLevel`, otherwise zero.
     pub detail: u32,
 }

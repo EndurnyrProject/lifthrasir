@@ -28,5 +28,16 @@ pub enum GameplayNoticeKind {
     MapCannotMemo,
     MapCannotUseSkill,
     NoFreeInventorySlot,
+    /// The blessings Battle Chant (Gospel) can give a party member.
+    GospelCleanse,
+    GospelStatusImmunity,
+    GospelMaxHp,
+    GospelMaxSp,
+    GospelAllStats,
+    GospelHolyWeapon,
+    GospelHolyArmor,
+    GospelDef,
+    GospelAtk,
+    GospelHitFlee,
     Unknown(i32),
 }

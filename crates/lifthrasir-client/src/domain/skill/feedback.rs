@@ -18,7 +18,9 @@ fn cast_failure_message(
         }
         SkillCastFailureReason::InsufficientSp => "You do not have enough SP.",
         SkillCastFailureReason::InsufficientZeny => "You do not have enough zeny.",
-        SkillCastFailureReason::NoAmmo => "You need ammunition to cast this skill.",
+        // Also the answer to a plain bow attack without arrows.
+        SkillCastFailureReason::NoAmmo => "You do not have the ammunition for this.",
+        SkillCastFailureReason::NeedMoreAmmo => "You do not have enough ammunition.",
         SkillCastFailureReason::OnCooldown => "This skill is still on cooldown.",
         SkillCastFailureReason::InvalidTarget => "You cannot cast this skill on that target.",
         SkillCastFailureReason::NotLearned => "You have not learned this skill.",
@@ -51,6 +53,17 @@ fn cast_failure_message(
             "You need Basic Skill level 3 to sit down."
         }
         SkillCastFailureReason::BasicSkillLevel => "Your Basic Skill level is too low.",
+        SkillCastFailureReason::Coins if detail > 0 => {
+            return format!("You need {detail} coins to cast this skill.");
+        }
+        SkillCastFailureReason::Coins => "You do not have enough coins.",
+        SkillCastFailureReason::FullyProtected => {
+            "The target's equipment is fully protected and cannot be stripped."
+        }
+        // The server sends one reason for all three.
+        SkillCastFailureReason::ProductionFailed => {
+            "The item could not be made: missing materials, no room for it, or a failed attempt."
+        }
         SkillCastFailureReason::Failed => "The skill failed.",
         SkillCastFailureReason::Unspecified => "The skill cast failed.",
     }
@@ -190,6 +203,20 @@ pub fn report_gameplay_feedback(
             Notice::NoFreeInventorySlot => {
                 "^FF0000No free inventory slot for this item.^000000".into()
             }
+            Notice::GospelCleanse => "Battle Chant: all negative statuses removed.".into(),
+            Notice::GospelStatusImmunity => "Battle Chant: you are immune to all statuses.".into(),
+            Notice::GospelMaxHp => "Battle Chant: Max HP +100%.".into(),
+            Notice::GospelMaxSp => "Battle Chant: Max SP +100%.".into(),
+            Notice::GospelAllStats => "Battle Chant: all stats +20.".into(),
+            Notice::GospelHolyWeapon => {
+                "Battle Chant: your weapon is enchanted with the Holy element.".into()
+            }
+            Notice::GospelHolyArmor => {
+                "Battle Chant: your armor is enchanted with the Holy element.".into()
+            }
+            Notice::GospelDef => "Battle Chant: DEF +25%.".into(),
+            Notice::GospelAtk => "Battle Chant: ATK +100%.".into(),
+            Notice::GospelHitFlee => "Battle Chant: HIT and Flee +50.".into(),
             Notice::Unknown(code) => format!("Server notice (code {code})."),
         };
         chat.write(ChatNotice {
@@ -468,6 +495,14 @@ mod tests {
             messages[0].message,
             "You need item #1201 equipped to cast this skill."
         );
+    }
+
+    #[test]
+    fn coin_shortfall_names_the_required_count() {
+        let message = |detail| cast_failure_message(SkillCastFailureReason::Coins, detail, None);
+
+        assert_eq!(message(5), "You need 5 coins to cast this skill.");
+        assert_eq!(message(0), "You do not have enough coins.");
     }
 
     #[test]

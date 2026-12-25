@@ -97,9 +97,8 @@ pub fn skill_cast_failed(f: net::SkillCastFailed) -> SkillCastFailed {
         net::SkillCastFailureReason::MissingCatalyst => SkillCastFailureReason::MissingCatalyst,
         net::SkillCastFailureReason::InsufficientSp => SkillCastFailureReason::InsufficientSp,
         net::SkillCastFailureReason::InsufficientZeny => SkillCastFailureReason::InsufficientZeny,
-        net::SkillCastFailureReason::NoAmmo | net::SkillCastFailureReason::NeedMoreBullet => {
-            SkillCastFailureReason::NoAmmo
-        }
+        net::SkillCastFailureReason::NoAmmo => SkillCastFailureReason::NoAmmo,
+        net::SkillCastFailureReason::NeedMoreBullet => SkillCastFailureReason::NeedMoreAmmo,
         net::SkillCastFailureReason::OnCooldown => SkillCastFailureReason::OnCooldown,
         net::SkillCastFailureReason::InvalidTarget => SkillCastFailureReason::InvalidTarget,
         net::SkillCastFailureReason::NotLearned => SkillCastFailureReason::NotLearned,
@@ -114,10 +113,10 @@ pub fn skill_cast_failed(f: net::SkillCastFailed) -> SkillCastFailed {
         net::SkillCastFailureReason::Spirits => SkillCastFailureReason::Spirits,
         net::SkillCastFailureReason::Cart => SkillCastFailureReason::Cart,
         net::SkillCastFailureReason::NeedEquipment => SkillCastFailureReason::NeedEquipment,
-        net::SkillCastFailureReason::Failed
-        | net::SkillCastFailureReason::FullstripCoated
-        | net::SkillCastFailureReason::StuffInsufficient
-        | net::SkillCastFailureReason::Coins => SkillCastFailureReason::Failed,
+        net::SkillCastFailureReason::Failed => SkillCastFailureReason::Failed,
+        net::SkillCastFailureReason::FullstripCoated => SkillCastFailureReason::FullyProtected,
+        net::SkillCastFailureReason::StuffInsufficient => SkillCastFailureReason::ProductionFailed,
+        net::SkillCastFailureReason::Coins => SkillCastFailureReason::Coins,
         net::SkillCastFailureReason::BasicSkillLevel => SkillCastFailureReason::BasicSkillLevel,
     };
 
@@ -308,6 +307,26 @@ mod tests {
 
             assert_eq!(hit.level_display, expected);
             assert_eq!(effect.level_display, expected);
+        }
+    }
+
+    #[test]
+    fn similar_cast_failures_keep_distinct_reasons() {
+        use SkillCastFailureReason as Reason;
+        use net::SkillCastFailureReason as Wire;
+        for (wire, expected) in [
+            (Wire::NoAmmo, Reason::NoAmmo),
+            (Wire::NeedMoreBullet, Reason::NeedMoreAmmo),
+            (Wire::Failed, Reason::Failed),
+            (Wire::FullstripCoated, Reason::FullyProtected),
+            (Wire::StuffInsufficient, Reason::ProductionFailed),
+            (Wire::Coins, Reason::Coins),
+        ] {
+            let failed = skill_cast_failed(net::SkillCastFailed {
+                reason: wire as i32,
+                ..Default::default()
+            });
+            assert_eq!(failed.reason, expected);
         }
     }
 

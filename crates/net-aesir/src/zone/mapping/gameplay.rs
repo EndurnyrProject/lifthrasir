@@ -62,19 +62,17 @@ pub fn gameplay_notice(notice: net::SystemNotice) -> Option<GameplayNoticeReceiv
         Ok(Wire::MapCantMemo) => GameplayNoticeKind::MapCannotMemo,
         Ok(Wire::MapCantUseSkill) => GameplayNoticeKind::MapCannotUseSkill,
         Ok(Wire::CantGetItemBecauseCount) => GameplayNoticeKind::NoFreeInventorySlot,
-        Ok(
-            Wire::GospelCleanse
-            | Wire::GospelStatusImmunity
-            | Wire::GospelMaxHp
-            | Wire::GospelMaxSp
-            | Wire::GospelAllStats
-            | Wire::GospelHolyWeapon
-            | Wire::GospelHolyArmor
-            | Wire::GospelDef
-            | Wire::GospelAtk
-            | Wire::GospelHitFlee,
-        )
-        | Err(_) => GameplayNoticeKind::Unknown(notice.id),
+        Ok(Wire::GospelCleanse) => GameplayNoticeKind::GospelCleanse,
+        Ok(Wire::GospelStatusImmunity) => GameplayNoticeKind::GospelStatusImmunity,
+        Ok(Wire::GospelMaxHp) => GameplayNoticeKind::GospelMaxHp,
+        Ok(Wire::GospelMaxSp) => GameplayNoticeKind::GospelMaxSp,
+        Ok(Wire::GospelAllStats) => GameplayNoticeKind::GospelAllStats,
+        Ok(Wire::GospelHolyWeapon) => GameplayNoticeKind::GospelHolyWeapon,
+        Ok(Wire::GospelHolyArmor) => GameplayNoticeKind::GospelHolyArmor,
+        Ok(Wire::GospelDef) => GameplayNoticeKind::GospelDef,
+        Ok(Wire::GospelAtk) => GameplayNoticeKind::GospelAtk,
+        Ok(Wire::GospelHitFlee) => GameplayNoticeKind::GospelHitFlee,
+        Err(_) => GameplayNoticeKind::Unknown(notice.id),
     };
     Some(GameplayNoticeReceived { kind })
 }
@@ -82,6 +80,30 @@ pub fn gameplay_notice(notice: net::SystemNotice) -> Option<GameplayNoticeReceiv
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn battle_chant_notices_keep_their_blessing() {
+        use GameplayNoticeKind as Notice;
+        let kinds: Vec<_> = (8..=17)
+            .filter_map(|id| gameplay_notice(net::SystemNotice { id }))
+            .map(|notice| notice.kind)
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                Notice::GospelCleanse,
+                Notice::GospelStatusImmunity,
+                Notice::GospelMaxHp,
+                Notice::GospelMaxSp,
+                Notice::GospelAllStats,
+                Notice::GospelHolyWeapon,
+                Notice::GospelHolyArmor,
+                Notice::GospelDef,
+                Notice::GospelAtk,
+                Notice::GospelHitFlee,
+            ]
+        );
+    }
 
     #[test]
     fn malformed_offers_never_become_self_casts() {
