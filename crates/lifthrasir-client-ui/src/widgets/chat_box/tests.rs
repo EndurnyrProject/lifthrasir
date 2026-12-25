@@ -4,7 +4,9 @@ use bevy::scene::ScenePlugin;
 use bevy::text::EditableText;
 use bevy::ui_widgets::TextInput;
 use lifthrasir_client::domain::emote::EmoteRequested;
-use net_contract::commands::{ChatSent, GmCommandSent, MemoRequested, MountPeco};
+use net_contract::commands::{
+    ChatSent, DoridoriRequested, GmCommandSent, MemoRequested, MountPeco,
+};
 use net_contract::dto::{CHAT_LINK_MARK, ChatChannel, NavigationTarget};
 use net_contract::events::ZoneInventoryItem;
 
@@ -306,6 +308,7 @@ fn input_messages(app: &mut App) {
         .add_message::<ChatSent>()
         .add_message::<GmCommandSent>()
         .add_message::<MemoRequested>()
+        .add_message::<DoridoriRequested>()
         .add_message::<ChatNotice>()
         .add_message::<PartySlashSubmitted>()
         .add_message::<TradeSlashSubmitted>()
@@ -677,6 +680,18 @@ fn memo_takes_no_argument() {
     let (app, _) = submit("/memo prontera");
     assert!(sent::<MemoRequested>(&app).is_empty());
     assert_eq!(sent::<ChatNotice>(&app)[0].message, "Usage: /memo");
+}
+
+#[test]
+fn doridori_takes_no_argument() {
+    let (app, _) = submit("/doridori");
+    assert_eq!(sent::<DoridoriRequested>(&app).len(), 1);
+    assert!(sent::<ChatSent>(&app).is_empty());
+    assert!(sent::<ChatNotice>(&app).is_empty());
+
+    let (app, _) = submit("/doridori now");
+    assert!(sent::<DoridoriRequested>(&app).is_empty());
+    assert_eq!(sent::<ChatNotice>(&app)[0].message, "Usage: /doridori");
 }
 
 #[test]

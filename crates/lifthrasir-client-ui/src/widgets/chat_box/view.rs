@@ -329,7 +329,7 @@ const fn command(name: &'static str, args: &'static str, about: &'static str) ->
 }
 
 /// The commands the chat input runs. Emote aliases also work and are not listed.
-pub(super) const COMMANDS: [Command; 11] = [
+pub(super) const COMMANDS: [Command; 12] = [
     command("/w", "<name> <message>", "Whisper a hero"),
     command("/pcreate", "<name>", "Create a party"),
     command("/pinvite", "<name>", "Invite a hero to your party"),
@@ -341,6 +341,7 @@ pub(super) const COMMANDS: [Command; 11] = [
     command("/navi", "<map> [x y]", "Plot a route on the minimap"),
     command("/mount", "", "Mount your Peco Peco"),
     command("/unmount", "", "Dismount"),
+    command("/doridori", "", "Boost your next resting SP recovery"),
 ];
 
 /// The commands a draft could still become: it starts with `/` and has no

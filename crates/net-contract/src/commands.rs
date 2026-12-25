@@ -157,6 +157,12 @@ pub struct EmoteSent {
 #[auto_add_message(plugin = crate::NetContractPlugin)]
 pub struct MemoRequested;
 
+/// Ask for the `/doridori` bonus: the next skill SP recovery is doubled. The server
+/// decides who gets it and sends no reply.
+#[derive(Message, Debug, Clone, Copy)]
+#[auto_add_message(plugin = crate::NetContractPlugin)]
+pub struct DoridoriRequested;
+
 /// Close the current NPC shop without submitting a deal.
 #[derive(Message, Debug, Clone, Copy)]
 #[auto_add_message(plugin = crate::NetContractPlugin)]

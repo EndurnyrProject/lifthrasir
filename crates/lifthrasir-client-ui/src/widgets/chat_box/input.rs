@@ -5,7 +5,9 @@ use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::*;
 use bevy::text::EditableText;
 use lifthrasir_client::domain::emote::EmoteRequested;
-use net_contract::commands::{ChatSent, GmCommandSent, MemoRequested, MountPeco};
+use net_contract::commands::{
+    ChatSent, DoridoriRequested, GmCommandSent, MemoRequested, MountPeco,
+};
 use net_contract::events::ChatNotice;
 
 use super::view::{Command, Outgoing, Scope, bind_links, matching_commands, route};
@@ -29,6 +31,7 @@ pub(crate) struct ChatInputWriters<'w> {
     navi: MessageWriter<'w, NaviSlash>,
     guild: MessageWriter<'w, GuildSlashSubmitted>,
     memo: MessageWriter<'w, MemoRequested>,
+    doridori: MessageWriter<'w, DoridoriRequested>,
     feedback: MessageWriter<'w, ChatNotice>,
 }
 
@@ -72,8 +75,12 @@ impl ChatInputWriters<'_> {
             self.memo.write(MemoRequested);
             return;
         }
-        if command == "/memo" {
-            self.refuse("Usage: /memo");
+        if line == "/doridori" {
+            self.doridori.write(DoridoriRequested);
+            return;
+        }
+        if matches!(command, "/memo" | "/doridori") {
+            self.refuse(format!("Usage: {command}"));
             return;
         }
         self.refuse(format!(

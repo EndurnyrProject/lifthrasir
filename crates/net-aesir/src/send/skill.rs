@@ -1,11 +1,13 @@
 use bevy::prelude::*;
 use bevy_auto_plugin::prelude::auto_add_system;
 use bevy_quinnet::client::{QuinnetClient, client_connected};
-use net_contract::commands::{GroundSkillCastRequested, MemoRequested, SkillCastRequested};
+use net_contract::commands::{
+    DoridoriRequested, GroundSkillCastRequested, MemoRequested, SkillCastRequested,
+};
 
 use crate::channels::GAMEPLAY;
 use crate::envelope::Body;
-use crate::proto::aesir::net::{GroundSkillCast, MemoRequest, SkillCast};
+use crate::proto::aesir::net::{DoridoriRequest, GroundSkillCast, MemoRequest, SkillCast};
 use crate::zone::{QuicZoneState, ZonePhase};
 
 fn skill_cast_body(c: &SkillCastRequested) -> Body {
@@ -88,6 +90,28 @@ pub fn send_memo_requests(
     for _ in events.read() {
         if let Err(error) = zone.send(&mut client, GAMEPLAY, memo_body()) {
             error!("failed to send MemoRequest: {error}");
+        }
+    }
+}
+
+#[auto_add_system(
+    plugin = crate::AesirNetPlugin,
+    schedule = Update,
+    config(run_if = client_connected)
+)]
+pub fn send_doridori_requests(
+    mut events: MessageReader<DoridoriRequested>,
+    mut client: ResMut<QuinnetClient>,
+    mut zone: ResMut<QuicZoneState>,
+) {
+    if zone.phase != ZonePhase::Playing {
+        events.clear();
+        return;
+    }
+    for _ in events.read() {
+        let body = Body::DoridoriRequest(DoridoriRequest {});
+        if let Err(error) = zone.send(&mut client, GAMEPLAY, body) {
+            error!("failed to send DoridoriRequest: {error}");
         }
     }
 }
