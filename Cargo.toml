@@ -24,7 +24,7 @@ edition = "2024"
 
 [workspace.dependencies]
 anyhow = "1.0"
-bevy = { version = "0.20.0", features = [
+bevy = { version = "0.20.1", features = [
     "bmp",
     "bevy_settings",
     "custom_cursor",
@@ -33,19 +33,17 @@ bevy = { version = "0.20.0", features = [
     "mesh_picking",
 ] }
 bevy_auto_plugin = "0.12"
-bevy_brp_extras = "0.23.0"
+bevy_brp_extras = "0.24.1"
 bevy_common_assets = "0.18"
 bevy_egui = "0.43"
-bevy_feathers = "0.20.0"
-# Pinned to PR #81 (branch bevy0p20) until a Bevy 0.20 release ships.
-bevy_framepace = { git = "https://github.com/martinfrances107/bevy_framepace", rev = "a6e0e7cd57d5" }
+bevy_feathers = "0.20.1"
+bevy_framepace = "0.23.0"
 # Keep only 3d: Hanabi's 2d path also draws world effects through the UI Camera2d.
-# Pinned to main (PR #576 merged, Bevy 0.20) until 0.20 releases.
-bevy_hanabi = { git = "https://github.com/djeedai/bevy_hanabi", rev = "77630ff1eed8", default-features = false, features = [
+bevy_hanabi = { version = "0.20.0", default-features = false, features = [
     "3d",
 ] }
 bevy_kira_audio = { version = "0.27", features = ["mp3", "wav", "ogg"] }
-bevy_quinnet = "0.22.0"
+bevy_quinnet = "0.24.0"
 clap = { version = "4.6", features = ["derive"] }
 encoding_rs = "0.8.35"
 glam = "0.33"
@@ -68,7 +66,7 @@ moonshine-tag = "0.6"
 prost = "0.14"
 prost-build = "0.14"
 regex = "1.13"
-rfd = { version = "0.17", default-features = false, features = ["xdg-portal"] }
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 ron = "0.12"
 secrecy = { version = "0.10", features = ["serde"] }
 serde = { version = "1.0", features = ["derive"] }
