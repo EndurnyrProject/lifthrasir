@@ -13,8 +13,7 @@ use net_contract::events::{
 };
 
 /// Drains the persistent skill-unit lifecycle (Storm Gust groups, Ice Wall
-/// cells, ...) into domain events. `EstimationResult` (tag 159) is out of
-/// scope and left undecoded.
+/// cells, ...) into domain events.
 #[auto_add_system(
     plugin = crate::AesirNetPlugin,
     schedule = Update,

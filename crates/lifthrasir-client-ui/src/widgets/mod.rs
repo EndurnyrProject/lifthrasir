@@ -31,6 +31,7 @@ pub mod party;
 pub mod player_context_menu;
 pub mod pushcart_window;
 pub mod quest_ledger;
+pub mod sense_window;
 pub mod settings_window;
 pub mod shop_window;
 pub mod skill_menu;
@@ -78,6 +79,7 @@ impl Plugin for InGameHudPlugin {
         app.add_plugins(skill_menu::SkillMenuPlugin);
         app.add_plugins(skill_text_input::SkillTextInputPlugin);
         app.add_plugins(navigation::NavigationUiPlugin);
+        app.add_plugins(sense_window::SenseWindowPlugin);
         app.add_plugins(skill_target_toast::SkillTargetToastPlugin);
         app.add_plugins(cutin::CutinPlugin);
         app.add_plugins(toasts::ToastsPlugin);

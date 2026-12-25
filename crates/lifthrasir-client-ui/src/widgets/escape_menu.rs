@@ -28,6 +28,7 @@ use crate::screens::shared::{
 use crate::widgets::card_compounding::ActiveCardPicker;
 use crate::widgets::info_modal::InfoModalRoot;
 use crate::widgets::npc_dialog::ActiveNpcDialog;
+use crate::widgets::sense_window::SenseWindow;
 use crate::widgets::settings_window::{SettingsUi, SettingsWindowRoot};
 use crate::widgets::shop_window::ShopSession;
 use crate::widgets::skill_menu::ActiveSkillMenu;
@@ -259,12 +260,13 @@ fn on_escape_button(
 }
 
 /// Escape closes the settings window if it is up, else backs out of the prompt, else
-/// opens or closes the menu.
+/// closes the menu, else closes the Sense window, else opens the menu.
 fn toggle_escape_menu(
     keys: Res<ButtonInput<KeyCode>>,
     blockers: EscapeBlockers,
     hero: Hero,
     map: Option<Res<MapSpawnContext>>,
+    sense: Query<Entity, With<SenseWindow>>,
     mut menu: EscapeActions,
 ) {
     if !keys.just_pressed(KeyCode::Escape) || blockers.active() {
@@ -282,6 +284,10 @@ fn toggle_escape_menu(
     }
     if !menu.roots.is_empty() {
         menu.close();
+        return;
+    }
+    if let Ok(window) = sense.single() {
+        menu.commands.entity(window).despawn();
         return;
     }
     let who = hero
@@ -628,6 +634,18 @@ mod tests {
             Some(&Visibility::Hidden)
         );
         assert_eq!(count::<EscapeMenuRoot>(&mut app), 0);
+    }
+
+    #[test]
+    fn escape_closes_the_sense_window_before_opening_the_menu() {
+        let mut app = test_app();
+        app.world_mut().spawn(SenseWindow);
+        press(&mut app, KeyCode::Escape);
+        assert_eq!(count::<SenseWindow>(&mut app), 0);
+        assert_eq!(count::<EscapeMenuRoot>(&mut app), 0);
+
+        press(&mut app, KeyCode::Escape);
+        assert_eq!(count::<EscapeMenuRoot>(&mut app), 1);
     }
 
     #[test]

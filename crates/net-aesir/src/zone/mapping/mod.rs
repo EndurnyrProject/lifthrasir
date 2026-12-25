@@ -10,6 +10,7 @@ pub mod guild;
 pub mod handshake;
 pub mod homunculus;
 pub mod inventory;
+pub mod monster_sense;
 pub mod mount;
 pub mod movement;
 pub mod navigation;
