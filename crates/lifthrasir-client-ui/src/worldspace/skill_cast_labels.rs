@@ -12,7 +12,9 @@ use lifthrasir_assets::catalogs::skill::registry::SkillCatalog;
 use lifthrasir_client::domain::entities::EntityRegistry;
 use lifthrasir_ui::theme::ro_dark;
 use lifthrasir_ui::widgets::chrome::{chrome_text, ignore_picking};
-use net_contract::events::{SkillCastStarted, SkillDamageReceived, SkillEffectShown};
+use net_contract::events::{
+    SkillCastStarted, SkillDamageReceived, SkillEffectShown, SkillLevelDisplay,
+};
 
 use crate::worldspace::{WorldAnchor, WorldOverlaySystems, raised_root, world_bar};
 
@@ -146,7 +148,8 @@ fn spawn_cast_labels(
 
 /// Instant skills send no casting packet, so show a brief label when their effect
 /// or damage lands instead. Skips casters that already have a label: a timed
-/// cast in progress must not sprout a duplicate on completion.
+/// cast in progress must not sprout a duplicate on completion. Also skips uses the
+/// server shows without a level, such as autocasts and Hiding.
 fn spawn_instant_labels(
     mut damage: MessageReader<SkillDamageReceived>,
     mut effects: MessageReader<SkillEffectShown>,
@@ -158,10 +161,15 @@ fn spawn_instant_labels(
     let mut labelled: HashSet<Entity> = existing.iter().map(|anchor| anchor.target).collect();
     let uses = damage
         .read()
-        .map(|d| (d.src_id, d.skill_id))
-        .chain(effects.read().map(|e| (e.src_id, e.skill_id)));
+        .map(|d| (d.src_id, d.skill_id, d.level_display))
+        .chain(
+            effects
+                .read()
+                .map(|e| (e.src_id, e.skill_id, e.level_display)),
+        )
+        .filter(|(.., display)| *display == SkillLevelDisplay::Level);
 
-    for (src_id, skill_id) in uses {
+    for (src_id, skill_id, _) in uses {
         let Some(target) = registry.get_entity(src_id) else {
             continue;
         };
@@ -272,6 +280,7 @@ mod tests {
                 src_delay: 0,
                 dst_delay: 0,
                 missed: false,
+                level_display: SkillLevelDisplay::Level,
             });
         }
         app.update();
@@ -283,6 +292,32 @@ mod tests {
             fills, 0,
             "an instant skill has no cast to show progress for"
         );
+    }
+
+    #[test]
+    fn skills_shown_without_a_level_are_not_named() {
+        let mut app = app();
+        caster(&mut app, 7);
+        let effect = |level_display| SkillEffectShown {
+            skill_id: 51,
+            level: 1,
+            src_id: 7,
+            target_id: 7,
+            result: 1,
+            level_display,
+        };
+
+        app.world_mut()
+            .write_message(effect(SkillLevelDisplay::Unleveled));
+        app.world_mut()
+            .write_message(effect(SkillLevelDisplay::NoAnimation));
+        app.update();
+        assert_eq!(label_count(&mut app), 0);
+
+        app.world_mut()
+            .write_message(effect(SkillLevelDisplay::Level));
+        app.update();
+        assert_eq!(label_count(&mut app), 1);
     }
 
     #[test]

@@ -2,7 +2,8 @@ use crate::proto::aesir::net;
 use net_contract::events::{
     CastCancelled, DamageReceived, GroundSkillPlaced, KnockedBack, LearnSkillResultReceived,
     SkillCastFailed, SkillCastFailureReason, SkillCastStarted, SkillCooldownSet,
-    SkillDamageReceived, SkillEffectShown, SkillListReceived, SpecialEffectShown, ZoneSkillInfo,
+    SkillDamageReceived, SkillEffectShown, SkillLevelDisplay, SkillListReceived,
+    SpecialEffectShown, ZoneSkillInfo,
 };
 
 pub fn damage_dealt(d: net::DamageDealt) -> DamageReceived {
@@ -40,6 +41,14 @@ pub fn skill_casting(s: net::SkillCasting) -> SkillCastStarted {
     }
 }
 
+fn skill_level_display(display: i32) -> SkillLevelDisplay {
+    match net::SkillLevelDisplay::try_from(display).unwrap_or(net::SkillLevelDisplay::Level) {
+        net::SkillLevelDisplay::Level => SkillLevelDisplay::Level,
+        net::SkillLevelDisplay::Unleveled => SkillLevelDisplay::Unleveled,
+        net::SkillLevelDisplay::NoAnimation => SkillLevelDisplay::NoAnimation,
+    }
+}
+
 pub fn skill_damage(s: net::SkillDamage) -> SkillDamageReceived {
     SkillDamageReceived {
         skill_id: s.skill_id,
@@ -53,6 +62,7 @@ pub fn skill_damage(s: net::SkillDamage) -> SkillDamageReceived {
         src_delay: s.src_delay,
         dst_delay: s.dst_delay,
         missed: s.missed,
+        level_display: skill_level_display(s.level_display),
     }
 }
 
@@ -63,6 +73,7 @@ pub fn skill_effect(s: net::SkillEffect) -> SkillEffectShown {
         src_id: s.src_id,
         target_id: s.target_id,
         result: s.result,
+        level_display: skill_level_display(s.level_display),
     }
 }
 
@@ -270,6 +281,34 @@ mod tests {
         });
 
         assert_eq!(received.damage, SkillDamageReceived::MOTION_ONLY);
+    }
+
+    #[test]
+    fn skill_hits_and_effects_keep_their_level_display() {
+        for (wire, expected) in [
+            (net::SkillLevelDisplay::Level, SkillLevelDisplay::Level),
+            (
+                net::SkillLevelDisplay::Unleveled,
+                SkillLevelDisplay::Unleveled,
+            ),
+            (
+                net::SkillLevelDisplay::NoAnimation,
+                SkillLevelDisplay::NoAnimation,
+            ),
+        ] {
+            let level_display = wire as i32;
+            let hit = skill_damage(net::SkillDamage {
+                level_display,
+                ..Default::default()
+            });
+            let effect = skill_effect(net::SkillEffect {
+                level_display,
+                ..Default::default()
+            });
+
+            assert_eq!(hit.level_display, expected);
+            assert_eq!(effect.level_display, expected);
+        }
     }
 
     #[test]

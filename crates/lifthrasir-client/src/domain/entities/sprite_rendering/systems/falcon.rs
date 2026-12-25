@@ -146,7 +146,7 @@ fn apply_falcon_state(
 #[cfg(test)]
 mod tests {
     use net_contract::events::{
-        SkillDamageReceived, SkillEffectShown, UnitEntered, UnitStateChanged,
+        SkillDamageReceived, SkillEffectShown, SkillLevelDisplay, UnitEntered, UnitStateChanged,
     };
 
     use super::*;
@@ -322,6 +322,7 @@ mod tests {
             src_id,
             target_id,
             result: 0,
+            level_display: SkillLevelDisplay::Level,
         });
         app.update();
     }
@@ -408,6 +409,7 @@ mod tests {
                 src_delay: 0,
                 dst_delay: 0,
                 missed: false,
+                level_display: SkillLevelDisplay::Level,
             });
             app.update();
         }

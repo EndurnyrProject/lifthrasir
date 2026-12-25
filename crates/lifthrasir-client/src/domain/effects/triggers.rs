@@ -39,7 +39,7 @@ use lifthrasir_runtime::effects::playback::{EffectStartDelay, spawn_effect};
 use lifthrasir_runtime::effects::sprites::spawn_effect_sprite_once;
 use lifthrasir_runtime::rendering::coordinates::spawn_coords_to_world_position;
 use net_contract::events::{
-    GroundSkillPlaced, SkillDamageReceived, SkillEffectShown, SpecialEffectShown,
+    GroundSkillPlaced, SkillDamageReceived, SkillEffectShown, SkillLevelDisplay, SpecialEffectShown,
 };
 
 /// Despawn timer for repeating `SpecialEffect` visuals: `SpecialEffect` is
@@ -434,10 +434,11 @@ pub fn on_skill_damage(
             );
         }
 
-        if ctx
-            .catalog
-            .as_ref()
-            .is_some_and(|catalog| catalog.skill_effect_only(event.skill_id))
+        if event.level_display == SkillLevelDisplay::NoAnimation
+            || ctx
+                .catalog
+                .as_ref()
+                .is_some_and(|catalog| catalog.skill_effect_only(event.skill_id))
         {
             continue;
         }
@@ -780,6 +781,7 @@ mod tests {
                     src_id: 100,
                     target_id: affected_id,
                     result: 1,
+                    level_display: SkillLevelDisplay::Level,
                 });
                 if level == 5 {
                     app.world_mut().write_message(SkillDamageReceived {
@@ -794,6 +796,7 @@ mod tests {
                         src_delay: 0,
                         dst_delay: 0,
                         missed: false,
+                        level_display: SkillLevelDisplay::Level,
                     });
                 }
                 app.update();
@@ -841,6 +844,7 @@ mod tests {
             src_delay: 100,
             dst_delay: 100,
             missed: false,
+            level_display: SkillLevelDisplay::Level,
         });
         app.update();
         let world = app.world_mut();
@@ -867,6 +871,7 @@ mod tests {
             src_id: 100,
             target_id: 200,
             result: 1,
+            level_display: SkillLevelDisplay::Level,
         });
         app.world_mut().write_message(SkillDamageReceived {
             skill_id: 536,
@@ -880,6 +885,7 @@ mod tests {
             src_delay: 0,
             dst_delay: 0,
             missed: false,
+            level_display: SkillLevelDisplay::Level,
         });
         app.update();
 
@@ -908,6 +914,7 @@ mod tests {
             src_id: 100,
             target_id: 200,
             result: 1,
+            level_display: SkillLevelDisplay::Level,
         });
         app.update();
 
@@ -936,6 +943,7 @@ mod tests {
             src_id: 100,
             target_id: 100,
             result: 1,
+            level_display: SkillLevelDisplay::Level,
         });
         app.update();
 
@@ -968,6 +976,7 @@ mod tests {
                 src_id,
                 target_id: src_id,
                 result,
+                level_display: SkillLevelDisplay::Level,
             });
         }
         app.update();
@@ -999,6 +1008,7 @@ mod tests {
             src_delay: 200,
             dst_delay: 100,
             missed: true,
+            level_display: SkillLevelDisplay::Level,
         });
         app.update();
 
@@ -1036,6 +1046,7 @@ mod tests {
             src_delay: 0,
             dst_delay: 0,
             missed: false,
+            level_display: SkillLevelDisplay::Level,
         });
         app.update();
 
@@ -1066,6 +1077,7 @@ mod tests {
             type_: 0,
             src_delay: 200,
             dst_delay: 100,
+            level_display: SkillLevelDisplay::Level,
         });
 
         app.update();
@@ -1103,6 +1115,7 @@ mod tests {
             type_: 0,
             src_delay: 0,
             dst_delay: 0,
+            level_display: SkillLevelDisplay::Level,
         });
 
         app.update();
@@ -1141,6 +1154,7 @@ mod tests {
             type_: 0,
             src_delay: 0,
             dst_delay: 0,
+            level_display: SkillLevelDisplay::Level,
         });
 
         app.update();
@@ -1188,6 +1202,7 @@ mod tests {
             type_: 0,
             src_delay: 0,
             dst_delay: 0,
+            level_display: SkillLevelDisplay::Level,
         });
 
         app.update();
@@ -1244,6 +1259,44 @@ mod tests {
     }
 
     #[test]
+    fn a_hit_without_animation_shows_only_its_number() {
+        let mut app = test_app();
+        app.add_systems(Update, on_skill_damage);
+        spawn_unit(&mut app, 100);
+        spawn_unit(&mut app, 200);
+        let hit = |level_display| SkillDamageReceived {
+            skill_id: NJ_KOUENKA,
+            level: 1,
+            src_id: 100,
+            target_id: 200,
+            server_tick: 0,
+            damage: 100,
+            div: 1,
+            type_: 0,
+            src_delay: 0,
+            dst_delay: 0,
+            missed: false,
+            level_display,
+        };
+
+        app.world_mut()
+            .write_message(hit(SkillLevelDisplay::NoAnimation));
+        app.update();
+        assert_eq!(active_effects(&mut app), 0);
+        assert_eq!(
+            app.world()
+                .resource::<Messages<DisplayDamageNumber>>()
+                .len(),
+            1
+        );
+
+        app.world_mut()
+            .write_message(hit(SkillLevelDisplay::Unleveled));
+        app.update();
+        assert_eq!(active_effects(&mut app), 1);
+    }
+
+    #[test]
     fn motion_only_skill_damage_swings_without_a_number() {
         let mut app = test_app();
         app.add_systems(Update, on_skill_damage);
@@ -1262,6 +1315,7 @@ mod tests {
             type_: 0,
             src_delay: 300,
             dst_delay: 0,
+            level_display: SkillLevelDisplay::Level,
         });
         app.update();
 
@@ -1294,6 +1348,7 @@ mod tests {
             type_: 0,
             src_delay: 0,
             dst_delay: 0,
+            level_display: SkillLevelDisplay::Level,
         });
 
         app.update();
@@ -1331,6 +1386,7 @@ mod tests {
             type_: 0,
             src_delay: 0,
             dst_delay: 0,
+            level_display: SkillLevelDisplay::Level,
         });
 
         app.update();
@@ -1448,6 +1504,7 @@ mod tests {
             type_: 0,
             src_delay: 0,
             dst_delay: 0,
+            level_display: SkillLevelDisplay::Level,
         });
         app.update();
 
@@ -1567,6 +1624,7 @@ mod tests {
             type_: 0,
             src_delay: 200,
             dst_delay: 100,
+            level_display: SkillLevelDisplay::Level,
         });
 
         app.update();
@@ -1627,6 +1685,7 @@ mod tests {
             src_delay: 0,
             dst_delay: 0,
             missed: false,
+            level_display: SkillLevelDisplay::Level,
         });
         app.update();
 
@@ -1690,6 +1749,7 @@ mod tests {
                 type_: 0,
                 src_delay: 0,
                 dst_delay: 0,
+                level_display: SkillLevelDisplay::Level,
             });
         }
         app.update();
@@ -1758,6 +1818,7 @@ mod tests {
             type_: 0,
             src_delay: 0,
             dst_delay: 0,
+            level_display: SkillLevelDisplay::Level,
         });
 
         app.update();
@@ -1809,6 +1870,7 @@ mod tests {
             type_: 0,
             src_delay: 0,
             dst_delay: 0,
+            level_display: SkillLevelDisplay::Level,
         });
 
         app.update();
@@ -1859,6 +1921,7 @@ mod tests {
             type_: 0,
             src_delay: 0,
             dst_delay: 0,
+            level_display: SkillLevelDisplay::Level,
         };
 
         app.world_mut().write_message(hit(200));
@@ -1906,6 +1969,7 @@ mod tests {
             type_: 0,
             src_delay: 0,
             dst_delay: 0,
+            level_display: SkillLevelDisplay::Level,
         });
         app.update();
 
@@ -1956,6 +2020,7 @@ mod tests {
             type_: 0,
             src_delay: 0,
             dst_delay: 0,
+            level_display: SkillLevelDisplay::Level,
         });
 
         app.update();
@@ -2015,6 +2080,7 @@ mod tests {
             type_: 0,
             src_delay: 0,
             dst_delay: 0,
+            level_display: SkillLevelDisplay::Level,
         });
 
         app.update();

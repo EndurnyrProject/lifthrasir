@@ -301,6 +301,16 @@ pub struct SkillCastStarted {
     pub cast_time: u32,
 }
 
+/// How a skill hit or effect shows; its `level` is the cast level in every case.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SkillLevelDisplay {
+    Level,
+    /// Without naming the skill over its caster.
+    Unleveled,
+    /// Without naming the skill, and without its animation on the target.
+    NoAnimation,
+}
+
 /// Skill damage result.
 #[derive(Message, Debug, Clone)]
 #[auto_add_message(plugin = crate::NetContractPlugin)]
@@ -318,6 +328,7 @@ pub struct SkillDamageReceived {
     pub dst_delay: u32,
     /// A miss is distinct from a successful hit dealing zero damage.
     pub missed: bool,
+    pub level_display: SkillLevelDisplay,
 }
 
 impl SkillDamageReceived {
@@ -334,6 +345,7 @@ pub struct SkillEffectShown {
     pub src_id: u32,
     pub target_id: u32,
     pub result: u32,
+    pub level_display: SkillLevelDisplay,
 }
 
 /// A skill cast was cancelled.
