@@ -3,7 +3,8 @@ use bevy_auto_plugin::prelude::auto_add_system;
 
 use lifthrasir_assets::catalogs::item::registry::ItemDb;
 use net_contract::events::{
-    ChatNotice, LearnSkillResultReceived, ProductionResult, SkillCastFailed, SkillCastFailureReason,
+    ChatNotice, LearnSkillResultReceived, ProductionResult, RespawnResultReceived, SkillCastFailed,
+    SkillCastFailureReason,
 };
 
 fn cast_failure_message(
@@ -89,6 +90,29 @@ pub fn report_learn_skill_reject(
         chat.write(ChatNotice {
             error: false,
             message: format!("Cannot learn skill (reason {})", result.reason),
+        });
+    }
+}
+
+/// Tells the player why the server kept them in the game after they asked to leave.
+#[auto_add_system(
+    plugin = crate::domain::world::plugin::ZoneDomainAutoPlugin,
+    schedule = Update
+)]
+pub fn report_respawn_refusal(
+    mut results: MessageReader<RespawnResultReceived>,
+    mut chat: MessageWriter<ChatNotice>,
+) {
+    for result in results.read().filter(|result| !result.ok) {
+        let message = match result.type_ {
+            1 => {
+                "You cannot return to character select while hidden or within 10 seconds of combat."
+            }
+            _ => "You cannot respawn right now.",
+        };
+        chat.write(ChatNotice {
+            error: true,
+            message: message.into(),
         });
     }
 }
@@ -363,6 +387,25 @@ mod tests {
         });
 
         assert!(msgs.is_empty());
+    }
+
+    #[test]
+    fn only_a_refused_character_select_is_reported() {
+        let mut app = App::new();
+        app.add_message::<RespawnResultReceived>()
+            .add_message::<ChatNotice>()
+            .add_systems(Update, report_respawn_refusal);
+        for ok in [true, false] {
+            app.world_mut()
+                .write_message(RespawnResultReceived { type_: 1, ok });
+        }
+        app.update();
+
+        let chat = app.world().resource::<Messages<ChatNotice>>();
+        let lines: Vec<_> = chat.iter_current_update_messages().collect();
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].error);
+        assert!(lines[0].message.contains("character select"));
     }
 
     #[test]

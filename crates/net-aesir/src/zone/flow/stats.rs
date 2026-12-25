@@ -3,17 +3,18 @@ use bevy_auto_plugin::prelude::auto_add_system;
 use bevy_quinnet::client::client_connected;
 
 use super::super::mapping::stats::{
-    param_change, resurrect, sprite_change, stat_up_result, unit_hp,
+    param_change, respawn_result, resurrect, sprite_change, stat_up_result, unit_hp,
 };
 use crate::dispatch::IncomingMessage;
 use crate::envelope::Body;
 use net_contract::events::{
-    ParamChanged, StatRaised, UnitHpChanged, UnitResurrected, UnitSpriteChanged,
+    ParamChanged, RespawnResultReceived, StatRaised, UnitHpChanged, UnitResurrected,
+    UnitSpriteChanged,
 };
 
 /// Drains stat bodies. These span the gameplay and world channels, so the match
 /// is on the `Body` variant directly, not the channel. `Respawn` is client→server
-/// (CZ_RESTART) and never inbound, so it is not drained here.
+/// (CZ_RESTART) and never inbound; only its refusal, `RespawnResult`, is drained here.
 #[auto_add_system(
     plugin = crate::AesirNetPlugin,
     schedule = Update,
@@ -26,6 +27,7 @@ pub fn zone_drain_stats(
     mut raised: MessageWriter<StatRaised>,
     mut sprite: MessageWriter<UnitSpriteChanged>,
     mut resurrected: MessageWriter<UnitResurrected>,
+    mut respawn: MessageWriter<RespawnResultReceived>,
 ) {
     for msg in incoming.read() {
         match msg.body.clone() {
@@ -43,6 +45,9 @@ pub fn zone_drain_stats(
             }
             Body::Resurrect(r) => {
                 resurrected.write(resurrect(r));
+            }
+            Body::RespawnResult(r) => {
+                respawn.write(respawn_result(r));
             }
             _ => {}
         }
@@ -63,6 +68,7 @@ mod tests {
             .add_message::<StatRaised>()
             .add_message::<UnitSpriteChanged>()
             .add_message::<UnitResurrected>()
+            .add_message::<RespawnResultReceived>()
             .add_systems(Update, zone_drain_stats);
 
         let mut incoming = app.world_mut().resource_mut::<Messages<IncomingMessage>>();
@@ -120,6 +126,23 @@ mod tests {
             .map(|result| (result.stat_id, result.ok, result.value))
             .collect();
         assert_eq!(results, vec![(13, true, 91), (14, false, 10)]);
+    }
+
+    #[test]
+    fn refused_character_select_keeps_type_and_ok() {
+        let app = drain(vec![(
+            GAMEPLAY,
+            Body::RespawnResult(net::RespawnResult {
+                r#type: 1,
+                ok: false,
+            }),
+        )]);
+        let messages = app.world().resource::<Messages<RespawnResultReceived>>();
+        let results: Vec<_> = messages
+            .iter_current_update_messages()
+            .map(|result| (result.type_, result.ok))
+            .collect();
+        assert_eq!(results, vec![(1, false)]);
     }
 
     #[test]

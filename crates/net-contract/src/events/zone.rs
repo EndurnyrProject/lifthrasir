@@ -662,6 +662,16 @@ pub struct SelfRespawned {
     pub type_: u32,
 }
 
+/// The server's answer to a `RespawnRequested`. Only a refusal is answered; an allowed
+/// request shows as a warp or as the session ending.
+#[derive(Message, Debug, Clone)]
+#[auto_add_message(plugin = crate::NetContractPlugin)]
+pub struct RespawnResultReceived {
+    /// The `type_` of the request.
+    pub type_: u32,
+    pub ok: bool,
+}
+
 /// The zone connection was lost or refused.
 #[derive(Message, Debug, Clone)]
 #[auto_add_message(plugin = crate::NetContractPlugin)]

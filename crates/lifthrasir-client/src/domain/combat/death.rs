@@ -59,7 +59,7 @@ pub fn detect_local_death(mut commands: Commands, mut player: LocalDeathQuery) {
 
 /// Recovers the local player once its HP rises above 0 again.
 ///
-/// aesir does not emit an inbound respawn packet: on `Respawn` it restores the
+/// aesir answers a `Respawn` only when it refuses it: otherwise it restores the
 /// HP/SP params to max via `send_params` and warps (`Body::Respawn` is
 /// client→server only and never drained). Both respawn paths — save-point warp
 /// and resurrect-in-place — therefore surface as the applied HP going positive.

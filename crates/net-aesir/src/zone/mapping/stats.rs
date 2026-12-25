@@ -1,6 +1,7 @@
 use crate::proto::aesir::net;
 use net_contract::events::{
-    ParamChanged, SelfRespawned, StatRaised, UnitHpChanged, UnitResurrected, UnitSpriteChanged,
+    ParamChanged, RespawnResultReceived, SelfRespawned, StatRaised, UnitHpChanged, UnitResurrected,
+    UnitSpriteChanged,
 };
 
 pub fn param_change(p: net::ParamChange) -> ParamChanged {
@@ -42,6 +43,13 @@ pub fn resurrect(r: net::Resurrect) -> UnitResurrected {
     UnitResurrected {
         gid: r.gid,
         type_: r.r#type,
+    }
+}
+
+pub fn respawn_result(r: net::RespawnResult) -> RespawnResultReceived {
+    RespawnResultReceived {
+        type_: r.r#type,
+        ok: r.ok,
     }
 }
 
