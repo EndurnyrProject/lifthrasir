@@ -409,6 +409,8 @@ pub fn on_skill_damage(
         let hit_count = hits.len() as u32;
         let (hits, damage_type) = if event.missed {
             (vec![0], DamageDisplayType::Miss)
+        } else if event.damage == SkillDamageReceived::MOTION_ONLY {
+            (vec![], DamageDisplayType::Normal)
         } else {
             (hits, DamageDisplayType::Normal)
         };
@@ -1239,6 +1241,37 @@ mod tests {
         let hits = split_hits(3200, 1000);
         assert_eq!(hits.len(), MAX_HITS as usize, "clamped to the sanity cap");
         assert_eq!(hits.iter().sum::<i32>(), 3200);
+    }
+
+    #[test]
+    fn motion_only_skill_damage_swings_without_a_number() {
+        let mut app = test_app();
+        app.add_systems(Update, on_skill_damage);
+        spawn_unit(&mut app, 200);
+        let src = spawn_unit(&mut app, 100);
+
+        app.world_mut().write_message(SkillDamageReceived {
+            skill_id: 525,
+            level: 1,
+            src_id: 100,
+            target_id: 200,
+            server_tick: 0,
+            damage: SkillDamageReceived::MOTION_ONLY,
+            missed: false,
+            div: 1,
+            type_: 0,
+            src_delay: 300,
+            dst_delay: 0,
+        });
+        app.update();
+
+        let world = app.world();
+        assert!(world.resource::<Messages<DisplayDamageNumber>>().is_empty());
+        assert!(
+            world
+                .get::<crate::domain::combat::components::AttackTimer>(src)
+                .is_some()
+        );
     }
 
     #[test]

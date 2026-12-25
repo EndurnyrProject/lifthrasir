@@ -62,7 +62,19 @@ pub fn gameplay_notice(notice: net::SystemNotice) -> Option<GameplayNoticeReceiv
         Ok(Wire::MapCantMemo) => GameplayNoticeKind::MapCannotMemo,
         Ok(Wire::MapCantUseSkill) => GameplayNoticeKind::MapCannotUseSkill,
         Ok(Wire::CantGetItemBecauseCount) => GameplayNoticeKind::NoFreeInventorySlot,
-        Err(_) => GameplayNoticeKind::Unknown(notice.id),
+        Ok(
+            Wire::GospelCleanse
+            | Wire::GospelStatusImmunity
+            | Wire::GospelMaxHp
+            | Wire::GospelMaxSp
+            | Wire::GospelAllStats
+            | Wire::GospelHolyWeapon
+            | Wire::GospelHolyArmor
+            | Wire::GospelDef
+            | Wire::GospelAtk
+            | Wire::GospelHitFlee,
+        )
+        | Err(_) => GameplayNoticeKind::Unknown(notice.id),
     };
     Some(GameplayNoticeReceived { kind })
 }

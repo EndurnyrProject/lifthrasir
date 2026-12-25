@@ -42,6 +42,14 @@ fn cast_failure_message(
             return format!("You need {name} equipped to cast this skill.");
         }
         SkillCastFailureReason::NeedEquipment => "You need the required equipment equipped.",
+        // The server sends the same refusal for a low level, a mute and emote flooding.
+        SkillCastFailureReason::BasicSkillLevel if detail == 1 => {
+            "You cannot use emotes right now. They need Basic Skill level 2 and a short pause between them."
+        }
+        SkillCastFailureReason::BasicSkillLevel if detail == 2 => {
+            "You need Basic Skill level 3 to sit down."
+        }
+        SkillCastFailureReason::BasicSkillLevel => "Your Basic Skill level is too low.",
         SkillCastFailureReason::Failed => "The skill failed.",
         SkillCastFailureReason::Unspecified => "The skill cast failed.",
     }
@@ -417,6 +425,16 @@ mod tests {
             messages[0].message,
             "You need item #1201 equipped to cast this skill."
         );
+    }
+
+    #[test]
+    fn basic_skill_refusal_names_the_refused_action() {
+        let message =
+            |detail| cast_failure_message(SkillCastFailureReason::BasicSkillLevel, detail, None);
+
+        assert!(message(1).contains("emotes"));
+        assert!(message(2).contains("sit down"));
+        assert_eq!(message(0), "Your Basic Skill level is too low.");
     }
 
     #[test]

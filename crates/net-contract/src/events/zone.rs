@@ -310,6 +310,7 @@ pub struct SkillDamageReceived {
     pub src_id: u32,
     pub target_id: u32,
     pub server_tick: u64,
+    /// Total damage, or [`Self::MOTION_ONLY`].
     pub damage: i32,
     pub div: u32,
     pub type_: u32,
@@ -317,6 +318,11 @@ pub struct SkillDamageReceived {
     pub dst_delay: u32,
     /// A miss is distinct from a successful hit dealing zero damage.
     pub missed: bool,
+}
+
+impl SkillDamageReceived {
+    /// `damage` value for a skill shown on its target without a damage number.
+    pub const MOTION_ONLY: i32 = -30_000;
 }
 
 /// No-damage skill effect.
@@ -417,6 +423,8 @@ pub enum SkillCastFailureReason {
     Spirits,
     Cart,
     NeedEquipment,
+    /// A basic action was refused; `detail` is 1 for an emote, 2 for sitting down.
+    BasicSkillLevel,
     Failed,
 }
 
@@ -426,7 +434,8 @@ pub enum SkillCastFailureReason {
 pub struct SkillCastFailed {
     pub skill_id: u32,
     pub reason: SkillCastFailureReason,
-    /// Required sphere count for `Spirits`, item id for `NeedEquipment`, otherwise zero.
+    /// Required sphere count for `Spirits`, item id for `NeedEquipment`, refused action for
+    /// `BasicSkillLevel`, otherwise zero.
     pub detail: u32,
 }
 

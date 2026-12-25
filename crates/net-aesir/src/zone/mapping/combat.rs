@@ -86,7 +86,9 @@ pub fn skill_cast_failed(f: net::SkillCastFailed) -> SkillCastFailed {
         net::SkillCastFailureReason::MissingCatalyst => SkillCastFailureReason::MissingCatalyst,
         net::SkillCastFailureReason::InsufficientSp => SkillCastFailureReason::InsufficientSp,
         net::SkillCastFailureReason::InsufficientZeny => SkillCastFailureReason::InsufficientZeny,
-        net::SkillCastFailureReason::NoAmmo => SkillCastFailureReason::NoAmmo,
+        net::SkillCastFailureReason::NoAmmo | net::SkillCastFailureReason::NeedMoreBullet => {
+            SkillCastFailureReason::NoAmmo
+        }
         net::SkillCastFailureReason::OnCooldown => SkillCastFailureReason::OnCooldown,
         net::SkillCastFailureReason::InvalidTarget => SkillCastFailureReason::InvalidTarget,
         net::SkillCastFailureReason::NotLearned => SkillCastFailureReason::NotLearned,
@@ -105,6 +107,7 @@ pub fn skill_cast_failed(f: net::SkillCastFailed) -> SkillCastFailed {
         | net::SkillCastFailureReason::FullstripCoated
         | net::SkillCastFailureReason::StuffInsufficient
         | net::SkillCastFailureReason::Coins => SkillCastFailureReason::Failed,
+        net::SkillCastFailureReason::BasicSkillLevel => SkillCastFailureReason::BasicSkillLevel,
     };
 
     SkillCastFailed {
@@ -260,6 +263,28 @@ mod tests {
     }
 
     #[test]
+    fn motion_only_skill_damage_matches_the_contract_value() {
+        let received = skill_damage(net::SkillDamage {
+            damage: -30_000,
+            ..Default::default()
+        });
+
+        assert_eq!(received.damage, SkillDamageReceived::MOTION_ONLY);
+    }
+
+    #[test]
+    fn basic_skill_refusal_keeps_its_reason_and_action() {
+        let failed = skill_cast_failed(net::SkillCastFailed {
+            skill_id: 1,
+            reason: net::SkillCastFailureReason::BasicSkillLevel as i32,
+            detail: 2,
+        });
+
+        assert_eq!(failed.reason, SkillCastFailureReason::BasicSkillLevel);
+        assert_eq!(failed.detail, 2);
+    }
+
+    #[test]
     fn skill_effect_maps_result() {
         let shown = skill_effect(net::SkillEffect {
             skill_id: 5,
@@ -267,6 +292,7 @@ mod tests {
             src_id: 1,
             target_id: 2,
             result: 1,
+            ..Default::default()
         });
 
         assert_eq!(shown.skill_id, 5);

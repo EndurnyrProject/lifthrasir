@@ -23,7 +23,7 @@ pub struct Envelope {
     pub seq: u32,
     #[prost(
         oneof = "envelope::Body",
-        tags = "16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243"
+        tags = "16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246"
     )]
     pub body: ::core::option::Option<envelope::Body>,
 }
@@ -813,6 +813,21 @@ pub mod envelope {
         /// c2s zone
         #[prost(message, tag = "243")]
         QuestActiveRequest(super::QuestActiveRequest),
+        /// 244: open a book item's reader window (script readbook buildin)
+        ///
+        /// s2c zone world
+        #[prost(message, tag = "244")]
+        ReadBook(super::ReadBook),
+        /// 245: /doridori recovery request
+        ///
+        /// c2s zone
+        #[prost(message, tag = "245")]
+        DoridoriRequest(super::DoridoriRequest),
+        /// 246: private TaeKwon Mission target and progress
+        ///
+        /// s2c zone gameplay
+        #[prost(message, tag = "246")]
+        TaekwonMissionInfo(super::TaekwonMissionInfo),
     }
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
@@ -837,8 +852,8 @@ pub struct RankingResponse {
     /// Empty on error; at most ten positive scores on success.
     #[prost(message, repeated, tag = "2")]
     pub entries: ::prost::alloc::vec::Vec<RankingEntry>,
-    /// Requester's own production fame, independent of the requested board.
-    /// Meaningful only on success; zero for ineligible professions.
+    /// Requester's own fame, independent of the requested board. Meaningful
+    /// only on success; zero for a job no board ranks.
     #[prost(uint32, tag = "3")]
     pub own_fame: u32,
     #[prost(enumeration = "ranking_response::Result", tag = "4")]
@@ -886,7 +901,7 @@ pub mod ranking_response {
         }
     }
 }
-/// Private notification to the maker, emitted after fame persistence succeeds.
+/// Private notification to the awarded player, emitted after fame persistence succeeds.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct FameUpdate {
     #[prost(enumeration = "RankingCategory", tag = "1")]
@@ -1533,6 +1548,17 @@ pub struct Cutin {
     #[prost(uint32, tag = "2")]
     pub r#type: u32,
 }
+/// Server -> client, opens the book reader window for a book item at a page
+/// (replaces RO ZC_READ_BOOK). Sent only to the invoking player (script `readbook`).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReadBook {
+    /// item id of the book; the client looks its text up by this id
+    #[prost(uint32, tag = "1")]
+    pub book_id: u32,
+    /// page to open the book at
+    #[prost(uint32, tag = "2")]
+    pub page: u32,
+}
 /// Server -> client, a one-shot sound effect (replaces RO ZC_SOUND).
 /// Sent only to the invoking player (script `soundeffect`).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1852,6 +1878,28 @@ pub struct ActionRequest {
     #[prost(uint32, tag = "2")]
     pub action: u32,
 }
+/// Client -> server, the /doridori head shake (replaces RO CZ_DORIDORI 0x01E7). It
+/// carries nothing: the server decides whether it arms the one-use recovery bonus
+/// (a Super Novice, or a resting TaeKwon, Star Gladiator or Soul Linker) and sends
+/// no reply; the bonus shows as the later SP recovery and status updates.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DoridoriRequest {}
+/// Server -> client, private to the TaeKwon Mission holder (replaces RO ZC_STARSKILL
+/// 0x020E with result 20). Sent when Taekwon Mission assigns a target and, before
+/// the skill failure, when it keeps the current one; Mission kills report it only
+/// when a completion assigns the next target. Never sent for an empty mission.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TaekwonMissionInfo {
+    /// Monster id of the mission target.
+    #[prost(uint32, tag = "1")]
+    pub mob_id: u32,
+    /// The target's display name.
+    #[prost(string, tag = "2")]
+    pub mob_name: ::prost::alloc::string::String,
+    /// Kills of the target counted so far (0 to 255).
+    #[prost(uint32, tag = "3")]
+    pub count: u32,
+}
 /// Server -> client, one authoritative basic-attack result (replaces RO ZC_NOTIFY_ACT 0x08C8).
 /// `damage` is the settled primary/right-hand aggregate; `damage2` is the settled
 /// left-hand or Katar secondary aggregate, or zero when absent. Their sum is the
@@ -2056,6 +2104,8 @@ pub struct SkillDamage {
     pub target_id: u32,
     #[prost(uint64, tag = "5")]
     pub server_tick: u64,
+    /// -30000 shows the skill's motion on the target with no damage number
+    /// (renewal Throw Huuma Shuriken's throw before its splash).
     #[prost(sint32, tag = "6")]
     pub damage: i32,
     #[prost(uint32, tag = "7")]
@@ -2070,12 +2120,16 @@ pub struct SkillDamage {
     /// for any zero-damage result. Render a miss instead of a numeric zero.
     #[prost(bool, tag = "11")]
     pub missed: bool,
+    /// Whether `level` is shown as is or replaced by an RO level sentinel.
+    #[prost(enumeration = "SkillLevelDisplay", tag = "12")]
+    pub level_display: i32,
 }
 /// Server -> client, no-damage skill effect (replaces RO ZC_USE_SKILL 0x011A).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SkillEffect {
     #[prost(uint32, tag = "1")]
     pub skill_id: u32,
+    /// The skill level, or the skill's amount (healed HP, stolen zeny).
     #[prost(uint32, tag = "2")]
     pub level: u32,
     #[prost(uint32, tag = "3")]
@@ -2084,6 +2138,9 @@ pub struct SkillEffect {
     pub target_id: u32,
     #[prost(uint32, tag = "5")]
     pub result: u32,
+    /// UNLEVELED hides the skill shout (RO level -1); `level` still carries the cast level.
+    #[prost(enumeration = "SkillLevelDisplay", tag = "6")]
+    pub level_display: i32,
 }
 /// Server -> client, a skill cast bar started (replaces RO ZC_USE_SKILL2 0x0B1A).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
@@ -2281,8 +2338,9 @@ pub struct ItemAddFailed {
     #[prost(enumeration = "ItemAddResult", tag = "1")]
     pub result: i32,
 }
-/// Server -> client, caster-only: a client string-table notice the reference
-/// sends with `clif_msg`, `clif_msg_color` or `clif_skill_teleportmessage`.
+/// Server -> client, private to one player: a client string-table notice the
+/// reference sends with `clif_msg`, `clif_msg_color`, `clif_skill_teleportmessage`
+/// or `clif_gospel_info`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SystemNotice {
     #[prost(enumeration = "SystemNoticeId", tag = "1")]
@@ -4177,7 +4235,7 @@ pub struct SkillCastFailed {
     #[prost(enumeration = "SkillCastFailureReason", tag = "2")]
     pub reason: i32,
     /// Reason-specific number: the spheres required (SPIRITS) or the item id
-    /// (NEED_EQUIPMENT); 0 otherwise.
+    /// (NEED_EQUIPMENT), or the action (BASIC_SKILL_LEVEL); 0 otherwise.
     #[prost(uint32, tag = "3")]
     pub detail: u32,
 }
@@ -4803,13 +4861,15 @@ pub struct PetFoodResult {
     #[prost(uint32, tag = "2")]
     pub food_item_id: u32,
 }
-/// Production rankings available to any authenticated player.
+/// Fame rankings available to any authenticated player.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
 pub enum RankingCategory {
     RankingUnspecified = 0,
     RankingBlacksmith = 1,
     RankingAlchemist = 2,
+    /// TaeKwon and Baby TaeKwon, ranked by TaeKwon Mission fame.
+    RankingTaekwon = 3,
 }
 impl RankingCategory {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -4821,6 +4881,7 @@ impl RankingCategory {
             Self::RankingUnspecified => "RANKING_UNSPECIFIED",
             Self::RankingBlacksmith => "RANKING_BLACKSMITH",
             Self::RankingAlchemist => "RANKING_ALCHEMIST",
+            Self::RankingTaekwon => "RANKING_TAEKWON",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -4829,6 +4890,7 @@ impl RankingCategory {
             "RANKING_UNSPECIFIED" => Some(Self::RankingUnspecified),
             "RANKING_BLACKSMITH" => Some(Self::RankingBlacksmith),
             "RANKING_ALCHEMIST" => Some(Self::RankingAlchemist),
+            "RANKING_TAEKWON" => Some(Self::RankingTaekwon),
             _ => None,
         }
     }
@@ -5064,6 +5126,43 @@ impl ChatChannel {
         }
     }
 }
+/// How a skill hit's `level` is shown. RO sends some hits with a sentinel in
+/// place of the cast level, which changes how the client plays the hit's skill
+/// effect; `level` still carries the cast level for every value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum SkillLevelDisplay {
+    /// The hit shows at `level`.
+    Level = 0,
+    /// RO level -1: the hit shows with no level (forced and animated splash
+    /// recipients, autocast hits, the targets around a Venom Splasher).
+    Unleveled = 1,
+    /// RO level -2: the hit shows without the skill's animation on its target
+    /// (the Venom Splasher target itself).
+    NoAnimation = 2,
+}
+impl SkillLevelDisplay {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Level => "SKILL_LEVEL_DISPLAY_LEVEL",
+            Self::Unleveled => "SKILL_LEVEL_DISPLAY_UNLEVELED",
+            Self::NoAnimation => "SKILL_LEVEL_DISPLAY_NO_ANIMATION",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SKILL_LEVEL_DISPLAY_LEVEL" => Some(Self::Level),
+            "SKILL_LEVEL_DISPLAY_UNLEVELED" => Some(Self::Unleveled),
+            "SKILL_LEVEL_DISPLAY_NO_ANIMATION" => Some(Self::NoAnimation),
+            _ => None,
+        }
+    }
+}
 /// Why an inventory add was refused. Mirrors the reference `e_additem_result`
 /// codes; SUCCESS is present so the enum is a faithful mirror and is never sent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
@@ -5130,6 +5229,27 @@ pub enum SystemNoticeId {
     MapCantUseSkill = 6,
     /// MSI_CANT_GET_ITEM_BECAUSE_COUNT, shown red: no free inventory slot for the item.
     CantGetItemBecauseCount = 7,
+    /// Battle Chant blessings (ZC_SKILLMSG 0x15-0x20), shown to the blessed player.
+    /// ZC_SKILLMSG 0x15: every negative status was removed.
+    GospelCleanse = 8,
+    /// ZC_SKILLMSG 0x16: immunity to every status.
+    GospelStatusImmunity = 9,
+    /// ZC_SKILLMSG 0x17: MaxHP +100%.
+    GospelMaxHp = 10,
+    /// ZC_SKILLMSG 0x18: MaxSP +100%.
+    GospelMaxSp = 11,
+    /// ZC_SKILLMSG 0x19: all stats +20.
+    GospelAllStats = 12,
+    /// ZC_SKILLMSG 0x1c: weapon enchanted with the Holy element.
+    GospelHolyWeapon = 13,
+    /// ZC_SKILLMSG 0x1d: armor enchanted with the Holy element.
+    GospelHolyArmor = 14,
+    /// ZC_SKILLMSG 0x1e: DEF +25%.
+    GospelDef = 15,
+    /// ZC_SKILLMSG 0x1f: ATK +100%.
+    GospelAtk = 16,
+    /// ZC_SKILLMSG 0x20: HIT and Flee +50.
+    GospelHitFlee = 17,
 }
 impl SystemNoticeId {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -5148,6 +5268,16 @@ impl SystemNoticeId {
             Self::CantGetItemBecauseCount => {
                 "SYSTEM_NOTICE_ID_CANT_GET_ITEM_BECAUSE_COUNT"
             }
+            Self::GospelCleanse => "SYSTEM_NOTICE_ID_GOSPEL_CLEANSE",
+            Self::GospelStatusImmunity => "SYSTEM_NOTICE_ID_GOSPEL_STATUS_IMMUNITY",
+            Self::GospelMaxHp => "SYSTEM_NOTICE_ID_GOSPEL_MAX_HP",
+            Self::GospelMaxSp => "SYSTEM_NOTICE_ID_GOSPEL_MAX_SP",
+            Self::GospelAllStats => "SYSTEM_NOTICE_ID_GOSPEL_ALL_STATS",
+            Self::GospelHolyWeapon => "SYSTEM_NOTICE_ID_GOSPEL_HOLY_WEAPON",
+            Self::GospelHolyArmor => "SYSTEM_NOTICE_ID_GOSPEL_HOLY_ARMOR",
+            Self::GospelDef => "SYSTEM_NOTICE_ID_GOSPEL_DEF",
+            Self::GospelAtk => "SYSTEM_NOTICE_ID_GOSPEL_ATK",
+            Self::GospelHitFlee => "SYSTEM_NOTICE_ID_GOSPEL_HIT_FLEE",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -5163,6 +5293,16 @@ impl SystemNoticeId {
             "SYSTEM_NOTICE_ID_CANT_GET_ITEM_BECAUSE_COUNT" => {
                 Some(Self::CantGetItemBecauseCount)
             }
+            "SYSTEM_NOTICE_ID_GOSPEL_CLEANSE" => Some(Self::GospelCleanse),
+            "SYSTEM_NOTICE_ID_GOSPEL_STATUS_IMMUNITY" => Some(Self::GospelStatusImmunity),
+            "SYSTEM_NOTICE_ID_GOSPEL_MAX_HP" => Some(Self::GospelMaxHp),
+            "SYSTEM_NOTICE_ID_GOSPEL_MAX_SP" => Some(Self::GospelMaxSp),
+            "SYSTEM_NOTICE_ID_GOSPEL_ALL_STATS" => Some(Self::GospelAllStats),
+            "SYSTEM_NOTICE_ID_GOSPEL_HOLY_WEAPON" => Some(Self::GospelHolyWeapon),
+            "SYSTEM_NOTICE_ID_GOSPEL_HOLY_ARMOR" => Some(Self::GospelHolyArmor),
+            "SYSTEM_NOTICE_ID_GOSPEL_DEF" => Some(Self::GospelDef),
+            "SYSTEM_NOTICE_ID_GOSPEL_ATK" => Some(Self::GospelAtk),
+            "SYSTEM_NOTICE_ID_GOSPEL_HIT_FLEE" => Some(Self::GospelHitFlee),
             _ => None,
         }
     }
@@ -6276,6 +6416,12 @@ pub enum SkillCastFailureReason {
     StuffInsufficient = 21,
     /// Coin or spirit-ball shortfall for Gunslinger-classed casters.
     Coins = 22,
+    /// The equipped bullet, grenade or shell stack is shorter than the skill needs.
+    NeedMoreBullet = 23,
+    /// The action needs a higher Basic Skill level; also the reply to a refused
+    /// emote (muted or flooding). `detail` names the action, as the classic
+    /// client numbers it: 1 = emotion, 2 = sit down.
+    BasicSkillLevel = 24,
 }
 impl SkillCastFailureReason {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -6307,6 +6453,8 @@ impl SkillCastFailureReason {
             Self::FullstripCoated => "SKILL_CAST_FAILURE_REASON_FULLSTRIP_COATED",
             Self::StuffInsufficient => "SKILL_CAST_FAILURE_REASON_STUFF_INSUFFICIENT",
             Self::Coins => "SKILL_CAST_FAILURE_REASON_COINS",
+            Self::NeedMoreBullet => "SKILL_CAST_FAILURE_REASON_NEED_MORE_BULLET",
+            Self::BasicSkillLevel => "SKILL_CAST_FAILURE_REASON_BASIC_SKILL_LEVEL",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -6337,6 +6485,8 @@ impl SkillCastFailureReason {
                 Some(Self::StuffInsufficient)
             }
             "SKILL_CAST_FAILURE_REASON_COINS" => Some(Self::Coins),
+            "SKILL_CAST_FAILURE_REASON_NEED_MORE_BULLET" => Some(Self::NeedMoreBullet),
+            "SKILL_CAST_FAILURE_REASON_BASIC_SKILL_LEVEL" => Some(Self::BasicSkillLevel),
             _ => None,
         }
     }
