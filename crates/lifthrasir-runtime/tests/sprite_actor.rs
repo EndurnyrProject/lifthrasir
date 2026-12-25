@@ -162,6 +162,29 @@ fn synthetic_actor_builds_and_animates_without_client_components() {
 }
 
 #[test]
+fn pet_spawn_draws_every_part_of_its_frames() {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+        .init_asset::<Mesh>()
+        .init_asset::<Image>()
+        .add_plugins((ContentAssetsPlugin, RuntimeCorePlugin, ActorRenderPlugin));
+    let actor = app.world_mut().spawn_empty().id();
+    app.world_mut().write_message(SpawnSpriteEvent {
+        entity: actor,
+        position: Vec3::ZERO,
+        sprite_info: EntitySpriteInfo {
+            sprite_data: EntitySpriteData::Pet {
+                sprite_name: "poring".into(),
+                accessory_act: Some("poring_bag".into()),
+            },
+        },
+    });
+    app.update();
+    assert!(app.world().get::<HomunculusSprite>(actor).is_some());
+    assert!(app.world().get::<MobSprite>(actor).is_none());
+}
+
+#[test]
 fn homunculus_spawn_renders_native_attack_groups_through_the_shared_pipeline() {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default()))

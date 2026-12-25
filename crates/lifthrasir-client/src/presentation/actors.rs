@@ -7,6 +7,7 @@ use std::time::Duration;
 use crate::domain::combat::components::AttackTimer;
 use crate::domain::entities::character::states::AnimationState;
 use crate::domain::entities::movement::components::MovementSpeed;
+use crate::domain::pet::PetTrick;
 use lifthrasir_runtime::actors::Gr2Actor;
 use lifthrasir_runtime::actors::sprites::components::{MobSprite, PlayerSprite};
 use lifthrasir_runtime::actors::sprites::layout::{ActionLayout, MobLayout, PlayerLayout};
@@ -78,6 +79,7 @@ type AnimationSources<'w, 's> = Query<
         Has<Gr2Actor>,
         Option<&'static PlayerSprite>,
         Option<&'static MobSprite>,
+        Option<Ref<'static, PetTrick>>,
         Option<&'static mut ActorAnimationInput>,
         Option<&'static mut ClientAnimationRequests>,
     ),
@@ -90,10 +92,13 @@ pub fn sync_actor_animation_inputs(
     mut commands: Commands,
 ) {
     let now = time.elapsed();
-    for (entity, state, timer, movement, paused, model, player, mob, input, tracking) in
+    for (entity, state, timer, movement, paused, model, player, mob, trick, input, tracking) in
         &mut sources
     {
-        let desired = ActionType::from(*state);
+        let trick = trick.filter(|_| *state == AnimationState::Idle);
+        let desired = trick
+            .as_ref()
+            .map_or_else(|| ActionType::from(*state), |trick| trick.action);
         let timer = timer.filter(|_| desired == ActionType::Attack);
         let attack = timer.map(|timer| timer.request_id);
         let duration = timer.map(|timer| timer.timer.duration());
@@ -106,7 +111,8 @@ pub fn sync_actor_animation_inputs(
         } else {
             PlayerLayout::is_looping(desired)
         };
-        let state_request = state.is_changed() && !looping;
+        let requested = state.is_changed() || trick.is_some_and(|trick| trick.is_changed());
+        let state_request = requested && !looping;
         let previous_id = input.as_deref().map_or(0, |input| input.restart_id);
         if let (Some(mut input), Some(mut tracking)) = (input, tracking) {
             if paused {

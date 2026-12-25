@@ -16,6 +16,7 @@ pub mod movement;
 pub mod navigation;
 pub mod npc;
 pub mod party;
+pub mod pet;
 pub mod production;
 pub mod quest;
 pub mod quest_mark;

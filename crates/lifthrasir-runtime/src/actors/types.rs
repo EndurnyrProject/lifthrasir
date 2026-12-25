@@ -97,6 +97,8 @@ pub enum ActionType {
     ReadyFight = 8,
     Attack1 = 9,
     Attack2 = 10,
+    /// The ninth action group, which only some pets have.
+    Trick = 11,
 }
 
 impl ActionType {

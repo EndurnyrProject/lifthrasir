@@ -3,7 +3,8 @@ use crate::actors::ActionType;
 
 /// Native Homunculus ACT layout: eight action groups of eight facings, matching
 /// the reference client's `TYPE_HOM` table. `Attack1`/`Attack2` select the RO
-/// `ATTACK2`/`ATTACK3` groups; actions with no Homunculus group stand idle.
+/// `ATTACK2`/`ATTACK3` groups; actions with no Homunculus group stand idle. Pets share
+/// it: their tricks sit in the groups from `Attack1` on, and some add a ninth, `Trick`.
 pub struct HomunculusLayout;
 
 impl ActionLayout for HomunculusLayout {
@@ -17,6 +18,7 @@ impl ActionLayout for HomunculusLayout {
             ActionType::Attack1 => 40,
             ActionType::Attack2 => 48,
             ActionType::Special => 56,
+            ActionType::Trick => 64,
             ActionType::Sit | ActionType::Cast | ActionType::ReadyFight => 0,
         }
     }

@@ -25,8 +25,6 @@ use super::{Confirmation, HomunculusTab, OwnerUi, selected_rank};
 use crate::screens::shared::{clock, thousands};
 use crate::widgets::info_modal::description;
 
-/// The pink of everything about intimacy.
-pub(super) const INTIMACY: Color = Color::srgb_u8(0xe8, 0xa7, 0xc0);
 /// Hunger at or under this is hungry; the plate warns and intimacy is at risk.
 const HUNGRY: u32 = 25;
 /// Feeding above this hunger lowers intimacy, so it asks first.

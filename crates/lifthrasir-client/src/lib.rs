@@ -39,6 +39,7 @@ pub use crate::infrastructure::effect::EffectsPlugin;
 pub use crate::presentation::rendering::{MapPlugin, VfxPlugin};
 
 use crate::domain::homunculus::HomunculusPlugin;
+use crate::domain::pet::PetPlugin;
 use bevy::app::PluginGroupBuilder;
 use bevy::prelude::*;
 
@@ -73,6 +74,7 @@ impl PluginGroup for ClientPlugins {
             .add(ChatRoomPlugin)
             .add(QuestPlugin)
             .add(HomunculusPlugin)
+            .add(PetPlugin)
             .add(GuildPlugin)
             .add(ItemDropPlugin)
             .add(EquipmentPlugin)

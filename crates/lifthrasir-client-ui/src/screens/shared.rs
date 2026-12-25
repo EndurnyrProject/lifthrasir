@@ -718,6 +718,81 @@ fn tier_mark(at: f32) -> impl Scene {
     }
 }
 
+/// The pink of everything about a companion's intimacy.
+pub const INTIMACY: Color = Color::srgb_u8(0xe8, 0xa7, 0xc0);
+
+fn mark((at, color): (f32, Color)) -> impl Scene {
+    bsn! {
+        Node {
+            position_type: PositionType::Absolute,
+            left: {Val::Percent(at)},
+            top: px(0),
+            bottom: px(0),
+            width: px(2),
+        }
+        BackgroundColor(color)
+        @ignore_picking()
+    }
+}
+
+/// A [`bar`] with lines across it at the given percents.
+pub fn marked_bar(fill: f32, color: Color, marks: Vec<(f32, Color)>) -> impl Scene {
+    let marks: Vec<_> = marks.into_iter().map(mark).collect();
+    bsn! {
+        Node { flex_direction: FlexDirection::Column, position_type: PositionType::Relative }
+        @ignore_picking()
+        Children [ @bar(fill, color, false) -- {marks} ]
+    }
+}
+
+/// The line over a gauge: a caption on the left, a word in its tone and an amount on
+/// the right.
+pub fn gauge_head(label: &'static str, word: String, tone: Color, amount: String) -> impl Scene {
+    bsn! {
+        Node { align_items: AlignItems::Baseline, column_gap: px(4) }
+        @ignore_picking()
+        Children [
+            @overline(label.into(), ro_dark::ACCENT)
+            Node { flex_grow: 1.0 }
+            --
+            @chrome_text(word, 11.0, tone)
+            --
+            @chrome_text(amount, 11.0, ro_dark::FAINT)
+        ]
+    }
+}
+
+/// A dark pill over a companion's portrait, with a dot in its tone when `dotted`. The
+/// caller places it.
+pub fn portrait_tag(text: String, tone: Color, dotted: bool) -> impl Scene {
+    let dot = dotted.then(|| {
+        EntityScene(bsn! {
+            Node { width: px(7), height: px(7), border_radius: BorderRadius::MAX }
+            BackgroundColor(tone)
+            @ignore_picking()
+        })
+    });
+    bsn! {
+        Node {
+            position_type: PositionType::Absolute,
+            height: px(22),
+            align_items: AlignItems::Center,
+            column_gap: px(6),
+            padding: {UiRect::horizontal(px(9))},
+            border_radius: BorderRadius::all(px(11)),
+        }
+        BackgroundColor({ro_dark::TOOLTIP_BODY.with_alpha(0.85)})
+        @ignore_picking()
+        Children [ {dot} -- @chrome_text(text, 11.0, tone) ]
+    }
+}
+
+/// The name to send: trimmed, and neither empty nor the one it already has.
+pub fn new_name(raw: &str, current: &str) -> Option<String> {
+    let name = raw.trim();
+    (!name.is_empty() && name != current).then(|| name.to_owned())
+}
+
 /// A [`segment`] sharing its row evenly with the others. The caller adds its marker
 /// and the click observer.
 pub fn even_segment(label: impl Into<String>, active: bool) -> impl Scene {

@@ -16,9 +16,9 @@ use net_contract::dto::{HomunculusAiSkillMode as Mode, HomunculusAiStance as Sta
 
 use super::tactics::MobList;
 use super::view::{
-    BarView, BodyView, CareView, ConfirmView, Control, DialView, INTIMACY, NameView, Order,
-    OrdersView, PageView, PortraitView, RuleView, SkillRow, SkillsView, StatusView, TabsView,
-    TacticRow, TacticsBody, TacticsView,
+    BarView, BodyView, CareView, ConfirmView, Control, DialView, NameView, Order, OrdersView,
+    PageView, PortraitView, RuleView, SkillRow, SkillsView, StatusView, TabsView, TacticRow,
+    TacticsBody, TacticsView,
 };
 use super::{
     Act, CompanionLayout, Cooldown, HomunculusTab, HomunculusTitlebar, HomunculusWindow, Host,
@@ -26,9 +26,9 @@ use super::{
     on_click, on_dial_drag, on_dial_press,
 };
 use crate::screens::shared::{
-    DANGER_TINT, RowTone, SliderOf, SliderPart, bar, chip, even_segment, fit_button, flush_button,
-    link, menu_row, modal_layer, number_field, outlined_text, overline, row_button, slider, switch,
-    text_field, usable, wide_button,
+    DANGER_TINT, INTIMACY, RowTone, SliderOf, SliderPart, bar, chip, even_segment, fit_button,
+    flush_button, gauge_head, link, marked_bar, menu_row, modal_layer, number_field, outlined_text,
+    overline, portrait_tag, row_button, slider, switch, text_field, usable, wide_button,
 };
 
 const WINDOW_LEFT: f32 = 60.0;
@@ -205,31 +205,6 @@ fn companion() -> impl Scene {
     }
 }
 
-/// A dark pill on the parchment, with a dot in its tone when `dotted`.
-fn tag(text: String, tone: Color, dotted: bool) -> impl Scene {
-    let dot = dotted.then(|| {
-        EntityScene(bsn! {
-            Node { width: px(7), height: px(7), border_radius: BorderRadius::MAX }
-            BackgroundColor(tone)
-            @ignore_picking()
-        })
-    });
-    bsn! {
-        Node {
-            position_type: PositionType::Absolute,
-            top: px(10),
-            height: px(22),
-            align_items: AlignItems::Center,
-            column_gap: px(6),
-            padding: {UiRect::horizontal(px(9))},
-            border_radius: BorderRadius::all(px(11)),
-        }
-        BackgroundColor({ro_dark::TOOLTIP_BODY.with_alpha(0.85)})
-        @ignore_picking()
-        Children [ {dot} -- @chrome_text(text, 11.0, tone) ]
-    }
-}
-
 pub(super) fn portrait(view: PortraitView) -> impl Scene {
     let tint = Color::WHITE.with_alpha(if view.away { 0.45 } else { 1.0 });
     bsn! {
@@ -248,11 +223,11 @@ pub(super) fn portrait(view: PortraitView) -> impl Scene {
             Node { height: px(150), display: Display::None }
             @ignore_picking()
             --
-            @tag(view.activity.into(), view.tone, true)
-            Node { left: px(10) }
+            @portrait_tag(view.activity.into(), view.tone, true)
+            Node { left: px(10), top: px(10) }
             --
-            @tag(format!("Lv {}", view.level), ro_dark::BRONZE_LIGHT, false)
-            Node { right: px(10) }
+            @portrait_tag(format!("Lv {}", view.level), ro_dark::BRONZE_LIGHT, false)
+            Node { right: px(10), top: px(10) }
         ]
     }
 }
@@ -314,46 +289,6 @@ fn rename_form(name: String) -> impl Scene {
                 11.0,
                 ro_dark::BRONZE_LIGHT,
             )
-        ]
-    }
-}
-
-fn mark((at, color): (f32, Color)) -> impl Scene {
-    bsn! {
-        Node {
-            position_type: PositionType::Absolute,
-            left: {Val::Percent(at)},
-            top: px(0),
-            bottom: px(0),
-            width: px(2),
-        }
-        BackgroundColor(color)
-        @ignore_picking()
-    }
-}
-
-/// A [`bar`] with lines across it at the given percents.
-fn marked_bar(fill: f32, color: Color, marks: Vec<(f32, Color)>) -> impl Scene {
-    let marks: Vec<_> = marks.into_iter().map(mark).collect();
-    bsn! {
-        Node { flex_direction: FlexDirection::Column, position_type: PositionType::Relative }
-        @ignore_picking()
-        Children [ @bar(fill, color, false) -- {marks} ]
-    }
-}
-
-/// A caption on the left, a word in its tone and an amount on the right.
-fn gauge_head(label: &'static str, word: String, tone: Color, amount: String) -> impl Scene {
-    bsn! {
-        Node { align_items: AlignItems::Baseline, column_gap: px(4) }
-        @ignore_picking()
-        Children [
-            @overline(label.into(), ro_dark::ACCENT)
-            Node { flex_grow: 1.0 }
-            --
-            @chrome_text(word, 11.0, tone)
-            --
-            @chrome_text(amount, 11.0, ro_dark::FAINT)
         ]
     }
 }

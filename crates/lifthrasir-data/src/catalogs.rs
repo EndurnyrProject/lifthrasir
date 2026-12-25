@@ -141,3 +141,97 @@ pub struct StatusIconEntry {
 pub struct StatusIconData {
     pub icons: BTreeMap<u32, StatusIconEntry>,
 }
+
+/// How hungry a pet is, from starving to stuffed. It sets the gauge's word and which
+/// lines the pet says. The order is part of the pet talk code clients exchange.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum PetHunger {
+    VeryHungry,
+    Hungry,
+    Neutral,
+    Satisfied,
+    Stuffed,
+}
+
+impl PetHunger {
+    pub const ALL: [Self; 5] = [
+        Self::VeryHungry,
+        Self::Hungry,
+        Self::Neutral,
+        Self::Satisfied,
+        Self::Stuffed,
+    ];
+
+    /// The band of a hunger gauge at `hunger` (0 to 100).
+    pub fn of(hunger: u32) -> Self {
+        match hunger {
+            0..=10 => Self::VeryHungry,
+            11..=25 => Self::Hungry,
+            26..=75 => Self::Neutral,
+            76..=90 => Self::Satisfied,
+            _ => Self::Stuffed,
+        }
+    }
+}
+
+/// What makes a pet talk. The order is part of the pet talk code clients exchange.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum PetAct {
+    Feeding,
+    Hunting,
+    /// The owner is close to death.
+    Danger,
+    /// The owner died.
+    Dead,
+    /// Nothing happened for a while.
+    Stand,
+    /// The pet just came out.
+    Connect,
+    /// The owner gained a base level.
+    LevelUp,
+    Trick1,
+    Trick2,
+    Trick3,
+    SpecialTrick,
+}
+
+impl PetAct {
+    pub const ALL: [Self; 11] = [
+        Self::Feeding,
+        Self::Hunting,
+        Self::Danger,
+        Self::Dead,
+        Self::Stand,
+        Self::Connect,
+        Self::LevelUp,
+        Self::Trick1,
+        Self::Trick2,
+        Self::Trick3,
+        Self::SpecialTrick,
+    ];
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PetSpecies {
+    /// Display name, e.g. "Poring".
+    pub name: String,
+    /// Key of its lines in [`PetData::talk`].
+    pub talk: String,
+}
+
+/// What a species says, by hunger and by what happened.
+pub type PetLines = BTreeMap<PetHunger, BTreeMap<PetAct, Vec<String>>>;
+
+/// Pet presentation decoded from `petinfo.lub` and `pettalktable.xml`.
+/// Keyed by `BTreeMap` for stable, key-ordered RON diffs.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PetData {
+    /// class id -> species
+    pub species: BTreeMap<u32, PetSpecies>,
+    /// egg item id -> class id that hatches from it
+    pub eggs: BTreeMap<u32, u32>,
+    /// accessory view id -> stem of the monster ACT that draws the pet wearing it
+    pub accessories: BTreeMap<u32, String>,
+    /// species talk key -> its lines
+    pub talk: BTreeMap<String, PetLines>,
+}

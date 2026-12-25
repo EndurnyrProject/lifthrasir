@@ -212,6 +212,9 @@ pub fn spawn_network_entity_system(
                     max_hp: event.max_hp,
                 });
             }
+            if event.object_type == crate::domain::entities::types::ObjectType::Pet {
+                entity.insert((pet(&event), EntityName::new(event.name.clone())));
+            }
             if event.object_type == crate::domain::entities::types::ObjectType::Pc {
                 entity.insert(SpawnGuildIdentityKnown);
                 if event.guild_id != 0 {
@@ -322,6 +325,7 @@ pub fn spawn_network_entity_system(
             }
             crate::domain::entities::types::ObjectType::Mob
             | crate::domain::entities::types::ObjectType::Npc
+            | crate::domain::entities::types::ObjectType::Pet
             | crate::domain::entities::types::ObjectType::Homunculus
             | crate::domain::entities::types::ObjectType::Mercenary
             | crate::domain::entities::types::ObjectType::Elemental => {
@@ -373,6 +377,10 @@ pub fn spawn_network_entity_system(
             crate::domain::entities::types::ObjectType::Homunculus => {
                 entity_cmd.insert((Homunculus, SpatialAudioEmitter::default()));
                 debug!("Spawned homunculus: {} (AID: {})", event.name, event.aid);
+            }
+            crate::domain::entities::types::ObjectType::Pet => {
+                entity_cmd.insert((pet(&event), SpatialAudioEmitter::default()));
+                debug!("Spawned pet: {} (AID: {})", event.name, event.aid);
             }
             crate::domain::entities::types::ObjectType::Mercenary => {
                 entity_cmd.insert(Mercenary);
@@ -462,6 +470,8 @@ pub fn spawn_network_entity_system(
                     },
                 });
             }
+            // `domain::pet` draws pets from their `Pet` component.
+            crate::domain::entities::types::ObjectType::Pet => {}
             crate::domain::entities::types::ObjectType::Mob
             | crate::domain::entities::types::ObjectType::Npc
             | crate::domain::entities::types::ObjectType::Mercenary
@@ -505,6 +515,13 @@ pub fn spawn_network_entity_system(
             "Spawned entity: {} ({:?}) at ({}, {}) - Entity ID: {:?}",
             event.name, event.object_type, event.position.0, event.position.1, entity_id
         );
+    }
+}
+
+fn pet(event: &SpawnFields) -> Pet {
+    Pet {
+        class_id: event.job.into(),
+        accessory_view: event.head_bottom.into(),
     }
 }
 
@@ -1006,6 +1023,27 @@ mod tests {
             (name.name.as_str(), boss, aggressive),
             ("Alice", true, true)
         );
+    }
+
+    #[test]
+    fn a_pet_spawn_carries_its_species_accessory_and_name() {
+        let mut app = app();
+        let mut poring = unit(0, "", 0);
+        poring.object_type = 2;
+        poring.job = 1002;
+        poring.accessory = 10013;
+        poring.name = "Pip".into();
+        app.world_mut().write_message(poring.clone());
+        app.update();
+        // A pet that evolved comes back under the same id.
+        poring.job = 1090;
+        app.world_mut().write_message(poring);
+        app.update();
+
+        let mut pets = app.world_mut().query::<(&Pet, &EntityName)>();
+        let (pet, name) = pets.single(app.world()).unwrap();
+        assert_eq!((pet.class_id, pet.accessory_view), (1090, 10013));
+        assert_eq!(name.name, "Pip");
     }
 
     #[test]

@@ -6,7 +6,7 @@ pub struct PlayerLayout;
 impl ActionLayout for PlayerLayout {
     fn action_offset(action_type: ActionType) -> usize {
         match action_type {
-            ActionType::Idle => 0,
+            ActionType::Idle | ActionType::Trick => 0,
             ActionType::Walk => 8,
             ActionType::Sit => 16,
             ActionType::Special => 24,

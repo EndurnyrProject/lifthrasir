@@ -35,6 +35,14 @@ pub struct Aggressive;
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Homunculus;
 
+/// A pet and what decides its looks. Changing it redraws the pet.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Pet {
+    pub class_id: u32,
+    /// View id of the worn accessory, 0 for none.
+    pub accessory_view: u32,
+}
+
 /// Marker for Mercenary entities (hired fighter)
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Mercenary;

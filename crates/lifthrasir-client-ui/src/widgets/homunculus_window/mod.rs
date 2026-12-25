@@ -49,7 +49,7 @@ mod tactics;
 mod view;
 
 use crate::screens::shared::{
-    SliderOf, SliderPart, SliderRail, keycap_label, light_field_focus, place_slider,
+    SliderOf, SliderPart, SliderRail, keycap_label, light_field_focus, new_name, place_slider,
     set_field_text, slider_at, typed_number,
 };
 use crate::widgets::hotbar::HotbarDrag;
@@ -309,12 +309,6 @@ fn selected_rank(ui: &OwnerUi, id: u32, learned: u32) -> u32 {
         .copied()
         .unwrap_or(learned)
         .min(learned)
-}
-
-/// The name to send: trimmed, and neither empty nor the one it already has.
-fn new_name(raw: &str, current: &str) -> Option<String> {
-    let name = raw.trim();
-    (!name.is_empty() && name != current).then(|| name.to_owned())
 }
 
 /// Everything a control reads or changes.

@@ -42,6 +42,8 @@ pub enum PlayerAction {
     HomunculusStandby,
     /// Feed the Homunculus.
     HomunculusFeed,
+    /// Toggle the Pet window.
+    Pet,
     /// Activate hotbar slot 1 (default F1).
     Slot1,
     /// Activate hotbar slot 2 (default F2).
@@ -111,6 +113,7 @@ impl PlayerAction {
     /// `Cart` uses Alt+W. `Party` uses the unmodified P key. `Guild` uses Alt+G.
     /// `Emote` uses Alt+M. `Names` uses Alt+N. `ChatRoom` is the classic RO Alt+C chord.
     /// `QuestLedger` is the classic RO Alt+U chord. The Homunculus orders use Alt+1 to Alt+4.
+    /// `Pet` is the classic RO Alt+J chord.
     pub fn default_input_map() -> InputMap<Self> {
         let mut map = InputMap::new([(Self::Sit, KeyCode::Insert), (Self::Sit, KeyCode::Help)])
             .with(
@@ -173,6 +176,10 @@ impl PlayerAction {
             .with(
                 Self::HomunculusFeed,
                 ButtonlikeChord::modified(ModifierKey::Alt, KeyCode::Digit4),
+            )
+            .with(
+                Self::Pet,
+                ButtonlikeChord::modified(ModifierKey::Alt, KeyCode::KeyJ),
             );
         for (action, key) in HOTBAR_ACTIONS.into_iter().zip(HOTBAR_KEYS) {
             map.insert(action, key);

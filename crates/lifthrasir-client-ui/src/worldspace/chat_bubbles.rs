@@ -1,6 +1,6 @@
 //! Speech bubbles: what a unit says on the local channel floats over its head on
-//! a parchment bubble for a few seconds. A new line from the same unit replaces
-//! its bubble.
+//! a parchment bubble for a few seconds, and so does what a pet says. A new line from
+//! the same unit replaces its bubble.
 
 use std::collections::HashMap;
 
@@ -9,6 +9,7 @@ use bevy::text::{FontSize, FontSourceTemplate};
 use lifthrasir_assets::catalogs::item::registry::ItemDb;
 use lifthrasir_client::domain::entities::EntityRegistry;
 use lifthrasir_client::domain::inventory::systems::to_item;
+use lifthrasir_client::domain::pet::PetSaid;
 use lifthrasir_ui::theme::{self, ro_dark};
 use lifthrasir_ui::widgets::chrome::ignore_picking;
 use net_contract::dto::{CHAT_LINK_MARK, ChatChannel};
@@ -34,7 +35,7 @@ impl Plugin for ChatBubblePlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            (spawn_bubbles, expire_bubbles)
+            (spawn_bubbles, spawn_pet_bubbles, expire_bubbles)
                 .chain()
                 .in_set(WorldOverlaySystems::Sync),
         );
@@ -125,7 +126,29 @@ fn spawn_bubbles(
         })
         .collect();
 
-    for (entity, anchor) in &bubbles {
+    raise(said, &bubbles, &mut commands);
+}
+
+/// Raises a bubble over every pet that said something.
+fn spawn_pet_bubbles(
+    mut spoken: MessageReader<PetSaid>,
+    mut commands: Commands,
+    bubbles: Query<(Entity, &WorldAnchor), With<ChatBubble>>,
+) {
+    let said = spoken
+        .read()
+        .map(|line| (line.pet, line.text.clone()))
+        .collect();
+    raise(said, &bubbles, &mut commands);
+}
+
+/// Gives each speaker a bubble with its line, in place of the one it had.
+fn raise(
+    said: HashMap<Entity, String>,
+    bubbles: &Query<(Entity, &WorldAnchor), With<ChatBubble>>,
+    commands: &mut Commands,
+) {
+    for (entity, anchor) in bubbles {
         if said.contains_key(&anchor.target) {
             commands.entity(entity).despawn();
         }

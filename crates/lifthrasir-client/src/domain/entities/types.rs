@@ -8,6 +8,8 @@ pub enum ObjectType {
     Pc = 0x0,
     /// Non-player character (NPC)
     Npc = 0x1,
+    /// Pet (cute companion hatched from an egg)
+    Pet = 0x2,
     /// Monster/mob
     Mob = 0x5,
     /// Homunculus (player's summoned creature)
@@ -27,6 +29,7 @@ impl From<u8> for ObjectType {
         match value {
             0x0 => ObjectType::Pc,
             0x1 => ObjectType::Npc,
+            0x2 => ObjectType::Pet,
             0x5 => ObjectType::Mob,
             0x6 => ObjectType::Homunculus,
             0x7 => ObjectType::Mercenary,

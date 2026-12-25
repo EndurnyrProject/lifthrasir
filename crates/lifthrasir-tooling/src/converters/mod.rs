@@ -9,6 +9,7 @@ pub mod map;
 pub mod mapcache;
 pub mod maps;
 pub mod model;
+pub mod pet;
 pub mod props;
 pub mod quest;
 pub mod random_option;
@@ -37,6 +38,7 @@ const CONVERTERS: &[(&str, ConverterFn)] = &[
     ("job", job::run),
     ("item", item::run),
     ("quests", quest::run),
+    ("pet", pet::run),
     ("random_option", random_option::run),
     ("skill", skill::run),
     ("accessory", accessory::run),

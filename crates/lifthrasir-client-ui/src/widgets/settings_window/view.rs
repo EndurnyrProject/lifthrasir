@@ -475,6 +475,7 @@ const BIND_GROUPS: [(&str, &[(PlayerAction, &str)]); 2] = [
             (PlayerAction::ChatRoom, "New Chat Room"),
             (PlayerAction::QuestLedger, "Quest Ledger"),
             (PlayerAction::Homunculus, "Homunculus"),
+            (PlayerAction::Pet, "Pet"),
         ],
     ),
     (
@@ -531,6 +532,7 @@ fn binds(keybinds: &Keybinds, action: PlayerAction) -> &ActionBinds {
         PlayerAction::HomunculusAttack => &keybinds.homunculus_attack,
         PlayerAction::HomunculusStandby => &keybinds.homunculus_standby,
         PlayerAction::HomunculusFeed => &keybinds.homunculus_feed,
+        PlayerAction::Pet => &keybinds.pet,
         slot => &keybinds.hotbar[slot.hotbar_index().expect("hotbar action")],
     }
 }
@@ -554,6 +556,7 @@ fn binds_mut(keybinds: &mut Keybinds, action: PlayerAction) -> &mut ActionBinds 
         PlayerAction::HomunculusAttack => &mut keybinds.homunculus_attack,
         PlayerAction::HomunculusStandby => &mut keybinds.homunculus_standby,
         PlayerAction::HomunculusFeed => &mut keybinds.homunculus_feed,
+        PlayerAction::Pet => &mut keybinds.pet,
         slot => &mut keybinds.hotbar[slot.hotbar_index().expect("hotbar action")],
     }
 }

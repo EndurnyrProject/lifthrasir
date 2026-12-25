@@ -49,7 +49,8 @@ impl Plugin for SkillTargetToastPlugin {
 /// entry (no fabricated placeholder — a nameless skill simply shows nothing).
 fn toast_label(targeting: &TargetingMode, catalog: Option<&SkillCatalog>) -> Option<String> {
     let (skill_id, level) = match targeting {
-        TargetingMode::Idle => return None,
+        // `pet_catch` says what to do with a taming item on its own banner.
+        TargetingMode::Idle | TargetingMode::PetCatch => return None,
         TargetingMode::HomunculusMove { .. } => return Some("Move Homunculus".into()),
         TargetingMode::HomunculusUnit {
             action:

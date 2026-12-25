@@ -155,6 +155,38 @@ fn armed_companion_click_cannot_issue_player_action() {
 }
 
 #[test]
+fn a_taming_item_is_thrown_only_at_monsters() {
+    for (kind, thrown) in [(ObjectType::Mob, true), (ObjectType::Pc, false)] {
+        let mut app = App::new();
+        app.insert_resource(TargetingMode::PetCatch)
+            .init_resource::<LockedTarget>()
+            .init_resource::<PendingPickups>()
+            .init_resource::<crate::domain::vending::VendingState>()
+            .add_message::<AttackRequested>()
+            .add_message::<PickupRequested>()
+            .add_message::<TalkToNpc>()
+            .add_message::<SkillCastResolved>()
+            .add_message::<PetIntent>();
+        let body = app
+            .world_mut()
+            .spawn(NetworkEntity::new(17, 42, kind))
+            .observe(on_sprite_click)
+            .id();
+
+        app.world_mut().trigger(pointer_click(body));
+
+        let intents = app.world().resource::<Messages<PetIntent>>();
+        let sent: Vec<_> = intents.iter_current_update_messages().cloned().collect();
+        let throw = PetIntent::Act(PetAction::Catch { target_id: 42 });
+        assert_eq!(sent, if thrown { vec![throw] } else { vec![] });
+        let still_aiming = *app.world().resource::<TargetingMode>() == TargetingMode::PetCatch;
+        assert_eq!(still_aiming, !thrown);
+        let attacks = app.world().resource::<Messages<AttackRequested>>();
+        assert!(attacks.is_empty());
+    }
+}
+
+#[test]
 fn hover_requests_the_name_for_the_hovered_unit_id() {
     let mut app = App::new();
     app.init_resource::<CurrentlyHoveredEntity>()

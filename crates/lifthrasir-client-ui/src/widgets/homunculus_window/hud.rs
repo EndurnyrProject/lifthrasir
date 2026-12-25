@@ -10,8 +10,9 @@ use lifthrasir_ui::widgets::chrome::{chrome_text, ignore_picking};
 use lifthrasir_ui::widgets::primitives::{HoverColors, display_text, ghost_button};
 
 use super::scene::glyph_word;
-use super::view::{HudView, INTIMACY, Order};
+use super::view::{HudView, Order};
 use super::{Act, Host, Portrait, Vital, on_button};
+use crate::screens::shared::INTIMACY;
 use crate::screens::shared::{chip, hud_plate, outlined_text, plate_button, plate_sheen};
 use crate::widgets::hud_layout::{HudWidget, movable};
 

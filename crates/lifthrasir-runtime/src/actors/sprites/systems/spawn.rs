@@ -75,9 +75,22 @@ pub fn spawn_sprite_hierarchy(
                 );
             }
             EntitySpriteData::Homunculus { sprite_name } => {
-                spawn_homunculus_components(
+                spawn_multipart_components(
                     &mut entity_commands,
-                    sprite_name,
+                    paths::homunculus_sprite_path(sprite_name),
+                    paths::homunculus_action_path(sprite_name),
+                    &asset_server,
+                    &mut pending_animations,
+                );
+            }
+            EntitySpriteData::Pet {
+                sprite_name,
+                accessory_act,
+            } => {
+                spawn_multipart_components(
+                    &mut entity_commands,
+                    paths::mob_sprite_path(sprite_name),
+                    paths::mob_action_path(accessory_act.as_ref().unwrap_or(sprite_name)),
                     &asset_server,
                     &mut pending_animations,
                 );
@@ -230,15 +243,21 @@ fn spawn_mob_components(
     );
 }
 
-fn spawn_homunculus_components(
+/// The body of a Homunculus or a pet, which draws every ACT layer of its frames.
+fn spawn_multipart_components(
     entity_commands: &mut EntityCommands,
-    sprite_name: &str,
+    spr_path: String,
+    act_path: String,
     asset_server: &AssetServer,
     pending_animations: &mut PendingAnimations,
 ) {
     let entity = entity_commands.id();
-    let spr = asset_server.load(paths::homunculus_sprite_path(sprite_name));
-    let act = asset_server.load(paths::homunculus_action_path(sprite_name));
+    debug!(
+        "spawn_multipart_components: Requested animation for entity {:?} ({})",
+        entity, act_path
+    );
+    let spr = asset_server.load(spr_path);
+    let act = asset_server.load(act_path);
     pending_animations.request(spr, act, None, LAYER_BODY, Some(entity));
 
     entity_commands.insert((
@@ -246,11 +265,6 @@ fn spawn_homunculus_components(
         PendingRenderLayers,
         crate::actors::sprites::kinds::SpriteRoot,
     ));
-
-    debug!(
-        "spawn_homunculus_components: Requested animation for entity {:?} ({})",
-        entity, sprite_name
-    );
 }
 
 fn spawn_npc_components(

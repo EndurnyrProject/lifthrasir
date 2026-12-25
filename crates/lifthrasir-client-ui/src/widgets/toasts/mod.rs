@@ -12,6 +12,7 @@ use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
 use bevy::ui_widgets::Activate;
 use lifthrasir_client::core::state::GameState;
+use lifthrasir_client::domain::pet::PetNews;
 use lifthrasir_ui::theme::ro_dark;
 use lifthrasir_ui::widgets::chrome::ignore_picking;
 
@@ -19,6 +20,7 @@ use crate::widgets::chat_box::ChatUi;
 use crate::widgets::inventory_window::InventoryUi;
 
 mod feeds;
+mod pets;
 mod scene;
 
 #[cfg(test)]
@@ -38,6 +40,9 @@ pub enum ToastKind {
     Whisper,
     Weight,
     Zeny,
+    Pet,
+    /// A pet's bad news.
+    PetTrouble,
 }
 
 impl ToastKind {
@@ -48,6 +53,7 @@ impl ToastKind {
             Self::Whisper => "WHISPER",
             Self::Weight => "WEIGHT",
             Self::Zeny => "ZENY",
+            Self::Pet | Self::PetTrouble => "PET",
         }
     }
 
@@ -58,6 +64,8 @@ impl ToastKind {
             Self::Whisper => "whisper",
             Self::Weight => "bag",
             Self::Zeny => "coin",
+            Self::Pet => "heart",
+            Self::PetTrouble => "warn",
         }
     }
 
@@ -69,6 +77,8 @@ impl ToastKind {
             Self::Whisper => (ro_dark::TONE_WHISPER, ro_dark::STRONG),
             Self::Weight => (ro_dark::STATUS_BUSY, ro_dark::STRONG),
             Self::Zeny => (ro_dark::BUTTON_STROKE, ro_dark::STRONG),
+            Self::Pet => (ro_dark::TONE_OK, ro_dark::STRONG),
+            Self::PetTrouble => (ro_dark::BRONZE_LIGHT, ro_dark::STRONG),
         }
     }
 
@@ -76,7 +86,7 @@ impl ToastKind {
     fn life(self) -> f32 {
         match self {
             Self::RareItem | Self::Weight => 6.0,
-            Self::Party => 5.0,
+            Self::Party | Self::Pet | Self::PetTrouble => 5.0,
             Self::Whisper => 8.0,
             Self::Zeny => 4.0,
         }
@@ -181,6 +191,7 @@ impl Plugin for ToastsPlugin {
                     feeds::party_joins,
                     feeds::whispers,
                     feeds::purse_and_load,
+                    pets::news.run_if(resource_exists::<Messages<PetNews>>),
                 ),
                 ingest,
                 age,

@@ -3,14 +3,15 @@ use super::effect::{process_loaded_effect_data, start_loading_effect_data};
 use super::item::ItemDbPlugin;
 use super::job::JobSystemPlugin;
 use super::map_alias::{MapAliases, process_loaded_map_aliases, start_loading_map_aliases};
+use super::pet::PetDbPlugin;
 use super::quest::QuestDbPlugin;
 use super::random_option::RandomOptionDbPlugin;
 use super::skill::SkillSystemPlugin;
 use super::status::StatusIconPlugin;
 use super::weapon::WeaponDbPlugin;
 use super::{
-    AccessoryDataAsset, EffectDataAsset, ItemDataAsset, JobDataAsset, MapAliasAsset, QuestAsset,
-    RandomOptionDataAsset, SkillDataAsset, StatusIconDataAsset, WeaponDataAsset,
+    AccessoryDataAsset, EffectDataAsset, ItemDataAsset, JobDataAsset, MapAliasAsset, PetDataAsset,
+    QuestAsset, RandomOptionDataAsset, SkillDataAsset, StatusIconDataAsset, WeaponDataAsset,
 };
 use bevy::prelude::*;
 use bevy_common_assets::ron::RonAssetPlugin;
@@ -38,6 +39,7 @@ impl Plugin for ContentCatalogPlugin {
             StatusIconPlugin,
         ))
         .add_plugins((RonAssetPlugin::<QuestAsset>::new(&["ron"]), QuestDbPlugin))
+        .add_plugins((RonAssetPlugin::<PetDataAsset>::new(&["ron"]), PetDbPlugin))
         .add_systems(Startup, start_loading_effect_data)
         .add_systems(Update, process_loaded_effect_data)
         .add_plugins(RonAssetPlugin::<MapAliasAsset>::new(&["ron"]))

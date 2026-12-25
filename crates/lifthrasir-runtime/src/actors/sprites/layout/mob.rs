@@ -11,7 +11,11 @@ impl ActionLayout for MobLayout {
             ActionType::Attack | ActionType::Attack1 | ActionType::Attack2 => 16,
             ActionType::Hit => 24,
             ActionType::Dead => 32,
-            ActionType::Sit | ActionType::Cast | ActionType::Special | ActionType::ReadyFight => 0,
+            ActionType::Sit
+            | ActionType::Cast
+            | ActionType::Special
+            | ActionType::ReadyFight
+            | ActionType::Trick => 0,
         }
     }
 

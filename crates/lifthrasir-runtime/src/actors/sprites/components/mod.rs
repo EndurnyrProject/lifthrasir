@@ -93,6 +93,12 @@ pub enum EntitySpriteData {
     Homunculus {
         sprite_name: String,
     },
+    /// A monster sprite drawn part by part like a Homunculus. `accessory_act` is the ACT
+    /// that adds the worn accessory, over the same SPR.
+    Pet {
+        sprite_name: String,
+        accessory_act: Option<String>,
+    },
     Npc {
         sprite_name: String,
     },

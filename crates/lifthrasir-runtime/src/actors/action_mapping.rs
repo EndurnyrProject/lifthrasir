@@ -44,7 +44,7 @@ pub mod action_offsets {
 /// ```
 pub fn calculate_action_index(action_type: ActionType, direction: Direction) -> usize {
     let base_offset = match action_type {
-        ActionType::Idle => action_offsets::IDLE,
+        ActionType::Idle | ActionType::Trick => action_offsets::IDLE,
         ActionType::Walk => action_offsets::WALK,
         ActionType::Sit => action_offsets::SIT,
         ActionType::Attack => action_offsets::ATTACK,

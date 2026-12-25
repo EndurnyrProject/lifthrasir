@@ -632,6 +632,7 @@ pub struct Keybinds {
     pub homunculus_attack: ActionBinds,
     pub homunculus_standby: ActionBinds,
     pub homunculus_feed: ActionBinds,
+    pub pet: ActionBinds,
     pub hotbar: [ActionBinds; 12],
 }
 
@@ -639,7 +640,8 @@ impl Default for Keybinds {
     /// Mirrors `PlayerAction::default_input_map()`:
     /// Sit = Insert / Help, Status = Alt+A, Inventory = Alt+E, Skills = Alt+S, Equipment = Alt+Q,
     /// Cart = Alt+W, Party = P, Guild = Alt+G, Emote = Alt+M, Names = Alt+N,
-    /// ChatRoom = Alt+C, QuestLedger = Alt+U, the Homunculus orders = Alt+1 to Alt+4.
+    /// ChatRoom = Alt+C, QuestLedger = Alt+U, the Homunculus orders = Alt+1 to Alt+4,
+    /// Pet = Alt+J.
     fn default() -> Self {
         Self {
             sit: ActionBinds {
@@ -706,6 +708,10 @@ impl Default for Keybinds {
                 primary: KeyBind::modified(Modifier::Alt, "Digit3"),
                 secondary: KeyBind::UNBOUND,
             },
+            pet: ActionBinds {
+                primary: KeyBind::modified(Modifier::Alt, "KeyJ"),
+                secondary: KeyBind::UNBOUND,
+            },
             homunculus_feed: ActionBinds {
                 primary: KeyBind::modified(Modifier::Alt, "Digit4"),
                 secondary: KeyBind::UNBOUND,
@@ -745,6 +751,7 @@ impl Keybinds {
             .insert_into(&mut map, PlayerAction::HomunculusStandby);
         self.homunculus_feed
             .insert_into(&mut map, PlayerAction::HomunculusFeed);
+        self.pet.insert_into(&mut map, PlayerAction::Pet);
         for (binds, action) in self.hotbar.iter().zip(HOTBAR_ACTIONS) {
             binds.insert_into(&mut map, action);
         }

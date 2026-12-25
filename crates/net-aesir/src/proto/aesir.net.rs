@@ -4768,7 +4768,7 @@ pub struct PetEvolveCommand {
     pub egg_item_id: u32,
 }
 /// Response to a pet command.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct PetResult {
     /// Request being answered.
     #[prost(uint64, tag = "1")]
@@ -4791,13 +4791,53 @@ pub struct PetCatchResult {
     #[prost(bool, tag = "1")]
     pub success: bool,
 }
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct PetEggList {
+    /// Inventory indexes of hatchable eggs.
     #[prost(uint32, repeated, tag = "1")]
     pub indexes: ::prost::alloc::vec::Vec<u32>,
+    /// Details of the listed eggs that hold a pet.
+    #[prost(message, repeated, tag = "2")]
+    pub eggs: ::prost::alloc::vec::Vec<PetEgg>,
+}
+/// The pet resting in one listed egg.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PetEgg {
+    /// Inventory index of the egg.
+    #[prost(uint32, tag = "1")]
+    pub index: u32,
+    /// Pet name.
+    #[prost(string, tag = "2")]
+    pub name: ::prost::alloc::string::String,
+    /// Pet level.
+    #[prost(uint32, tag = "3")]
+    pub level: u32,
+    /// Pet class ID.
+    #[prost(uint32, tag = "4")]
+    pub class_id: u32,
+}
+/// An amount of one item an evolution spends.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PetMaterial {
+    /// Item ID.
+    #[prost(uint32, tag = "1")]
+    pub item_id: u32,
+    /// Amount spent.
+    #[prost(uint32, tag = "2")]
+    pub amount: u32,
+}
+/// One species the pet can evolve into.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct PetEvolution {
+    /// Egg item ID to send in PetEvolveCommand.
+    #[prost(uint32, tag = "1")]
+    pub egg_item_id: u32,
+    /// Items spent by the evolution.
+    #[prost(message, repeated, tag = "2")]
+    pub materials: ::prost::alloc::vec::Vec<PetMaterial>,
 }
 /// Owner-only pet details.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct PetPrivateState {
     /// Pet world identifier.
     #[prost(uint32, tag = "1")]
@@ -4829,6 +4869,15 @@ pub struct PetPrivateState {
     /// Whether automatic feeding is available.
     #[prost(bool, tag = "10")]
     pub autofeed_available: bool,
+    /// Item the species eats, 0 when it eats for free.
+    #[prost(uint32, tag = "11")]
+    pub food_item_id: u32,
+    /// Accessory the species can wear, 0 for none.
+    #[prost(uint32, tag = "12")]
+    pub wearable_item_id: u32,
+    /// Evolutions of the species, empty while evolution is off.
+    #[prost(message, repeated, tag = "13")]
+    pub evolutions: ::prost::alloc::vec::Vec<PetEvolution>,
 }
 /// Incremental pet state update.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]

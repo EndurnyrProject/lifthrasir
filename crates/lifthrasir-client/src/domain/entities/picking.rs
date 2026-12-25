@@ -29,8 +29,9 @@ use crate::domain::input::{CursorChangeRequest, CursorType, LockedTarget, Target
 use crate::domain::item_drop::HoveredFloorItem;
 use crate::domain::item_drop::components::FloorItem;
 use crate::domain::item_drop::pickup::{PendingPickups, PickupInfo};
+use crate::domain::pet::{PetIntent, PetState, PetWindowRequested};
 use crate::domain::skill::{CastTarget, SkillCastResolved};
-use net_contract::dto::HomunculusAction;
+use net_contract::dto::{HomunculusAction, PetAction};
 
 type PickRoots<'w, 's> = Query<'w, 's, (), Or<(With<NetworkEntity>, With<FloorItem>)>>;
 
@@ -132,6 +133,9 @@ pub fn on_sprite_out(
 pub struct CompanionPick<'w> {
     state: Option<Res<'w, HomunculusState>>,
     intents: Option<ResMut<'w, Messages<HomunculusIntent>>>,
+    pet: Option<Res<'w, PetState>>,
+    pet_intents: Option<ResMut<'w, Messages<PetIntent>>>,
+    pet_window: Option<ResMut<'w, Messages<PetWindowRequested>>>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -212,12 +216,30 @@ pub fn on_sprite_click(
         return;
     }
 
+    if *targeting == TargetingMode::PetCatch {
+        if let Ok(net) = nets.get(root)
+            && net.object_type == ObjectType::Mob
+            && let Some(out) = companion.pet_intents.as_deref_mut()
+        {
+            out.write(PetIntent::Act(PetAction::Catch { target_id: net.gid }));
+            *targeting = TargetingMode::Idle;
+        }
+        return;
+    }
+
     if *targeting != TargetingMode::Idle {
         return;
     }
 
     let (is_mob, is_npc) = kinds.get(root).unwrap_or((false, false));
     let net = nets.get(root).ok();
+    let own_pet = companion.pet.as_deref().and_then(PetState::pet);
+    if own_pet.is_some_and(|pet| net.is_some_and(|net| net.gid == pet.gid)) {
+        if let Some(out) = companion.pet_window.as_deref_mut() {
+            out.write(PetWindowRequested);
+        }
+        return;
+    }
     let is_attackable = is_mob || net.is_some_and(|net| net.object_type == ObjectType::SkillUnit);
     if is_attackable {
         if let Some(net) = net {

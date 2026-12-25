@@ -1,8 +1,8 @@
 //! Outbound command Messages (client to server).
 
 use crate::dto::{
-    BuyEntry, ChatRoomSettings, HomunculusAction, NavigationTarget, NpcResponse, SellEntry,
-    StorageKind, VendingBuyLine, VendingCloseTarget, VendingOffer,
+    BuyEntry, ChatRoomSettings, HomunculusAction, NavigationTarget, NpcResponse, PetAction,
+    SellEntry, StorageKind, VendingBuyLine, VendingCloseTarget, VendingOffer,
 };
 use crate::state::ZoneSessionGeneration;
 use bevy::prelude::*;
@@ -15,6 +15,15 @@ pub struct HomunculusCommand {
     pub generation: ZoneSessionGeneration,
     pub request_id: u64,
     pub action: HomunculusAction,
+}
+
+/// Action for the local player's pet, egg list or catch.
+#[derive(Message, Debug, Clone, PartialEq, Eq)]
+#[auto_add_message(plugin = crate::NetContractPlugin)]
+pub struct PetCommand {
+    pub generation: ZoneSessionGeneration,
+    pub request_id: u64,
+    pub action: PetAction,
 }
 
 /// What the local player asks of chat rooms. Kick, owner change and settings only

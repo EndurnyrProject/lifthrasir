@@ -39,6 +39,8 @@ pub enum TargetingMode {
         actor: Entity,
         action: HomunculusUnitTargetAction,
     },
+    /// A taming item is in hand, waiting for a monster.
+    PetCatch,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
