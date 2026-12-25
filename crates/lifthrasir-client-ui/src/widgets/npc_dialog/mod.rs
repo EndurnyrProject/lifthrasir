@@ -162,9 +162,11 @@ impl Plugin for NpcDialogPlugin {
                 // chat does not open on the same press.
                 dialog_keys.before(crate::widgets::chat_box::chat_input_control),
             )
+                // Checked before each system: any of them may close the dialogue and a
+                // later one must not run without it.
+                .distributive_run_if(resource_exists::<ActiveNpcDialog>)
                 .run_if(
                     in_state(GameState::InGame)
-                        .and_then(resource_exists::<ActiveNpcDialog>)
                         // While a progressbar is live it owns cancel (ESC + move), so
                         // the dialogue's keys yield to avoid a double answer.
                         .and_then(not(resource_exists::<ActiveProgressBar>)),
@@ -177,7 +179,9 @@ impl Plugin for NpcDialogPlugin {
                 paint_options,
                 light_input_focus,
             )
-                .run_if(in_state(GameState::InGame).and_then(resource_exists::<ActiveNpcDialog>)),
+                // Per system for the same reason: the keys above may close the dialogue.
+                .distributive_run_if(resource_exists::<ActiveNpcDialog>)
+                .run_if(in_state(GameState::InGame)),
         );
         app.add_systems(OnExit(GameState::InGame), |mut commands: Commands| {
             commands.remove_resource::<ActiveNpcDialog>()
