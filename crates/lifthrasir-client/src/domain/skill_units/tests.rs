@@ -1042,7 +1042,7 @@ fn non_repeating_skill_unit_spawns_no_persistent_visual() {
 }
 
 #[test]
-fn cell_anchored_sprite_requests_one_animation_per_visible_cell() {
+fn ground_skill_visual_firewall_enlarges_and_lifts_each_visible_flame() {
     const FIRE_WALL: u32 = 18;
     let mut app = test_app(cell_anchored_sprite_catalog(FIRE_WALL));
     let mut spawned = group(
@@ -1059,23 +1059,83 @@ fn cell_anchored_sprite_requests_one_animation_per_visible_cell() {
         .write_message(SkillUnitSpawned { group: spawned });
     app.update();
 
-    let requests: Vec<EffectSprite> = app
-        .world_mut()
-        .query::<&EffectSprite>()
-        .iter(app.world())
-        .cloned()
-        .collect();
+    let world = app.world_mut();
+    let mut sprites = world.query::<(&EffectSprite, &Transform, &ChildOf)>();
     assert_eq!(
-        requests.len(),
+        sprites.iter(world).count(),
         2,
         "one sprite request per visible cell, none for the hidden cell"
     );
-    assert!(requests.iter().all(|r| r.path == "이팩트/firewall"));
+    for (sprite, transform, parent) in sprites.iter(world) {
+        assert_eq!(sprite.path, "이팩트/firewall");
+        assert!(
+            world
+                .get::<SkillUnitCell>(parent.parent())
+                .unwrap()
+                .flags
+                .visible
+        );
+        assert_eq!(transform.translation, Vec3::Y * 6.8);
+        assert_eq!(transform.scale, Vec3::splat(1.35));
+    }
     assert_eq!(
         effects(&mut app),
         0,
         "sprite descriptor spawns no STR effect"
     );
+}
+
+#[test]
+fn ground_skill_visual_quagmire_covers_the_server_footprint() {
+    use bevy::camera::primitives::MeshAabb;
+
+    let mut app = test_app(seeded_catalog());
+    app.add_plugins(TransformPlugin);
+    let cells = (49..=51)
+        .flat_map(|y| (39..=41).map(move |x| cell((y * 100 + x) as u32, x, y, false)))
+        .collect();
+    app.world_mut().write_message(SkillUnitSpawned {
+        group: group(1, 92, cells),
+    });
+    app.update();
+
+    let world = app.world_mut();
+    let mut tiles = world.query::<(&Mesh3d, &GlobalTransform, &ChildOf)>();
+    let tile_centers: std::collections::BTreeSet<_> = tiles
+        .iter(world)
+        .map(|(mesh, transform, parent)| {
+            assert!(world.get::<SkillUnitCell>(parent.parent()).is_some());
+            let bounds = world
+                .resource::<Assets<Mesh>>()
+                .get(&mesh.0)
+                .unwrap()
+                .get_aabb()
+                .unwrap();
+            assert_eq!(Vec3::from(bounds.half_extents), Vec3::new(2.5, 0.0, 2.5));
+            let p = transform.translation();
+            assert!(p.y > 0.0, "mud must be drawn above the ground");
+            (p.x as i32, p.z as i32)
+        })
+        .collect();
+    let expected = (49..=51)
+        .flat_map(|y| (39..=41).map(move |x| (x * 5, -y * 5)))
+        .collect();
+    assert_eq!(tile_centers, expected);
+    assert_eq!(
+        effects(&mut app),
+        9,
+        "keep the animated bubbles on each tile"
+    );
+
+    app.world_mut().write_message(SkillUnitDespawned {
+        group_id: 1,
+        cell_ids: vec![5039],
+        reason: SkillUnitDespawnReason::Canceled,
+    });
+    app.update();
+    let world = app.world_mut();
+    assert_eq!(tiles.iter(world).count(), 8);
+    assert_eq!(effects(&mut app), 8);
 }
 
 #[test]
@@ -1095,12 +1155,10 @@ fn seeded_firewall_and_firepillar_are_cell_anchored_sprites() {
     }
 }
 
-#[test]
-fn tatami_flips_once_on_each_placed_cell_above_its_terrain() {
+fn stepped_terrain_app() -> App {
     use crate::domain::world::components::CurrentMapAltitude;
     use crate::infrastructure::ro_formats::{GatCell, GatCellType, RoAltitude};
     use lifthrasir_assets::loaders::RoAltitudeAsset;
-    use lifthrasir_runtime::effects::sprites::EffectSpriteOnce;
 
     let mut app = test_app(seeded_catalog());
     app.add_plugins(TransformPlugin)
@@ -1123,6 +1181,37 @@ fn tatami_flips_once_on_each_placed_cell_above_its_terrain() {
             },
         });
     app.insert_resource(CurrentMapAltitude(map));
+    app
+}
+
+#[test]
+fn ground_skill_visual_wall_and_mud_follow_each_cells_height() {
+    for skill in [18, 92] {
+        let mut app = stepped_terrain_app();
+        app.world_mut().write_message(SkillUnitSpawned {
+            group: group(
+                1,
+                skill,
+                vec![cell(100, 39, 50, true), cell(101, 42, 50, true)],
+            ),
+        });
+        app.update();
+        let world = app.world_mut();
+        let mut heights: Vec<_> = world
+            .query_filtered::<&GlobalTransform, With<SkillUnitCell>>()
+            .iter(world)
+            .map(|t| t.translation().y)
+            .collect();
+        heights.sort_by(f32::total_cmp);
+        assert_eq!(heights, [-1.5, 7.5], "skill {skill}");
+    }
+}
+
+#[test]
+fn tatami_flips_once_on_each_placed_cell_above_its_terrain() {
+    use lifthrasir_runtime::effects::sprites::EffectSpriteOnce;
+
+    let mut app = stepped_terrain_app();
     app.world_mut().write_message(SkillUnitSpawned {
         group: group(
             1,

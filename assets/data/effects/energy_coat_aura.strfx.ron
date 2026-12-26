@@ -1,0 +1,88 @@
+// Energy Coat (EFST 31) persistent blue aura, looped every two seconds for the
+// buff duration. The retail client only tints the body blue while the buff lasts
+// and plays energycoat.str once at the cast; that STR is a full starburst, so
+// looping it would strobe. This is an authored calm shell instead.
+// Coordinates follow inc_agi.strfx.ron: (319, 291) is the unit's feet, smaller
+// y is higher, 1024 angle units per turn. The body spans about y 191..291.
+(
+    fps: 30,
+    layers: [
+        // Soft blue haze hugging the body.
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 240.0), quad: (130.0, 180.0), color: (40, 95, 255, 100)),
+                (at: 30, offset: (319.0, 240.0), quad: (142.0, 192.0), color: (50, 110, 255, 150)),
+                (at: 60, offset: (319.0, 240.0), quad: (130.0, 180.0), color: (40, 95, 255, 100)),
+            ],
+        ),
+        // Thin shell outline breathing around the body.
+        (
+            textures: ["ro://data/texture/effect/archmage/ag_energy_conversion/energy_conversion/ene_back_circle_00.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 240.0), quad: (84.0, 126.0), color: (40, 95, 255, 70)),
+                (at: 30, offset: (319.0, 240.0), quad: (92.0, 134.0), color: (60, 125, 255, 120)),
+                (at: 60, offset: (319.0, 240.0), quad: (84.0, 126.0), color: (40, 95, 255, 70)),
+            ],
+        ),
+        // Wisps licking up the body.
+        (
+            textures: ["ro://data/texture/effect/light_y_01.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 244.0), quad: (130.0, 116.0), color: (50, 120, 255, 110)),
+                (at: 30, offset: (319.0, 236.0), quad: (138.0, 132.0), color: (70, 140, 255, 180)),
+                (at: 60, offset: (319.0, 244.0), quad: (130.0, 116.0), color: (50, 120, 255, 110)),
+            ],
+        ),
+        // Light pooled at the feet.
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 290.0), quad: (110.0, 34.0), color: (40, 95, 255, 90)),
+                (at: 30, offset: (319.0, 290.0), quad: (124.0, 40.0), color: (50, 110, 255, 130)),
+                (at: 60, offset: (319.0, 290.0), quad: (110.0, 34.0), color: (40, 95, 255, 90)),
+            ],
+        ),
+        // Motes drifting up the shell, one after another.
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (288.0, 280.0), quad: (15.6, 15.6), color: (150, 200, 255, 0)),
+                (at: 7, offset: (290.5, 259.7), quad: (26.0, 26.0), color: (150, 200, 255, 230)),
+                (at: 22, offset: (294.2, 222.0), quad: (13.0, 13.0), color: (150, 200, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 14, offset: (350.0, 272.0), quad: (13.2, 13.2), color: (150, 200, 255, 0)),
+                (at: 21, offset: (347.5, 250.3), quad: (22.0, 22.0), color: (150, 200, 255, 230)),
+                (at: 36, offset: (343.8, 210.0), quad: (11.0, 11.0), color: (150, 200, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 26, offset: (300.0, 284.0), quad: (12.0, 12.0), color: (150, 200, 255, 0)),
+                (at: 33, offset: (301.5, 260.2), quad: (20.0, 20.0), color: (150, 200, 255, 220)),
+                (at: 48, offset: (303.8, 216.0), quad: (10.0, 10.0), color: (150, 200, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 38, offset: (341.0, 282.0), quad: (15.6, 15.6), color: (150, 200, 255, 0)),
+                (at: 45, offset: (339.2, 261.7), quad: (26.0, 26.0), color: (150, 200, 255, 230)),
+                (at: 60, offset: (336.6, 224.0), quad: (13.0, 13.0), color: (150, 200, 255, 0)),
+            ],
+        ),
+    ],
+)

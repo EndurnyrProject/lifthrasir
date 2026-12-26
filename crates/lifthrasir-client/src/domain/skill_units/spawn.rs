@@ -159,13 +159,19 @@ fn spawn_group(
         );
         return;
     };
-    let center = spawn_coords_to_world_position(cx, cy);
     let tatami = (group.skill_id == TATAMI_GAESHI && group.phase == SkillUnitPhase::Active)
         .then(|| catalog?.skill(TATAMI_GAESHI))
         .flatten();
-    let center_height = tatami.map_or(0.0, |_| {
-        ground_world_position(cx, cy, map_altitude, altitude_assets).y
-    });
+    // Fire Wall, Quagmire and Tatami sit directly on each cell, not a shared plane.
+    let per_cell_height = matches!(group.skill_id, 18 | 92) || tatami.is_some();
+    let position = |x, y| {
+        if per_cell_height {
+            ground_world_position(x, y, map_altitude, altitude_assets)
+        } else {
+            spawn_coords_to_world_position(x, y)
+        }
+    };
+    let center = position(cx, cy);
 
     let root = commands
         .spawn((
@@ -180,7 +186,7 @@ fn spawn_group(
                 created_tick: group.created_tick,
                 expires_tick: group.expires_tick,
             },
-            Transform::from_translation(center + Vec3::Y * center_height),
+            Transform::from_translation(center),
             Visibility::default(),
             // Snap the group to terrain height like any unit; cells inherit it.
             Grounded,
@@ -206,7 +212,7 @@ fn spawn_group(
             );
             continue;
         };
-        let cell_world = spawn_coords_to_world_position(cell_x, cell_y);
+        let cell_world = position(cell_x, cell_y);
         let cell_entity = commands
             .spawn((
                 SkillUnitCell {
@@ -243,7 +249,6 @@ fn spawn_group(
         if let Some(descriptor) = tatami
             && let Some(stem) = descriptor.sprite_stem()
         {
-            let height = ground_world_position(cell_x, cell_y, map_altitude, altitude_assets).y;
             commands.spawn((
                 EffectSprite {
                     path: stem.into(),
@@ -251,8 +256,7 @@ fn spawn_group(
                 },
                 EffectSpriteOnce,
                 EffectSpriteAction(usize::from(cell_x > cx || cell_y < cy)),
-                Transform::from_xyz(0.0, height - center_height + TATAMI_LIFT, 0.0)
-                    .with_scale(Vec3::splat(TATAMI_SCALE)),
+                Transform::from_xyz(0.0, TATAMI_LIFT, 0.0).with_scale(Vec3::splat(TATAMI_SCALE)),
                 Visibility::default(),
                 ChildOf(cell_entity),
             ));

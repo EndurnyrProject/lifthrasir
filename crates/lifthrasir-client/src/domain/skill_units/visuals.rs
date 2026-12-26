@@ -8,6 +8,8 @@
 //! only follows the anchor's transform and does not tear down when it dies; parenting
 //! makes the recursive group despawn remove every visual, which is the invariant.
 
+use bevy::light::NotShadowCaster;
+use bevy::math::Affine2;
 use bevy::mesh::ConeAnchor;
 use bevy::prelude::*;
 use lifthrasir_data::EffectDescriptor;
@@ -15,8 +17,10 @@ use lifthrasir_data::lif::LifProp;
 use net_contract::dto::SkillUnitPhase;
 
 use lifthrasir_runtime::effects::EffectAnchor;
+use lifthrasir_runtime::effects::playback::{EffectStartDelay, spawn_effect};
+use lifthrasir_runtime::effects::sprites::EffectSprite;
 use lifthrasir_runtime::effects::{descriptor_tint, load_effect};
-use lifthrasir_runtime::effects::{playback::spawn_effect, sprites::EffectSprite};
+use lifthrasir_runtime::rendering::coordinates::RO_UNITS_PER_CELL;
 use lifthrasir_runtime::world::LifPropRef;
 
 /// The classic client's translucent frosted-ice texture (`ice.tga`) — the same
@@ -51,12 +55,18 @@ pub(super) fn ground_drift_sprite(variant: u32) -> Option<&'static str> {
 }
 
 pub(super) fn spawn_sprite_child(commands: &mut Commands, path: &str, tint: Color, parent: Entity) {
+    let transform = if path == "이팩트/firewall" {
+        // The ACT centers its frame; the visible flame extends 25 px below the pivot.
+        Transform::from_xyz(0.0, 6.8, 0.0).with_scale(Vec3::splat(1.35))
+    } else {
+        Transform::default()
+    };
     commands.spawn((
         EffectSprite {
             path: path.into(),
             tint,
         },
-        Transform::default(),
+        transform,
         Visibility::default(),
         ChildOf(parent),
     ));
@@ -69,7 +79,7 @@ pub(super) fn spawn_sprite_child(commands: &mut Commands, path: &str, tint: Colo
 ///      physically on the ground;
 ///   2. a looping SPR/ACT sprite for a `Sprite` layer — Fire Wall and Fire
 ///      Pillar are sprite effects in the classic client, not STR ones;
-///   3. an STR effect for a `Str` layer;
+///   3. an STR effect for a `Str` layer; Quagmire also draws a mud tile under it;
 ///   4. Sage's `Bespoke` fields use reference per-cell geometry;
 ///   5. for the `Bespoke("ice_wall")` descriptor (which the
 ///      classic client hardcodes and no STR exists for), a persistent
@@ -114,6 +124,11 @@ pub(super) fn spawn_effect_child(
         return;
     }
 
+    let quagmire = descriptor.bespoke_key() == Some("quagmire");
+    if quagmire {
+        spawn_quagmire_tile(commands, asset_server, meshes, materials, parent);
+    }
+
     if let Some(handle) = load_effect(asset_server, descriptor) {
         let effect = spawn_effect(
             commands,
@@ -123,7 +138,16 @@ pub(super) fn spawn_effect_child(
             descriptor_tint(descriptor),
             None,
         );
-        commands.entity(effect).insert(ChildOf(parent));
+        let mut effect = commands.entity(effect);
+        effect.insert(ChildOf(parent));
+        if quagmire {
+            // Stagger the bubbles so the field doesn't pulse as one repeating grid.
+            let delay = (parent.to_bits() % 11) as f32 * 0.08;
+            effect.insert((
+                Transform::from_xyz(0.0, 0.6, 0.0).with_scale(Vec3::splat(0.35)),
+                EffectStartDelay(Timer::from_seconds(delay, TimerMode::Once)),
+            ));
+        }
         return;
     }
 
@@ -141,6 +165,42 @@ pub(super) fn spawn_effect_child(
             parent,
         );
     }
+}
+
+/// Draw the mud beneath the native bubbles without covering neighboring cells.
+fn spawn_quagmire_tile(
+    commands: &mut Commands,
+    asset_server: &AssetServer,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    parent: Entity,
+) {
+    let mesh = meshes.add(
+        Plane3d::default()
+            .mesh()
+            .size(RO_UNITS_PER_CELL, RO_UNITS_PER_CELL),
+    );
+    let material = materials.add(StandardMaterial {
+        base_color_texture: Some(asset_server.load("ro://data/texture/effect/quagmire_a.bmp")),
+        base_color: Color::srgba(1.0, 1.0, 1.0, 0.75),
+        alpha_mode: AlphaMode::Blend,
+        unlit: true,
+        // Crop the circular texture to its filled center so adjoining tiles meet.
+        uv_transform: Affine2::from_scale_angle_translation(
+            Vec2::splat(0.5),
+            0.0,
+            Vec2::splat(0.25),
+        ),
+        ..default()
+    });
+    commands.spawn((
+        Mesh3d(mesh),
+        MeshMaterial3d(material),
+        Transform::from_xyz(0.0, 0.1, 0.0),
+        Pickable::IGNORE,
+        NotShadowCaster,
+        ChildOf(parent),
+    ));
 }
 
 /// Spawn the persistent visual for a `Bespoke`-only ground descriptor: a faceted

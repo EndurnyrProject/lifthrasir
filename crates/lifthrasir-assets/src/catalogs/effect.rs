@@ -344,8 +344,8 @@ mod tests {
         // 31 is EFST_ENERGYCOAT (aesir Efst.id(:energycoat)); 157 is the
         // MG_ENERGYCOAT *skill* id, a different namespace with no EFST entry.
         let energy_coat = catalog.efst(31).expect("EFST_ENERGYCOAT descriptor");
-        assert_eq!(energy_coat.str_name(), Some("energycoat.str"));
-        assert!(!energy_coat.repeating);
+        assert_eq!(energy_coat.str_name(), Some("energy_coat_aura.strfx.ron"));
+        assert!(energy_coat.repeating);
         assert!(catalog.efst(157).is_none());
 
         // 19 is EFST_KYRIE (aesir Efst.id(:kyrie)) -- Kyrie Eleison's barrier
@@ -362,11 +362,10 @@ mod tests {
     }
 
     #[test]
-    fn seeded_energy_coat_cast_splices_the_efst_recipe() {
+    fn seeded_energy_coat_cast_keeps_the_native_one_shot() {
         let catalog = seeded_catalog();
 
-        // Skill 157 is the shipped composition example: `visuals: [Efst(31)]`
-        // resolves to EFST 31's layers while keeping its own local fields.
+        // The native STR is a starburst: right for the cast, a strobe if looped.
         let cast = catalog.skill(157).expect("MG_ENERGYCOAT descriptor");
         assert_eq!(cast.visuals, vec![Visual::Str("energycoat.str".into())]);
         assert_eq!(cast.placement, EffectPlacement::Caster);

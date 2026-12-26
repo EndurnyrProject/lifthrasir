@@ -1,0 +1,96 @@
+// HW_MAGICCRASHER: reference EF_MAGICCRASHER (380) flickers the target's body
+// color from 500 to 1000 ms. STRFX approximates the tint with a target-sized
+// bloom and prismatic shards. Camera shake is configured separately.
+(
+    fps: 30,
+    layers: [
+        // A faint inward pulse leads into the delayed hit.
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 237.0), quad: (118.0, 111.0), color: (128, 111, 240, 0) ),
+                ( at: 8, offset: (319.0, 237.0), quad: (88.0, 95.0), color: (129, 111, 247, 66) ),
+                ( at: 14, offset: (319.0, 237.0), quad: (43.0, 70.0), color: (197, 138, 255, 104) ),
+                ( at: 16, offset: (319.0, 237.0), quad: (26.0, 48.0), color: (219, 171, 255, 0) ),
+            ],
+        ),
+        // One luminous center cycles through distinct hues without blackouts.
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 14, offset: (319.0, 237.0), quad: (43.0, 73.0), color: (216, 112, 253, 0) ),
+                ( at: 16, offset: (319.0, 236.0), quad: (141.0, 127.0), color: (239, 79, 255, 227) ),
+                ( at: 18, offset: (318.0, 239.0), quad: (79.0, 108.0), color: (179, 110, 255, 101) ),
+                ( at: 21, offset: (322.0, 236.0), quad: (135.0, 128.0), color: (64, 227, 255, 217) ),
+                ( at: 23, offset: (318.0, 239.0), quad: (79.0, 102.0), color: (119, 181, 255, 94) ),
+                ( at: 26, offset: (319.0, 237.0), quad: (124.0, 121.0), color: (255, 184, 96, 191) ),
+                ( at: 30, offset: (316.0, 238.0), quad: (85.0, 111.0), color: (194, 125, 255, 0) ),
+            ],
+        ),
+        // A thin oval blooms beyond the silhouette, then breaks into glints.
+        (
+            textures: ["ro://data/texture/effect/ring.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 14, offset: (319.0, 238.0), quad: (50.0, 67.0), color: (242, 144, 255, 0), angle: 63.0 ),
+                ( at: 16, offset: (319.0, 238.0), quad: (125.0, 81.0), color: (245, 139, 255, 207), angle: 63.0 ),
+                ( at: 19, offset: (319.0, 238.0), quad: (161.0, 96.0), color: (164, 146, 255, 84), angle: 68.0 ),
+                ( at: 23, offset: (319.0, 238.0), quad: (181.0, 110.0), color: (104, 210, 255, 0), angle: 74.0 ),
+            ],
+        ),
+        // First sharp refraction, across the target instead of a projectile.
+        (
+            textures: ["ro://data/texture/effect/crack_light_01.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 14, offset: (319.0, 237.0), quad: (72.0, 35.0), color: (255, 160, 238, 0), angle: -98.0 ),
+                ( at: 16, offset: (319.0, 237.0), quad: (155.0, 58.0), color: (255, 174, 245, 224), angle: -98.0 ),
+                ( at: 19, offset: (319.0, 237.0), quad: (164.0, 57.0), color: (218, 112, 249, 54), angle: -88.0 ),
+                ( at: 22, offset: (319.0, 237.0), quad: (174.0, 53.0), color: (218, 112, 249, 0), angle: -82.0 ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/crack_light_02.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 19, offset: (321.0, 236.0), quad: (78.0, 35.0), color: (132, 237, 255, 0), angle: 79.0 ),
+                ( at: 21, offset: (321.0, 236.0), quad: (151.0, 65.0), color: (152, 244, 255, 225), angle: 79.0 ),
+                ( at: 24, offset: (321.0, 236.0), quad: (170.0, 61.0), color: (108, 207, 255, 65), angle: 88.0 ),
+                ( at: 27, offset: (321.0, 236.0), quad: (178.0, 58.0), color: (108, 207, 255, 0), angle: 94.0 ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                ( at: 24, offset: (316.0, 237.0), quad: (29.0, 55.0), color: (255, 208, 146, 0), angle: 30.0 ),
+                ( at: 26, offset: (316.0, 237.0), quad: (57.0, 128.0), color: (255, 225, 173, 211), angle: 30.0 ),
+                ( at: 29, offset: (319.0, 236.0), quad: (44.0, 142.0), color: (247, 160, 112, 58), angle: 38.0 ),
+                ( at: 32, offset: (322.0, 235.0), quad: (36.0, 145.0), color: (247, 160, 112, 0), angle: 45.0 ),
+            ],
+        ),
+        // The small off-axis sparks pull the eye away from the core as it fades.
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                ( at: 15, offset: (311.0, 231.0), quad: (12.0, 18.0), color: (255, 168, 246, 0) ),
+                ( at: 19, offset: (280.0, 212.0), quad: (25.0, 33.0), color: (255, 156, 239, 215), angle: -80.0 ),
+                ( at: 27, offset: (257.0, 199.0), quad: (15.0, 21.0), color: (250, 125, 228, 70), angle: -140.0 ),
+                ( at: 32, offset: (251.0, 203.0), quad: (8.0, 12.0), color: (250, 125, 228, 0), angle: -170.0 ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                ( at: 19, offset: (327.0, 244.0), quad: (12.0, 19.0), color: (151, 238, 255, 0) ),
+                ( at: 23, offset: (365.0, 258.0), quad: (26.0, 31.0), color: (151, 243, 255, 210), angle: 65.0 ),
+                ( at: 29, offset: (380.0, 270.0), quad: (16.0, 20.0), color: (107, 219, 255, 80), angle: 123.0 ),
+                ( at: 33, offset: (389.0, 277.0), quad: (10.0, 12.0), color: (107, 219, 255, 0), angle: 152.0 ),
+            ],
+        ),
+    ],
+)

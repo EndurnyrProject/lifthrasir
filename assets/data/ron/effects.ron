@@ -139,14 +139,15 @@
             repeating: true,
         ),
         // 31 EFST_ENERGYCOAT (aesir Efst.id(:energycoat)) -- Energy Coat's
-        // persistent aura, driven by StatusEffectChanged(on=true/false) rather
-        // than the one-shot cast flash in `skills:` below.
+        // persistent blue aura, looped until StatusEffectChanged(on=false).
+        // Authored: the native energycoat.str is a one-second starburst that
+        // would strobe if looped, so it stays the cast flash (id 157 below).
         31: (
-            visuals: [Str("energycoat.str")],
+            visuals: [Str("energy_coat_aura.strfx.ron")],
             sound: None,
             placement: Caster,
             color: (1.0, 1.0, 1.0, 1.0),
-            repeating: false,
+            repeating: true,
         ),
         // 86 EFST_EXPLOSIONSPIRITS (Fury) -- the classic thundershock: brief
         // red lightning arcs (native elec_y_03.bmp) crackling around the upper
@@ -207,6 +208,16 @@
             sound: None,
             placement: Caster,
             color: (1.0, 0.9, 0.6, 0.55),
+            repeating: true,
+        ),
+        113: ( // EFST_MAGICPOWER (aesir Efst.id(:magicpower)) -- Mystical
+               // Amplification's violet loop. No reference exists: the classic
+               // client draws nothing for this buff. 151 (plusmagicpower) is
+               // the unrelated MATK potion icon.
+            visuals: [Str("magic_power_aura.strfx.ron")],
+            sound: None,
+            placement: Caster,
+            color: (1.0, 1.0, 1.0, 1.0),
             repeating: true,
         ),
         192: (visuals: [Str("inc_agi.strfx.ron")], sound: Some("effect/ef_incagility.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // HLIF_AVOID
@@ -299,9 +310,9 @@
             color: (1.0, 1.0, 1.0, 1.0),
             repeating: false,
         ),
-        15: ( // MG_FROSTDIVER — no STR in the official client, hardcoded there —
-              // procedural hit burst.
-            visuals: [Shader("frost_diver")],
+        15: ( // MG_FROSTDIVER: on_skill_damage leads the ice eruption (51, 28)
+              // with a line of spikes from the caster (EF_FROSTDIVER, 27).
+            visuals: [Str("frost_diver.strfx.ron")],
             sound: Some("effect/ef_frostdiver.wav"),
             placement: Target,
             color: (1.0, 1.0, 1.0, 1.0),
@@ -327,7 +338,8 @@
               // The classic client draws the wall as a looping sprite effect
               // (이팩트/firewall.spr/.act, 8 frames), NOT as firewall.str -- that
               // STR is the pre-renewal full-wall stamp and renders as one blob at
-              // the group centre. Cell-anchored so every wall segment burns.
+              // the group centre. Cell-anchored so every wall segment burns;
+              // the client lifts and enlarges the centered ACT frames.
             visuals: [Sprite("이팩트/firewall")],
             sound: Some("effect/ef_firewall.wav"),
             placement: Ground,
@@ -706,13 +718,11 @@
             color: (1.0, 1.0, 1.0, 1.0),
             repeating: false,
         ),
-        83: ( // WZ_METEOR -- aesir reports the random impacts as SkillDamage at
-              // their affected targets; its short-lived skill-unit group is only
-              // administrative. Target placement therefore plays the native STR
-              // once per reported impact without stamping the harmless center.
+        83: ( // WZ_METEOR: Aesir announces each falling meteor at its own
+              // cell 700 ms before impact, even when it hits nobody.
             visuals: [Str("meteor1.str")],
             sound: Some("effect/wizard_meteor.wav"),
-            placement: Target,
+            placement: Ground,
             color: (1.0, 1.0, 1.0, 1.0),
             repeating: false,
         ),
@@ -786,9 +796,8 @@
             color: (0.6, 0.7, 1.0, 1.0),
             repeating: true,
         ),
-        90: ( // WZ_EARTHSPIKE -- no STR in the official client, hardcoded
-              // there -- procedural hit burst.
-            visuals: [Shader("earth_spike")],
+        90: ( // WZ_EARTHSPIKE: EF_EARTHSPIKE (79) stone horns and debris.
+            visuals: [Str("earth_spike.strfx.ron")],
             sound: Some("effect/wizard_earthspike.wav"),
             placement: Target,
             color: (1.0, 1.0, 1.0, 1.0),
@@ -810,16 +819,14 @@
             color: (1.0, 1.0, 1.0, 1.0),
             repeating: false,
         ),
-        92: ( // WZ_QUAGMIRE -- persistent 3x3 no-damage field (aesir
-              // wz_quagmire.ex: Layout.square(center, 1)); Group-anchored, one
-              // flat overlay across the area (the root quagmire.str, not the
-              // smaller quagmire/quagmire.str duplicate).
-            visuals: [Str("quagmire.str")],
+        92: ( // WZ_QUAGMIRE -- a mud tile and looping native bubbles on every
+              // occupied cell of the server's 3x3 field, including hidden cells.
+            visuals: [Bespoke("quagmire"), Str("quagmire.str")],
             sound: Some("effect/wizard_quagmire.wav"),
             placement: Ground,
             color: (1.0, 1.0, 1.0, 1.0),
             repeating: true,
-            ground_anchor: Group,
+            ground_anchor: Footprint,
         ),
         // 93 WZ_ESTIMATION (Sense) -- damage_type: no_damage, single-target
         // monster inspection with no client-visible effect in aesir
@@ -1122,13 +1129,9 @@
             color: (1.0, 1.0, 1.0, 1.0),
             repeating: false,
         ),
-        157: ( // MG_ENERGYCOAT -- cast-moment flash only; the persistent glow
-               // (energycoat.str, repeating) now lives in `efsts:` keyed by
-               // EFST_ENERGYCOAT (31), driven by StatusEffectChanged. The
-               // composition example: the cast flash reuses that recipe's
-               // layers via Efst(31) instead of naming energycoat.str twice,
-               // while keeping its own one-shot placement/repeating.
-            visuals: [Efst(31)],
+        157: ( // MG_ENERGYCOAT -- native EF_ENERGYCOAT cast flash only; the
+               // persistent aura lives in `efsts:` under EFST_ENERGYCOAT (31).
+            visuals: [Str("energycoat.str")],
             sound: None,
             placement: Caster,
             color: (1.0, 1.0, 1.0, 1.0),
@@ -1805,18 +1808,20 @@
             repeating: false,
         ),
         // --- High Wizard (HW_*) ---------------------------------------------
-        365: ( // HW_MAGICCRASHER -- approximate magic impact with dedicated sound.
-            visuals: [Shader("soul_strike")],
+        365: ( // HW_MAGICCRASHER: EF_MAGICCRASHER (380) color flash and quake.
+            visuals: [Str("magic_crasher.strfx.ron")],
+            shake: Some((amplitude: 3.0, duration_secs: 0.65)),
             sound: Some("effect/매직 크래쉬.wav"),
             placement: Target,
             color: (1.0, 1.0, 1.0, 1.0),
             repeating: false,
         ),
-        366: ( // HW_MAGICPOWER -- approximate self-buff flash, not a status aura.
-            visuals: [Str("adrenaline_rush.strfx.ron")],
+        366: ( // HW_MAGICPOWER -- authored cast burst; the reference plays only
+               // the sound. The persistent aura is EFST_MAGICPOWER (113) above.
+            visuals: [Str("magic_power.strfx.ron")],
             sound: Some("effect/마법력 증폭.wav"),
             placement: Caster,
-            color: (0.7, 0.65, 1.0, 1.0),
+            color: (1.0, 1.0, 1.0, 1.0),
             repeating: false,
         ),
         // --- Paladin (PA_*) --------------------------------------------------
@@ -3279,47 +3284,6 @@
                 texture: Some("data/texture/effect/stone64.bmp"),
             )),
         ),
-        "earth_spike": ( // WZ_EARTHSPIKE — stone shards erupting under the target.
-            kind: 6,
-            primary: (2.6, 1.9, 1.1, 1.0),
-            secondary: (1.5, 1.0, 0.5, 1.0),
-            shape: (5.0, 9.0, 0.8, 0.0),
-            duration: 0.55,
-            scale: 16.0,
-            ground: true,
-            texture: Some("data/texture/effect/stone.bmp"),
-            light: Some((
-                color: (1.0, 0.75, 0.45),
-                intensity_scale: 0.8,
-                fade: 0.18,
-            )),
-            garnish: Some((
-                tint: (2.2, 1.5, 0.7, 1.0),
-            )),
-        ),
-        "frost_diver": ( // MG_FROSTDIVER — an ice particle skims to the target, ice shards erupt.
-            kind: 6,
-            primary: (2.2, 3.4, 5.0, 1.0),
-            secondary: (0.6, 1.6, 3.0, 1.0),
-            shape: (4.0, 10.0, 0.7, 0.0),
-            duration: 0.6,
-            scale: 16.0,
-            ground: true,
-            texture: Some("data/texture/effect/freeze_ice_part.bmp"),
-            travel: Some((
-                speed: 150.0,
-                scale: 7.0,
-                texture: Some("data/texture/effect/iceparticle.bmp"),
-            )),
-            light: Some((
-                color: (0.6, 0.8, 1.0),
-                intensity_scale: 1.2,
-                fade: 0.2,
-            )),
-            garnish: Some((
-                tint: (0.8, 1.8, 3.2, 1.0),
-            )),
-        ),
         "fireball": ( // MG_FIREBALL — a slow fireorb flies in and detonates (jupitel kind, fire palette).
             kind: 0,
             primary: (4.5, 2.5, 1.0, 1.0),
@@ -3340,33 +3304,6 @@
             )),
             garnish: Some((
                 tint: (3.2, 1.2, 0.3, 1.0),
-            )),
-        ),
-        "meteor": ( // WZ_METEOR — one classic comet streak per impact (fire-bolt kind, comet frames).
-            kind: 1,
-            primary: (4.2, 2.3, 0.9, 1.0),
-            secondary: (2.8, 1.0, 0.25, 1.0),
-            shape: (2.0, 8.0, 12.0, 0.0),
-            duration: 0.8,
-            scale: 30.0,
-            frames: Some((
-                paths: [
-                    "data/texture/effect/meteo_comet_a.bmp",
-                    "data/texture/effect/meteo_comet_b.bmp",
-                    "data/texture/effect/meteo_comet_c.bmp",
-                    "data/texture/effect/meteo_comet_d.bmp",
-                    "data/texture/effect/meteo_comet_e.bmp",
-                    "data/texture/effect/meteo_comet_f.bmp",
-                ],
-                fps: 12.0,
-            )),
-            light: Some((
-                color: (1.0, 0.6, 0.3),
-                intensity_scale: 2.0,
-                fade: 0.3,
-            )),
-            garnish: Some((
-                tint: (3.4, 1.6, 0.5, 1.0),
             )),
         ),
         "lightning_bolt": (

@@ -1,0 +1,38 @@
+// MG_FROSTDIVER: the ice hit and eruption (roBrowserLegacy hit effects 51, 28).
+// The separate trail leads here. The frozen status owns any lasting ice.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 289.0), quad: (48.0, 10.0), color: (110, 194, 255, 0)),
+                (at: 3, offset: (319.0, 283.0), quad: (163.0, 46.0), color: (133, 239, 255, 235)),
+                (at: 12, offset: (319.0, 287.0), quad: (185.0, 38.0), color: (95, 195, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/freeze_ice.bmp", "ro://data/texture/effect/freeze_iceb.bmp", "ro://data/texture/effect/freeze_icec.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 290.0), quad: (81.0, 9.0), color: (150, 216, 255, 0)),
+                (at: 3, offset: (319.0, 220.0), quad: (183.0, 162.0), color: (195, 244, 255, 255)),
+                (at: 6, offset: (319.0, 212.0), quad: (192.0, 178.0), color: (184, 231, 255, 230)),
+                (at: 8, offset: (319.0, 211.0), quad: (202.0, 180.0), color: (158, 220, 255, 222), texture_index: 1),
+                (at: 11, offset: (319.0, 204.0), quad: (212.0, 185.0), color: (164, 220, 255, 175), texture_index: 2),
+                (at: 17, offset: (319.0, 185.0), quad: (240.0, 198.0), color: (120, 209, 255, 0), texture_index: 2),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/freeze_ice_part.bmp"],
+            blend: Add,
+            keys: [
+                (at: 3, offset: (319.0, 266.0), quad: (68.0, 45.0), color: (174, 237, 255, 0)),
+                (at: 9, offset: (319.0, 230.0), quad: (144.0, 129.0), color: (177, 235, 255, 244)),
+                (at: 14, offset: (319.0, 216.0), quad: (196.0, 164.0), color: (205, 240, 255, 175)),
+                (at: 23, offset: (319.0, 247.0), quad: (214.0, 199.0), color: (125, 195, 255, 0)),
+            ],
+        ),
+    ],
+)

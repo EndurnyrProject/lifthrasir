@@ -37,7 +37,9 @@ use lifthrasir_runtime::effects::EffectAnchor;
 use lifthrasir_runtime::effects::events::PlayProceduralVfx;
 use lifthrasir_runtime::effects::playback::{EffectStartDelay, spawn_effect};
 use lifthrasir_runtime::effects::sprites::spawn_effect_sprite_once;
-use lifthrasir_runtime::rendering::coordinates::spawn_coords_to_world_position;
+use lifthrasir_runtime::rendering::coordinates::{
+    RO_UNITS_PER_CELL, spawn_coords_to_world_position,
+};
 use net_contract::events::{
     GroundSkillPlaced, SkillDamageReceived, SkillEffectShown, SkillLevelDisplay, SpecialEffectShown,
 };
@@ -61,6 +63,7 @@ const VFX_BODY_HEIGHT: f32 = 9.0;
 /// Delay between successive damage numbers of a multi-hit skill (bolts, Napalm
 /// Beat), so `div` hits read as a sequence rather than one stacked total.
 const HIT_STAGGER_SECS: f32 = 0.15;
+const MG_FROSTDIVER: u32 = 15;
 const NJ_KOUENKA: u32 = 534;
 
 /// Sanity cap on hit count: no real skill exceeds ~10 hits, but a malformed or
@@ -255,12 +258,14 @@ fn play_shake(shake: &mut MessageWriter<CameraShakeRequest>, descriptor: &Effect
 /// an effect: the STR/shader catalog, the asset loader, the gid→entity registry,
 /// the caster-animation behaviors, unit transforms, a command buffer, the sound
 /// writer and the camera-shake writer. Grouped so each trigger takes one
-/// parameter instead of eight.
+/// parameter instead of repeating the same resource list.
 #[derive(SystemParam)]
 pub struct EffectSpawnCtx<'w, 's> {
     commands: Commands<'w, 's>,
     catalog: Option<Res<'w, EffectCatalog>>,
     asset_server: Res<'w, AssetServer>,
+    map_altitude: Option<Res<'w, CurrentMapAltitude>>,
+    altitude_assets: Option<Res<'w, Assets<RoAltitudeAsset>>>,
     registry: Res<'w, EntityRegistry>,
     behaviors: Query<'w, 's, BehaviorMut<AnimationState>>,
     transforms: Query<'w, 's, &'static Transform>,
@@ -378,6 +383,44 @@ impl CasterBursts {
     }
 }
 
+/// Lead Frost Diver's target burst with one ice spike per intervening cell.
+fn frost_diver_trail(
+    commands: &mut Commands,
+    assets: &AssetServer,
+    start: Vec3,
+    end: Vec3,
+    terrain: Option<&RoAltitudeAsset>,
+    impact: Entity,
+) {
+    let distance = start.xz().distance(end.xz());
+    // Bound the delay and spike count even for a target that teleported away.
+    let steps = ((distance / RO_UNITS_PER_CELL).round() as u32).min(13);
+    if steps < 2 {
+        return;
+    }
+    let spike = load_str_effect(assets, "frost_diver_trail.strfx.ron");
+    let delay =
+        |step: u32| EffectStartDelay(Timer::from_seconds(step as f32 / 30.0, TimerMode::Once));
+    for i in 1..steps {
+        let mut position = start.lerp(end, i as f32 / steps as f32);
+        if let Some(height) =
+            terrain.and_then(|t| t.altitude.get_terrain_height_at_position(position))
+        {
+            position.y = height;
+        }
+        let entity = spawn_effect(
+            commands,
+            spike.clone(),
+            EffectAnchor::Position(position),
+            false,
+            Color::WHITE,
+            None,
+        );
+        commands.entity(entity).insert(delay(i - 1));
+    }
+    commands.entity(impact).insert(delay(steps - 1));
+}
+
 /// `SkillDamageReceived` — like `on_skill_effect`, plus the existing
 /// `DisplayDamageNumber` for the target. A `Caster`-placed descriptor plays
 /// once per cast on the caster instead of on every victim.
@@ -482,6 +525,26 @@ pub fn on_skill_damage(
             None,
         );
 
+        if event.skill_id == MG_FROSTDIVER
+            && emitter != anchor
+            && let Some(src) = src
+            && let Ok([start, end]) = ctx.transforms.get_many([src, anchor])
+        {
+            let terrain = ctx
+                .map_altitude
+                .as_ref()
+                .zip(ctx.altitude_assets.as_ref())
+                .and_then(|(map, assets)| assets.get(&map.0));
+            frost_diver_trail(
+                &mut ctx.commands,
+                &ctx.asset_server,
+                start.translation,
+                end.translation,
+                terrain,
+                emitter,
+            );
+        }
+
         // Aesir batches all Fire Petal hits in one packet. The first burst
         // starts above; subsequent bursts follow the damage-number cadence.
         if event.skill_id == NJ_KOUENKA
@@ -545,12 +608,7 @@ pub(crate) fn ground_world_position(
 /// no visual here — their persistent effect belongs to the skill-unit group/cell
 /// entities (`domain/skill_units`), which own the whole lifetime and never rely
 /// on a client-side despawn timer.
-pub fn on_ground_skill(
-    mut events: MessageReader<GroundSkillPlaced>,
-    mut ctx: EffectSpawnCtx,
-    map_altitude: Option<Res<CurrentMapAltitude>>,
-    altitude_assets: Option<Res<Assets<RoAltitudeAsset>>>,
-) {
+pub fn on_ground_skill(mut events: MessageReader<GroundSkillPlaced>, mut ctx: EffectSpawnCtx) {
     for event in events.read() {
         let src = resolve_gid(&ctx.registry, event.src_id);
         if let Some(src) = src {
@@ -583,8 +641,8 @@ pub fn on_ground_skill(
             let position = ground_world_position(
                 event.x as u16,
                 event.y as u16,
-                map_altitude.as_deref(),
-                altitude_assets.as_deref(),
+                ctx.map_altitude.as_deref(),
+                ctx.altitude_assets.as_deref(),
             );
             spawn_sprite_once(
                 &mut ctx.commands,
@@ -824,6 +882,45 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn frost_diver_staggers_ground_spikes_before_the_target_burst() {
+        let mut app = test_app();
+        app.add_systems(Update, on_skill_damage);
+        spawn_unit(&mut app, 100);
+        let target = spawn_unit(&mut app, 200);
+        app.world_mut()
+            .entity_mut(target)
+            .insert(Transform::from_xyz(15.0, 0.0, 0.0));
+        app.world_mut().write_message(SkillDamageReceived {
+            skill_id: 15,
+            level: 1,
+            src_id: 100,
+            target_id: 200,
+            server_tick: 0,
+            damage: 100,
+            div: 1,
+            type_: 0,
+            src_delay: 100,
+            dst_delay: 100,
+            missed: false,
+            level_display: SkillLevelDisplay::Level,
+        });
+        app.update();
+
+        let world = app.world_mut();
+        let mut spikes: Vec<_> = world
+            .query_filtered::<(&EffectAnchor, Option<&EffectStartDelay>), With<ActiveEffect>>()
+            .iter(world)
+            .map(|(anchor, delay)| (delay.map_or(Duration::ZERO, |d| d.0.duration()), *anchor))
+            .collect();
+        spikes.sort_by_key(|s| s.0);
+        assert_eq!(spikes.len(), 3);
+        assert!(spikes[0].0 < spikes[1].0 && spikes[1].0 < spikes[2].0);
+        assert!(matches!(spikes[0].1, EffectAnchor::Position(p) if p == Vec3::X * 5.0));
+        assert!(matches!(spikes[1].1, EffectAnchor::Position(p) if p == Vec3::X * 10.0));
+        assert!(matches!(spikes[2].1, EffectAnchor::Entity(e) if e == target));
     }
 
     #[test]
@@ -1135,7 +1232,7 @@ mod tests {
     }
 
     #[test]
-    fn meteor_damage_uses_native_str_without_procedural_vfx() {
+    fn meteor_damage_does_not_repeat_the_ground_burst() {
         let mut app = test_app();
         app.add_systems(Update, on_skill_damage);
 
@@ -1159,21 +1256,8 @@ mod tests {
 
         app.update();
 
-        let effect_handle = {
-            let world = app.world_mut();
-            let mut query = world.query::<&ActiveEffect>();
-            query
-                .single(world)
-                .expect("one Meteor STR effect")
-                .effect
-                .clone()
-        };
-        let path = app
-            .world()
-            .resource::<AssetServer>()
-            .get_path(effect_handle.id())
-            .expect("Meteor effect has an asset path");
-        assert_eq!(path.to_string(), "ro://data/texture/effect/meteor1.str");
+        assert_eq!(active_effects(&mut app), 0);
+        assert!(app.world().resource::<Messages<PlaySkillSfx>>().is_empty());
 
         let vfx = app
             .world_mut()
@@ -1555,13 +1639,13 @@ mod tests {
     }
 
     #[test]
-    fn ground_skill_target_descriptor_defers_visual_to_damage_event() {
+    fn meteor_falls_at_the_announced_cell_even_without_a_victim() {
         let mut app = test_app();
         app.add_systems(Update, on_ground_skill);
 
         let _src = spawn_unit(&mut app, 100);
         app.world_mut().write_message(GroundSkillPlaced {
-            skill_id: 83, // WZ_METEOR (seeded Target, repeating: false)
+            skill_id: 83, // WZ_METEOR
             src_id: 100,
             level: 10,
             x: 40,
@@ -1572,10 +1656,17 @@ mod tests {
         app.update();
 
         assert_eq!(
-            active_effects(&mut app),
-            0,
-            "Meteor must not stamp an STR at its administrative center"
+            position_anchored(&mut app),
+            vec![spawn_coords_to_world_position(40, 50)]
         );
+        let world = app.world_mut();
+        let meteor = world.query::<&ActiveEffect>().single(world).unwrap();
+        let path = world
+            .resource::<AssetServer>()
+            .get_path(meteor.effect.id())
+            .unwrap();
+        assert_eq!(path.to_string(), "ro://data/texture/effect/meteor1.str");
+        assert_eq!(world.resource::<Messages<PlaySkillSfx>>().len(), 1);
     }
 
     #[test]
@@ -1987,7 +2078,7 @@ mod tests {
     fn ground_shader_effects_anchor_at_the_feet_and_bursts_at_the_body() {
         let target_pos = Vec3::new(3.0, 0.0, 7.0);
         assert_eq!(
-            procedural_anchor(90, target_pos), // WZ_EARTHSPIKE, a `ground` entry
+            procedural_anchor(152, target_pos), // TF_THROWSTONE, a `ground` entry
             target_pos + Vec3::new(0.0, VFX_CENTER_HEIGHT, 0.0)
         );
         assert_eq!(

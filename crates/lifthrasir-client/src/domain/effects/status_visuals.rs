@@ -484,6 +484,7 @@ pub fn efst_auras(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lifthrasir_runtime::effects::ActiveEffect;
 
     fn app() -> App {
         let mut app = App::new();
@@ -1190,6 +1191,7 @@ mod tests {
     }
 
     const EFST_ENERGYCOAT: u32 = 31; // aesir Efst.id(:energycoat).
+    const EFST_MAGICPOWER: u32 = 113; // aesir Efst.id(:magicpower).
 
     fn aura_app(catalog: EffectCatalog) -> App {
         let mut app = App::new();
@@ -1252,6 +1254,27 @@ mod tests {
 
         emit_status_effect(&mut app, 7, EFST_ENERGYCOAT, false);
         assert!(aura_children(&mut app, unit).is_empty());
+    }
+
+    #[test]
+    fn mage_buff_auras_loop_until_their_status_ends() {
+        for efst in [EFST_ENERGYCOAT, EFST_MAGICPOWER] {
+            let mut app = aura_app(seeded_catalog());
+            let unit = app.world_mut().spawn_empty().id();
+            register(&mut app, 7, unit);
+
+            emit_status_effect(&mut app, 7, efst, true);
+            let looping: Vec<bool> = app
+                .world_mut()
+                .query_filtered::<&ActiveEffect, With<StatusAura>>()
+                .iter(app.world())
+                .map(|effect| effect.repeating)
+                .collect();
+            assert_eq!(looping, [true], "EFST {efst} aura must loop");
+
+            emit_status_effect(&mut app, 7, efst, false);
+            assert!(aura_children(&mut app, unit).is_empty(), "EFST {efst}");
+        }
     }
 
     #[test]

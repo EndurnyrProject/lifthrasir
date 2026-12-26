@@ -1,0 +1,87 @@
+// Mystical Amplification (EFST 113) persistent aura, looped every two seconds for
+// the buff duration. The retail client draws nothing here, so this is authored:
+// violet power welling up from a circle at the feet, kept apart from Energy
+// Coat's closed blue shell by its colour and its rising motion.
+// Coordinates follow inc_agi.strfx.ron: (319, 291) is the unit's feet, smaller
+// y is higher, 1024 angle units per turn. The body spans about y 191..291.
+(
+    fps: 30,
+    layers: [
+        // Ground circle, always lit.
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 289.0), quad: (104.0, 36.0), color: (150, 60, 255, 95)),
+                (at: 30, offset: (319.0, 289.0), quad: (112.0, 39.0), color: (190, 90, 255, 140)),
+                (at: 60, offset: (319.0, 289.0), quad: (104.0, 36.0), color: (150, 60, 255, 95)),
+            ],
+        ),
+        // Ripples spreading from the circle twice a loop.
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 289.0), quad: (60.0, 20.0), color: (170, 80, 255, 0)),
+                (at: 8, offset: (319.0, 289.0), quad: (92.0, 32.0), color: (190, 90, 255, 120)),
+                (at: 28, offset: (319.0, 289.0), quad: (150.0, 52.0), color: (170, 80, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 30, offset: (319.0, 289.0), quad: (60.0, 20.0), color: (170, 80, 255, 0)),
+                (at: 38, offset: (319.0, 289.0), quad: (92.0, 32.0), color: (190, 90, 255, 120)),
+                (at: 58, offset: (319.0, 289.0), quad: (150.0, 52.0), color: (170, 80, 255, 0)),
+            ],
+        ),
+        // Violet rays welling up around the body.
+        (
+            textures: ["ro://data/texture/effect/light_y_01.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 240.0), quad: (150.0, 124.0), color: (165, 70, 255, 160)),
+                (at: 30, offset: (319.0, 230.0), quad: (160.0, 144.0), color: (190, 90, 255, 240)),
+                (at: 60, offset: (319.0, 240.0), quad: (150.0, 124.0), color: (165, 70, 255, 160)),
+            ],
+        ),
+        // Sparks pulled upward past the shoulders.
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (284.0, 286.0), quad: (15.6, 15.6), color: (235, 130, 255, 0)),
+                (at: 8, offset: (286.8, 254.5), quad: (26.0, 26.0), color: (235, 130, 255, 240)),
+                (at: 24, offset: (291.0, 196.0), quad: (13.0, 13.0), color: (235, 130, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 12, offset: (346.0, 286.0), quad: (18.0, 18.0), color: (235, 130, 255, 0)),
+                (at: 20, offset: (343.8, 252.4), quad: (30.0, 30.0), color: (235, 130, 255, 240)),
+                (at: 36, offset: (340.6, 190.0), quad: (15.0, 15.0), color: (235, 130, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 24, offset: (302.0, 288.0), quad: (14.4, 14.4), color: (235, 130, 255, 0)),
+                (at: 32, offset: (303.4, 252.3), quad: (24.0, 24.0), color: (235, 130, 255, 230)),
+                (at: 48, offset: (305.4, 186.0), quad: (12.0, 12.0), color: (235, 130, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 34, offset: (356.0, 284.0), quad: (16.8, 16.8), color: (235, 130, 255, 0)),
+                (at: 42, offset: (353.0, 254.6), quad: (28.0, 28.0), color: (235, 130, 255, 240)),
+                (at: 58, offset: (348.6, 200.0), quad: (14.0, 14.0), color: (235, 130, 255, 0)),
+            ],
+        ),
+    ],
+)
