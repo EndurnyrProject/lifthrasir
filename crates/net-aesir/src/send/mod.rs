@@ -1,4 +1,5 @@
 pub mod action;
+pub mod appearance;
 pub mod cart;
 pub mod character;
 pub mod chat_room;

@@ -1,6 +1,7 @@
 //! Inbound event Messages (server to client).
 
 pub mod announcement;
+pub mod appearance;
 pub mod cart;
 pub mod character;
 pub mod chat_room;
@@ -27,6 +28,7 @@ pub mod viewpoint;
 pub mod zone;
 
 pub use announcement::*;
+pub use appearance::*;
 pub use cart::*;
 pub use character::*;
 pub use chat_room::*;

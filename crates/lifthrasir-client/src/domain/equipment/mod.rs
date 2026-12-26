@@ -1,3 +1,4 @@
+pub mod costumes;
 pub mod local_equipment;
 pub mod location;
 pub mod plugin;

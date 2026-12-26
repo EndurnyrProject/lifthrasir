@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use bevy::prelude::*;
 use bevy_auto_plugin::prelude::*;
 
@@ -22,6 +24,14 @@ pub struct LocalEquipmentApplied {
     shield: Option<u16>,
 }
 
+/// The head looks the server last drew on the local player, by slot. A slot it never
+/// mentioned is absent and drawn from the inventory. The server decides whether a
+/// costume covers the ordinary headgear (the player may hide its costumes and a map
+/// may forbid them) and sends each look that changes. Lives on the local-player
+/// entity, so it resets with it on character switch / relogin.
+#[derive(Component, Default)]
+pub struct ServerHeadLooks(pub HashMap<EquipmentSlot, Option<u16>>);
+
 /// Query filter for the local player once its sprite hierarchy exists.
 /// `With<Children>` gates on the render layers having spawned.
 type LocalPlayerFilter = (With<LocalPlayer>, With<Children>);
@@ -29,9 +39,9 @@ type LocalPlayerFilter = (With<LocalPlayer>, With<Children>);
 /// Render the local player's equipment (head slots, weapon, shield) from its own
 /// `Inventory` — the authoritative worn state the server sends on login (the `equip`
 /// list, with `wear_state` and the `view_sprite` view id) and updates on every
-/// equip/unequip ack. One path covers login, live equip and unequip and, unlike the
-/// remote `SpriteChange` route, never depends on the self-targeted broadcast
-/// round-tripping. An item with view id 0 (no sprite) maps to `None`.
+/// equip/unequip ack. One path covers login, live equip and unequip. An item with view
+/// id 0 (no sprite) maps to `None`. A head look the server sent ([`ServerHeadLooks`])
+/// wins over the inventory's.
 #[auto_add_system(
     plugin = crate::domain::world::plugin::ZoneDomainAutoPlugin,
     schedule = Update
@@ -43,13 +53,20 @@ pub fn sync_local_player_equipment(
     // `With<Children>` gates on the sprite hierarchy existing (the same access
     // `handle_equipment_changes` requires), so emitted events are never dropped
     // on a bare entity that has not finished spawning its render layers.
-    mut player: Query<(Entity, Option<&mut LocalEquipmentApplied>), LocalPlayerFilter>,
+    mut player: Query<
+        (
+            Entity,
+            Option<&mut LocalEquipmentApplied>,
+            Option<&ServerHeadLooks>,
+        ),
+        LocalPlayerFilter,
+    >,
 ) {
     if !inventory.is_ready() {
         return;
     }
 
-    let Ok((entity, applied)) = player.single_mut() else {
+    let Ok((entity, applied, server_looks)) = player.single_mut() else {
         return;
     };
 
@@ -62,26 +79,31 @@ pub fn sync_local_player_equipment(
 
     let (top, mid, bottom) = desired_headgear(&inventory);
     let (weapon, shield) = desired_weapon_shield(&inventory);
+    let shown = |slot, worn| {
+        server_looks
+            .and_then(|looks| looks.0.get(&slot).copied())
+            .unwrap_or(worn)
+    };
 
     reconcile(
         &mut changes,
         entity,
         EquipmentSlot::HeadTop,
-        top,
+        shown(EquipmentSlot::HeadTop, top),
         &mut applied.head_top,
     );
     reconcile(
         &mut changes,
         entity,
         EquipmentSlot::HeadMid,
-        mid,
+        shown(EquipmentSlot::HeadMid, mid),
         &mut applied.head_mid,
     );
     reconcile(
         &mut changes,
         entity,
         EquipmentSlot::HeadBottom,
-        bottom,
+        shown(EquipmentSlot::HeadBottom, bottom),
         &mut applied.head_bottom,
     );
     reconcile(
@@ -101,18 +123,17 @@ pub fn sync_local_player_equipment(
 }
 
 /// The view ids worn in the three head slots, as `(top, mid, bottom)`. A slot with
-/// no worn headgear, or a headgear with view id 0, is `None`.
+/// no worn headgear, or a headgear with view id 0, is `None`. A headgear covering
+/// several slots shows only in the highest one, as the server draws it.
 fn desired_headgear(inventory: &Inventory) -> (Option<u16>, Option<u16>, Option<u16>) {
     let (mut top, mut mid, mut bottom) = (None, None, None);
     for item in inventory.equipped() {
         let view = (item.view_sprite != 0).then_some(item.view_sprite);
         if item.wear_state & EQP_HEAD_TOP != 0 {
             top = view;
-        }
-        if item.wear_state & EQP_HEAD_MID != 0 {
+        } else if item.wear_state & EQP_HEAD_MID != 0 {
             mid = view;
-        }
-        if item.wear_state & EQP_HEAD_LOW != 0 {
+        } else if item.wear_state & EQP_HEAD_LOW != 0 {
             bottom = view;
         }
     }
@@ -156,6 +177,7 @@ fn reconcile(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::equipment::location::EQP_COSTUME_HEAD_TOP;
     use crate::domain::inventory::Item;
 
     fn headgear(index: u16, wear: u32, view: u16) -> Item {
@@ -264,6 +286,57 @@ mod tests {
 
         // The third tick sees no change, so nothing is re-emitted.
         assert!(emitted(&app).is_empty());
+    }
+
+    #[test]
+    fn headgear_covering_several_slots_shows_in_the_highest() {
+        let mut inv = Inventory::default();
+        inv.upsert(headgear(2, EQP_HEAD_TOP | EQP_HEAD_MID, 42));
+        inv.upsert(headgear(3, EQP_HEAD_LOW, 7));
+        inv.finish();
+        assert_eq!(desired_headgear(&inv), (Some(42), None, Some(7)));
+
+        let mut inv = Inventory::default();
+        inv.upsert(headgear(2, EQP_HEAD_MID | EQP_HEAD_LOW, 42));
+        inv.finish();
+        assert_eq!(desired_headgear(&inv), (None, Some(42), None));
+    }
+
+    #[test]
+    fn server_head_looks_win_over_the_inventory_per_slot() {
+        let (mut app, player) = app_with_local_player();
+        set_inventory(
+            &mut app,
+            [
+                headgear(2, EQP_HEAD_TOP, 42),
+                headgear(3, EQP_HEAD_MID, 7),
+                headgear(4, EQP_COSTUME_HEAD_TOP, 99),
+            ],
+        );
+        app.update();
+        app.update();
+        assert_eq!(
+            emitted(&app),
+            vec![
+                (EquipmentSlot::HeadTop, Some(42)),
+                (EquipmentSlot::HeadMid, Some(7)),
+            ]
+        );
+
+        let mut server_draws = |view| {
+            app.world_mut()
+                .entity_mut(player)
+                .insert(ServerHeadLooks(HashMap::from([(
+                    EquipmentSlot::HeadTop,
+                    view,
+                )])));
+            app.update();
+            emitted(&app)
+        };
+        let top = |view| vec![(EquipmentSlot::HeadTop, view)];
+        assert_eq!(server_draws(Some(99)), top(Some(99)), "costume shown");
+        assert_eq!(server_draws(Some(42)), top(Some(42)), "costume hidden");
+        assert_eq!(server_draws(None), top(None), "slot cleared");
     }
 
     #[test]

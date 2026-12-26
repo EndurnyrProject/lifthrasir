@@ -2,6 +2,7 @@ use bevy::prelude::*;
 use bevy_auto_plugin::prelude::*;
 
 use crate::domain::entities::registry::EntityRegistry;
+use crate::domain::equipment::local_equipment::ServerHeadLooks;
 use lifthrasir_runtime::actors::EquipmentSlot;
 use lifthrasir_runtime::actors::sprites::systems::events::EquipmentChangeEvent;
 use net_contract::events::UnitSpriteChanged;
@@ -26,15 +27,18 @@ fn view_to_option(val: u32) -> Option<u16> {
 
 /// Drive *remote* headgear rendering from the server's `SpriteChange`, the
 /// authoritative carrier of appearance view ids (`EquipResult.view_id` is always 0).
-/// The local player is skipped here and driven from its own `Inventory` instead
-/// (see `local_equipment::sync_local_player_equipment`), so its appearance never
-/// depends on the self-targeted broadcast round-tripping. `val == 0` means the slot
-/// cleared, mapped to `view_id: None`. Non-headgear look types are skipped.
+/// `val == 0` means the slot cleared, mapped to `view_id: None`. Non-headgear look
+/// types are skipped.
+///
+/// The local player's looks are only recorded in [`ServerHeadLooks`]:
+/// `local_equipment::sync_local_player_equipment` draws them, and draws the rest of
+/// its equipment from its own `Inventory`.
 #[auto_add_system(
     plugin = crate::domain::world::plugin::ZoneDomainAutoPlugin,
     schedule = Update
 )]
 pub fn apply_sprite_changes(
+    mut commands: Commands,
     mut sprite_changes: MessageReader<UnitSpriteChanged>,
     mut changes: MessageWriter<EquipmentChangeEvent>,
     registry: Res<EntityRegistry>,
@@ -44,6 +48,16 @@ pub fn apply_sprite_changes(
             continue;
         };
         if registry.local_player_entity() == Some(character) {
+            if let Some(slot) = headgear_slot(change.type_) {
+                let view = view_to_option(change.val);
+                commands
+                    .entity(character)
+                    .entry::<ServerHeadLooks>()
+                    .or_default()
+                    .and_modify(move |mut looks| {
+                        looks.0.insert(slot, view);
+                    });
+            }
             continue;
         }
 
@@ -129,6 +143,36 @@ mod tests {
             emitted(&app),
             vec![(character, EquipmentSlot::HeadTop, Some(42))]
         );
+    }
+
+    #[test]
+    fn local_head_looks_are_recorded_and_not_emitted() {
+        let (mut app, _character, _gid) = setup();
+        let player = app.world_mut().spawn_empty().id();
+        app.world_mut()
+            .resource_mut::<EntityRegistry>()
+            .set_local_player(player, 150002);
+        for (type_, val) in [
+            (LOOK_HEAD_TOP, 42),
+            (LOOK_HEAD_MID, 7),
+            (LOOK_HEAD_MID, 0),
+            (LOOK_WEAPON, 3),
+        ] {
+            app.world_mut().write_message(UnitSpriteChanged {
+                gid: 150002,
+                type_,
+                val,
+                val2: 0,
+            });
+        }
+
+        app.update();
+
+        assert!(emitted(&app).is_empty());
+        let looks = app.world().get::<ServerHeadLooks>(player).unwrap();
+        assert_eq!(looks.0.len(), 2);
+        assert_eq!(looks.0[&EquipmentSlot::HeadTop], Some(42));
+        assert_eq!(looks.0[&EquipmentSlot::HeadMid], None);
     }
 
     #[test]

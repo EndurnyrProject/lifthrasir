@@ -5,7 +5,8 @@
 //! [`EquipUi`] is the only UI state. [`equipment_column`] builds the static frame with
 //! its [`EquipMount`]s, and [`rebuild_equipment`] respawns their content whenever the
 //! inventory or [`EquipUi`] changes. A click selects a slot, a double-click unequips
-//! it and a secondary click opens the shared info modal.
+//! it and a secondary click opens the shared info modal. The Costume tab's bar also
+//! hides the worn costumes, a setting the server keeps ([`CostumesHidden`]).
 
 use std::time::Duration;
 
@@ -16,6 +17,7 @@ use lifthrasir_assets::catalogs::item::registry::ItemDb;
 use lifthrasir_assets::catalogs::random_option::RandomOptionDb;
 use lifthrasir_client::core::state::GameState;
 use lifthrasir_client::domain::equipment::UnequipItemRequested;
+use lifthrasir_client::domain::equipment::costumes::CostumesHidden;
 use lifthrasir_client::domain::equipment::location::{
     EQP_AMMO, EQP_ARMOR, EQP_COSTUME_GARMENT, EQP_COSTUME_HEAD_LOW, EQP_COSTUME_HEAD_MID,
     EQP_COSTUME_HEAD_TOP, EQP_GARMENT, EQP_HEAD_LOW, EQP_HEAD_MID, EQP_HEAD_TOP,
@@ -27,8 +29,9 @@ use lifthrasir_client::domain::inventory::{Inventory, Item};
 use lifthrasir_ui::theme::ro_dark;
 use lifthrasir_ui::widgets::chrome::{chrome_text, glyph_icon, ignore_picking};
 use lifthrasir_ui::widgets::primitives::{
-    BUTTON_SHADOW, ButtonArt, HoverColors, inset, tab, tab_text,
+    ArtCheckbox, BUTTON_SHADOW, ButtonArt, HoverColors, checkbox, inset, tab, tab_text,
 };
+use net_contract::commands::HideCostumesRequested;
 
 use crate::screens::shared::{Ring, flush_button, overline, slot_frame};
 use crate::widgets::character_window::{attributes, preview};
@@ -162,6 +165,10 @@ pub enum EquipMount {
 #[derive(Component, Clone, Copy, Default)]
 pub struct EquipTabButton(pub EquipSet);
 
+/// The Costume tab's "Hide costumes" checkbox.
+#[derive(Component, Clone, Copy, Default)]
+pub struct HideCostumesToggle;
+
 /// A filled slot, carrying the inventory index of the item it shows.
 #[derive(Component, Clone, Copy, Default)]
 pub struct EquipSlot {
@@ -211,7 +218,9 @@ pub fn register(app: &mut App) {
         .init_resource::<CharLastSlotClick>()
         .add_systems(
             Update,
-            rebuild_equipment.run_if(in_state(GameState::InGame)),
+            (rebuild_equipment, sync_costume_toggle)
+                .chain()
+                .run_if(in_state(GameState::InGame)),
         )
         .add_systems(OnExit(GameState::InGame), reset);
 }
@@ -377,7 +386,13 @@ pub fn rebuild_equipment(
             EquipMount::Tabs => tabs(&inventory, ui.set),
             EquipMount::Left => slot_rows(&LEFT_SLOTS, Side::Left, &inventory, &ui, db),
             EquipMount::Right => slot_rows(&RIGHT_SLOTS, Side::Right, &inventory, &ui, db),
-            EquipMount::Selection => selection(&inventory, &ui, db),
+            EquipMount::Selection => {
+                let mut bar = selection(&inventory, &ui, db);
+                if ui.set == EquipSet::Costume {
+                    bar.push(Box::new(costume_toggle()));
+                }
+                bar
+            }
         };
         for scene in content {
             commands.spawn_scene(scene).insert(ChildOf(mount));
@@ -603,6 +618,29 @@ fn selection(inventory: &Inventory, ui: &EquipUi, item_db: Option<&ItemDb>) -> V
     ]
 }
 
+fn costume_toggle() -> impl Scene {
+    bsn! {
+        HideCostumesToggle
+        @checkbox("Hide costumes")
+        Node { flex_shrink: 0.0 }
+        on(toggle_costumes)
+    }
+}
+
+/// Ticks the checkbox to what the server last confirmed, also when the bar was rebuilt.
+fn sync_costume_toggle(
+    hidden: Res<CostumesHidden>,
+    added: Query<(), Added<HideCostumesToggle>>,
+    mut toggles: Query<&mut ArtCheckbox, With<HideCostumesToggle>>,
+) {
+    if !hidden.is_changed() && added.is_empty() {
+        return;
+    }
+    for mut toggle in &mut toggles {
+        toggle.0 = hidden.0;
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Observers.
 // ---------------------------------------------------------------------------
@@ -660,6 +698,16 @@ fn on_slot_click(
     if ui.selected != Some(slot.kind) {
         ui.selected = Some(slot.kind);
     }
+}
+
+/// Asks the server for the other setting. The checkbox flips itself at once, and
+/// [`sync_costume_toggle`] corrects it from the answer.
+fn toggle_costumes(
+    _: On<PointerClick>,
+    hidden: Res<CostumesHidden>,
+    mut requests: MessageWriter<HideCostumesRequested>,
+) {
+    requests.write(HideCostumesRequested { hidden: !hidden.0 });
 }
 
 /// The selection bar's button unequips the selected item.
@@ -928,6 +976,52 @@ mod tests {
             "unused slots are greyed"
         );
         assert!(fills.contains(&ro_dark::SLOT), "costume slots stay usable");
+    }
+
+    #[test]
+    fn the_costume_tab_shows_the_confirmed_setting_and_asks_for_the_other() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default(), ScenePlugin))
+            .init_asset::<Image>()
+            .init_asset::<Font>()
+            .init_resource::<EquipUi>()
+            .init_resource::<Inventory>()
+            .insert_resource(CostumesHidden(true))
+            .add_message::<HideCostumesRequested>()
+            .add_systems(Update, (rebuild_equipment, sync_costume_toggle).chain());
+        app.world_mut().spawn(EquipMount::Selection);
+        let toggles = |app: &mut App| -> Vec<(Entity, bool)> {
+            let world = app.world_mut();
+            world
+                .query_filtered::<(Entity, &ArtCheckbox), With<HideCostumesToggle>>()
+                .iter(world)
+                .map(|(entity, checkbox)| (entity, checkbox.0))
+                .collect()
+        };
+
+        app.update();
+        assert!(toggles(&mut app).is_empty(), "only the Costume tab has it");
+
+        app.world_mut().resource_mut::<EquipUi>().set = EquipSet::Costume;
+        app.update();
+        let shown = toggles(&mut app);
+        assert_eq!(shown.len(), 1);
+        assert!(shown[0].1, "a new checkbox takes the confirmed setting");
+
+        let window = app.world_mut().spawn_empty().id();
+        app.world_mut()
+            .trigger(click_event(shown[0].0, window, PointerButton::Primary));
+        let asked: Vec<bool> = app
+            .world_mut()
+            .resource_mut::<Messages<HideCostumesRequested>>()
+            .drain()
+            .map(|request| request.hidden)
+            .collect();
+        assert_eq!(asked, [false]);
+
+        app.world_mut().resource_mut::<CostumesHidden>().0 = false;
+        app.update();
+        assert_eq!(toggles(&mut app), [(shown[0].0, false)]);
     }
 
     fn click_event(target: Entity, window: Entity, button: PointerButton) -> PointerClick {

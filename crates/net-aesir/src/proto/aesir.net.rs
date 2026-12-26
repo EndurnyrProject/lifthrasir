@@ -23,7 +23,7 @@ pub struct Envelope {
     pub seq: u32,
     #[prost(
         oneof = "envelope::Body",
-        tags = "16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246"
+        tags = "16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249"
     )]
     pub body: ::core::option::Option<envelope::Body>,
 }
@@ -828,6 +828,19 @@ pub mod envelope {
         /// s2c zone gameplay
         #[prost(message, tag = "246")]
         TaekwonMissionInfo(super::TaekwonMissionInfo),
+        /// 247: persistent hat effects worn by a unit
+        ///
+        /// s2c zone world
+        #[prost(message, tag = "247")]
+        UnitHatEffects(super::UnitHatEffects),
+        /// 248-249: a player setting changed by its owner, and its saved value
+        ///
+        /// c2s zone
+        #[prost(message, tag = "248")]
+        PlayerSettingRequest(super::PlayerSettingRequest),
+        /// s2c zone gameplay
+        #[prost(message, tag = "249")]
+        PlayerSettingState(super::PlayerSettingState),
     }
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
@@ -2940,6 +2953,36 @@ pub struct SpriteChange {
     pub val: u32,
     #[prost(uint32, tag = "4")]
     pub val2: u32,
+}
+/// Server -> client, hat effects turned on or off on a unit (replaces RO
+/// ZC_EQUIPMENT_EFFECT 0x0A3B). Sent for one effect when it changes, and for
+/// every active one after the unit's UnitSpawn and to the owner on map load.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UnitHatEffects {
+    #[prost(uint32, tag = "1")]
+    pub gid: u32,
+    #[prost(bool, tag = "2")]
+    pub enabled: bool,
+    /// HAT_EF_* / FOOTPRINT_EF_* ids
+    #[prost(uint32, repeated, tag = "3")]
+    pub effect_ids: ::prost::alloc::vec::Vec<u32>,
+}
+/// Client -> server, change a setting (replaces RO CZ_CONFIG 0x02D8).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PlayerSettingRequest {
+    #[prost(enumeration = "PlayerSetting", tag = "1")]
+    pub setting: i32,
+    #[prost(bool, tag = "2")]
+    pub enabled: bool,
+}
+/// Server -> client, a setting's current value (replaces RO ZC_CONFIG 0x02D9).
+/// Sent at login and as the answer to a PlayerSettingRequest.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PlayerSettingState {
+    #[prost(enumeration = "PlayerSetting", tag = "1")]
+    pub setting: i32,
+    #[prost(bool, tag = "2")]
+    pub enabled: bool,
 }
 /// Server -> client, an entity was resurrected (replaces RO ZC_RESURRECTION 0x0148).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
@@ -5784,6 +5827,35 @@ impl TradeCancelReason {
             "TRADE_CANCEL_REASON_DISCONNECTED" => Some(Self::Disconnected),
             "TRADE_CANCEL_REASON_CAPACITY" => Some(Self::Capacity),
             "TRADE_CANCEL_REASON_INVALID" => Some(Self::Invalid),
+            _ => None,
+        }
+    }
+}
+/// An on/off setting the server keeps for a character.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum PlayerSetting {
+    Unspecified = 0,
+    /// Draw the ordinary headgear and garment instead of worn costume items, for
+    /// everyone who sees the player.
+    HideCostumes = 1,
+}
+impl PlayerSetting {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "PLAYER_SETTING_UNSPECIFIED",
+            Self::HideCostumes => "PLAYER_SETTING_HIDE_COSTUMES",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "PLAYER_SETTING_UNSPECIFIED" => Some(Self::Unspecified),
+            "PLAYER_SETTING_HIDE_COSTUMES" => Some(Self::HideCostumes),
             _ => None,
         }
     }

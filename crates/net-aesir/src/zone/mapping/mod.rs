@@ -1,4 +1,5 @@
 pub mod announcement;
+pub mod appearance;
 pub mod audio;
 pub mod cart;
 pub mod chat_room;
