@@ -72,6 +72,13 @@ fn nearest_video_mode(modes: &[VideoMode], target: (u32, u32)) -> Option<VideoMo
     nearest_mode_index(&sizes, target).map(|i| modes[i])
 }
 
+/// Set the cap before framepace reads its default `Auto` limiter in `Update`.
+#[auto_add_system(plugin = super::SettingsRuntimePlugin, schedule = PreUpdate,
+    config(run_if = on_message::<ApplySettings>))]
+fn apply_fps_cap(settings: Res<GraphicsSettings>, mut framepace: ResMut<FramepaceSettings>) {
+    framepace.limiter = settings.fps_cap.to_limiter();
+}
+
 #[auto_add_system(plugin = super::SettingsRuntimePlugin, schedule = Update)]
 #[allow(clippy::too_many_arguments)]
 pub fn apply_graphics(
@@ -79,7 +86,6 @@ pub fn apply_graphics(
     settings: Res<GraphicsSettings>,
     mut window: Single<&mut Window, With<PrimaryWindow>>,
     monitors: Query<&Monitor>,
-    mut framepace: ResMut<FramepaceSettings>,
     cameras: Query<Entity, With<CameraFollowTarget>>,
     ui_cameras: Query<Entity, With<IsDefaultUiCamera>>,
     mut lights: Query<&mut DirectionalLight>,
@@ -127,8 +133,6 @@ pub fn apply_graphics(
             window.resolution = WindowResolution::new(graphics.resolution.0, graphics.resolution.1);
         }
     }
-
-    framepace.limiter = graphics.fps_cap.to_limiter();
 
     for camera in &cameras {
         apply_camera_effects(&mut commands, camera, graphics, dlss_active);
@@ -355,6 +359,29 @@ fn apply_camera_effects(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saved_fps_cap_is_active_before_the_first_update() {
+        use crate::domain::settings::{FpsCap, SettingsRuntimePlugin};
+        use bevy_framepace::Limiter;
+
+        let mut app = App::new();
+        app.add_plugins(SettingsRuntimePlugin)
+            .init_resource::<FramepaceSettings>()
+            .init_schedule(PreUpdate)
+            .insert_resource(GraphicsSettings {
+                fps_cap: FpsCap::F120,
+                ..default()
+            });
+
+        let world = app.world_mut();
+        world.run_schedule(PostStartup);
+        world.run_schedule(PreUpdate);
+        assert!(matches!(
+            world.resource::<FramepaceSettings>().limiter,
+            Limiter::Manual(d) if d == std::time::Duration::from_secs_f64(1.0 / 120.0)
+        ));
+    }
 
     fn audio_test_app(config: AudioConfig) -> App {
         let mut app = App::new();
