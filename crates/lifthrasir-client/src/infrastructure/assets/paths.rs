@@ -155,7 +155,7 @@ mod tests {
     fn shield_sprite_path_builds_correct_url() {
         assert_eq!(
             shield_sprite_path(Gender::Male, "검사", "가드"),
-            "ro://data/sprite/방패/검사/검사_남_가드_방패.spr"
+            "ro://data/sprite/방패/검사/검사_남_가드.spr"
         );
         assert_eq!(
             shield_sprite_path(Gender::Male, "검사", "28901"),
@@ -163,7 +163,7 @@ mod tests {
         );
         assert_eq!(
             shield_sprite_path(Gender::Female, "검사", "가드"),
-            "ro://data/sprite/방패/검사/검사_여_가드_방패.spr"
+            "ro://data/sprite/방패/검사/검사_여_가드.spr"
         );
     }
 
@@ -171,7 +171,7 @@ mod tests {
     fn shield_action_path_builds_correct_url() {
         assert_eq!(
             shield_action_path(Gender::Male, "검사", "가드"),
-            "ro://data/sprite/방패/검사/검사_남_가드_방패.act"
+            "ro://data/sprite/방패/검사/검사_남_가드.act"
         );
     }
 }

@@ -414,9 +414,9 @@ mod tests {
 
     #[test]
     fn resolves_classic_shield_paths() {
-        let (spr, act) = resolve_shield_paths("검사", Gender::Male, 1);
-        assert_eq!(spr, "ro://data/sprite/방패/검사/검사_남_가드_방패.spr");
-        assert_eq!(act, "ro://data/sprite/방패/검사/검사_남_가드_방패.act");
+        let (spr, act) = resolve_shield_paths("초보자", Gender::Male, 1);
+        assert_eq!(spr, "ro://data/sprite/방패/초보자/초보자_남_가드.spr");
+        assert_eq!(act, "ro://data/sprite/방패/초보자/초보자_남_가드.act");
     }
 
     #[test]

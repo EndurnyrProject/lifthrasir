@@ -188,10 +188,12 @@ pub fn weapon_action_path(gender: Gender, job_name: &str, suffix: &str) -> Strin
 /// without a leading separator.
 pub fn shield_sprite_path(gender: Gender, job_name: &str, suffix: &str) -> String {
     let sex = gender.as_korean();
-    format!(
-        "ro://data/sprite/방패/{}/{}_{}_{}_방패.spr",
-        job_name, job_name, sex, suffix
-    )
+    let marker = if suffix.bytes().all(|b| b.is_ascii_digit()) {
+        "_방패"
+    } else {
+        ""
+    };
+    format!("ro://data/sprite/방패/{job_name}/{job_name}_{sex}_{suffix}{marker}.spr")
 }
 
 /// Generate shield action path.
