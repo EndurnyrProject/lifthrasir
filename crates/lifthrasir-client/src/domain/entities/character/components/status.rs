@@ -82,6 +82,13 @@ pub enum StatusParameter {
     TraitPoint = 231,
     Ap = 232,
     MaxAp = 233,
+    // Trait upgrade costs, separate from the trait values at 219..=224.
+    UPow = 247,
+    USta = 248,
+    UWis = 249,
+    USpl = 250,
+    UCon = 251,
+    UCrt = 252,
 }
 
 impl StatusParameter {
@@ -164,6 +171,12 @@ impl StatusParameter {
             231 => Some(Self::TraitPoint),
             232 => Some(Self::Ap),
             233 => Some(Self::MaxAp),
+            247 => Some(Self::UPow),
+            248 => Some(Self::USta),
+            249 => Some(Self::UWis),
+            250 => Some(Self::USpl),
+            251 => Some(Self::UCon),
+            252 => Some(Self::UCrt),
             _ => None,
         }
     }
@@ -247,6 +260,12 @@ impl StatusParameter {
             Self::TraitPoint => "Trait Points",
             Self::Ap => "AP",
             Self::MaxAp => "Max AP",
+            Self::UPow => "Upper POW",
+            Self::USta => "Upper STA",
+            Self::UWis => "Upper WIS",
+            Self::USpl => "Upper SPL",
+            Self::UCon => "Upper CON",
+            Self::UCrt => "Upper CRT",
         }
     }
 
@@ -337,6 +356,12 @@ pub struct CharacterStatus {
     pub trait_point: u32,
     pub ap: u32,
     pub max_ap: u32,
+    pub upow: u32,
+    pub usta: u32,
+    pub uwis: u32,
+    pub uspl: u32,
+    pub ucon: u32,
+    pub ucrt: u32,
 }
 
 impl Default for CharacterStatus {
@@ -419,6 +444,12 @@ impl Default for CharacterStatus {
             trait_point: 0,
             ap: 0,
             max_ap: 0,
+            upow: 0,
+            usta: 0,
+            uwis: 0,
+            uspl: 0,
+            ucon: 0,
+            ucrt: 0,
         }
     }
 }
@@ -503,6 +534,12 @@ impl CharacterStatus {
             StatusParameter::TraitPoint => self.trait_point = value,
             StatusParameter::Ap => self.ap = value,
             StatusParameter::MaxAp => self.max_ap = value,
+            StatusParameter::UPow => self.upow = value,
+            StatusParameter::USta => self.usta = value,
+            StatusParameter::UWis => self.uwis = value,
+            StatusParameter::USpl => self.uspl = value,
+            StatusParameter::UCon => self.ucon = value,
+            StatusParameter::UCrt => self.ucrt = value,
         }
     }
 
@@ -585,6 +622,12 @@ impl CharacterStatus {
             StatusParameter::TraitPoint => self.trait_point,
             StatusParameter::Ap => self.ap,
             StatusParameter::MaxAp => self.max_ap,
+            StatusParameter::UPow => self.upow,
+            StatusParameter::USta => self.usta,
+            StatusParameter::UWis => self.uwis,
+            StatusParameter::USpl => self.uspl,
+            StatusParameter::UCon => self.ucon,
+            StatusParameter::UCrt => self.ucrt,
         }
     }
 
@@ -686,6 +729,25 @@ mod tests {
             assert_eq!(StatusParameter::from_var_id(id), Some(param), "id {id}");
             status.update_param(param, id as u32);
             assert_eq!(status.get_param(param), id as u32, "id {id}");
+        }
+    }
+
+    #[test]
+    fn trait_upgrade_costs_are_separate_from_trait_values() {
+        let mut status = CharacterStatus::default();
+        for (id, stat, cost) in [
+            (247, StatusParameter::Pow, StatusParameter::UPow),
+            (248, StatusParameter::Sta, StatusParameter::USta),
+            (249, StatusParameter::Wis, StatusParameter::UWis),
+            (250, StatusParameter::Spl, StatusParameter::USpl),
+            (251, StatusParameter::Con, StatusParameter::UCon),
+            (252, StatusParameter::Crt, StatusParameter::UCrt),
+        ] {
+            assert_eq!(StatusParameter::from_var_id(id), Some(cost));
+            status.update_param(stat, 10);
+            status.update_param(cost, 1);
+            assert_eq!(status.get_param(cost), 1);
+            assert_eq!(status.get_param(stat), 10);
         }
     }
 
