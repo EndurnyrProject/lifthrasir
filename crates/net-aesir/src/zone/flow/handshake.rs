@@ -74,6 +74,13 @@ pub fn zone_send_hello(
     }
 }
 
+/// Login and character selection share this stream; `zone_drain_warp` handles map moves.
+fn should_inspect_control(phase: ZonePhase, msg: &IncomingMessage) -> bool {
+    msg.channel == CONTROL
+        && !matches!(phase, ZonePhase::Disconnected | ZonePhase::Failed)
+        && !matches!(msg.body, Body::MapMove(_))
+}
+
 /// Drains the control channel and advances the zone-server session.
 #[auto_add_system(
     plugin = crate::AesirNetPlugin,
@@ -90,7 +97,7 @@ pub fn zone_drain_control(
     time: Res<Time<Real>>,
 ) {
     for msg in incoming.read() {
-        if msg.channel != CONTROL {
+        if !should_inspect_control(state.phase, msg) {
             continue;
         }
         match msg.body.clone() {
@@ -136,7 +143,7 @@ pub fn zone_drain_control(
                 let recv_ms = time.elapsed().as_millis() as i64;
                 clock_synced.write(time_sync_result(sent_ms, recv_ms, reply.server_tick));
             }
-            _ => warn!("unexpected control body on zone channel"),
+            _ => warn!(phase = ?state.phase, "unexpected control body on zone channel"),
         }
     }
 }
@@ -252,6 +259,25 @@ pub fn zone_handle_connection_lost(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zone_control_skips_other_sessions_and_warps_but_checks_unexpected_packets() {
+        let mut msg = IncomingMessage {
+            channel: CONTROL,
+            sequence: 0,
+            body: Body::CharList(Default::default()),
+        };
+        assert!(!should_inspect_control(ZonePhase::Disconnected, &msg));
+        assert!(!should_inspect_control(ZonePhase::Failed, &msg));
+        assert!(should_inspect_control(ZonePhase::Playing, &msg));
+
+        msg.body = Body::MapMove(Default::default());
+        assert!(!should_inspect_control(ZonePhase::Playing, &msg));
+        msg.body = Body::TimeSyncAck(Default::default());
+        assert!(should_inspect_control(ZonePhase::Playing, &msg));
+        msg.channel = crate::channels::WORLD;
+        assert!(!should_inspect_control(ZonePhase::Playing, &msg));
+    }
 
     #[test]
     fn hello_ack_accepted_in_hello_sent_advances_to_auth_sent() {
