@@ -1,0 +1,24 @@
+// EF_ATTACKENERGY2: the mirror flashes outward on a reflected spell.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 235.0), quad: (30.0, 41.0), color: (184, 135, 255, 0) ),
+                ( at: 3, offset: (319.0, 235.0), quad: (97.0, 135.0), color: (184, 135, 255, 229) ),
+                ( at: 12, offset: (319.0, 235.0), quad: (184.0, 190.0), color: (184, 135, 255, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/slash_b_.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 233.0), quad: (50.0, 32.0), color: (255, 255, 255, 0), angle: -48.0 ),
+                ( at: 3, offset: (319.0, 233.0), quad: (212.0, 137.0), color: (255, 255, 255, 255), angle: -48.0 ),
+                ( at: 9, offset: (319.0, 233.0), quad: (155.0, 28.0), color: (255, 255, 255, 0), angle: -48.0 ),
+            ],
+        ),
+    ],
+)

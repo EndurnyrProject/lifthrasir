@@ -1,0 +1,33 @@
+// EF_4WAYBODY: a four-way burst short enough to overlap the next hit.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 235.0), quad: (27.0, 27.0), color: (184, 135, 255, 0) ),
+                ( at: 2, offset: (319.0, 235.0), quad: (125.0, 121.0), color: (184, 135, 255, 217) ),
+                ( at: 7, offset: (319.0, 235.0), quad: (50.0, 50.0), color: (184, 135, 255, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/slash_b_.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 235.0), quad: (38.0, 25.0), color: (255, 255, 255, 0), angle: -128.0 ),
+                ( at: 2, offset: (319.0, 235.0), quad: (147.0, 94.0), color: (255, 255, 255, 229), angle: -128.0 ),
+                ( at: 7, offset: (319.0, 235.0), quad: (197.0, 17.0), color: (255, 255, 255, 0), angle: -128.0 ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/slash_b_.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 235.0), quad: (38.0, 25.0), color: (255, 255, 255, 0), angle: 128.0 ),
+                ( at: 2, offset: (319.0, 235.0), quad: (147.0, 94.0), color: (255, 255, 255, 229), angle: 128.0 ),
+                ( at: 7, offset: (319.0, 235.0), quad: (197.0, 17.0), color: (255, 255, 255, 0), angle: 128.0 ),
+            ],
+        ),
+    ],
+)

@@ -66,6 +66,7 @@ const HIT_STAGGER_SECS: f32 = 0.15;
 const MG_FROSTDIVER: u32 = 15;
 const TK_SEVENWIND: u32 = 425;
 const EF_BEGINASURA1: u32 = 467;
+const SL_SMA: u32 = 469;
 const NJ_KOUENKA: u32 = 534;
 
 /// Sanity cap on hit count: no real skill exceeds ~10 hits, but a malformed or
@@ -557,9 +558,9 @@ pub fn on_skill_damage(
             );
         }
 
-        // Aesir batches all Fire Petal hits in one packet. The first burst
-        // starts above; subsequent bursts follow the damage-number cadence.
-        if event.skill_id == NJ_KOUENKA
+        // Aesir batches these hits in one packet. Subsequent bursts follow
+        // the damage numbers without replaying the cast sound.
+        if matches!(event.skill_id, NJ_KOUENKA | SL_SMA)
             && !event.missed
             && hit_count > 1
             && let Some(effect) = load_effect(&ctx.asset_server, descriptor)
@@ -937,12 +938,21 @@ mod tests {
 
     #[test]
     fn fire_petal_plays_one_staggered_native_burst_per_hit() {
+        assert_staggered_bursts(534);
+    }
+
+    #[test]
+    fn esma_staggers_impacts_but_plays_one_sound() {
+        assert_staggered_bursts(469);
+    }
+
+    fn assert_staggered_bursts(skill_id: u32) {
         let mut app = test_app();
         app.add_systems(Update, on_skill_damage);
         spawn_unit(&mut app, 100);
         let target = spawn_unit(&mut app, 200);
         app.world_mut().write_message(SkillDamageReceived {
-            skill_id: 534,
+            skill_id,
             level: 3,
             src_id: 100,
             target_id: 200,
@@ -965,6 +975,7 @@ mod tests {
             .collect();
         delays.sort_by(f32::total_cmp);
         assert_eq!(delays, [0.0, 0.15, 0.3]);
+        assert_eq!(world.resource::<Messages<PlaySkillSfx>>().len(), 1);
     }
 
     #[test]
@@ -2301,7 +2312,13 @@ mod tests {
         assert_finite_special_effect_at_source(336, "ro://effects/guard.strfx.ron");
     }
 
-    /// One `SpecialEffectShown` for a known Crusader proc id spawns exactly one
+    #[test]
+    fn kaite_reflection_and_kaupe_dodge_play_at_the_holder() {
+        assert_finite_special_effect_at_source(438, "ro://effects/kaite_reflect.strfx.ron");
+        assert_finite_special_effect_at_source(462, "ro://effects/kaupe_dodge.strfx.ron");
+    }
+
+    /// One `SpecialEffectShown` for a known proc id spawns exactly one
     /// non-repeating visual (no despawn timer) anchored at the resolved source
     /// body position.
     fn assert_finite_special_effect_at_source(effect_id: u32, expected_path: &str) {

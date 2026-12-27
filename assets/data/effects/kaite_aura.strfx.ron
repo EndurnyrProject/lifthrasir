@@ -1,0 +1,24 @@
+// EF_REFLECTBODY: a quiet mirror shell between reflected hits.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/ring2.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 237.0), quad: (98.0, 141.0), color: (185, 157, 255, 96) ),
+                ( at: 24, offset: (319.0, 237.0), quad: (105.0, 148.0), color: (185, 157, 255, 146) ),
+                ( at: 48, offset: (319.0, 237.0), quad: (98.0, 141.0), color: (185, 157, 255, 96) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring2.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 237.0), quad: (109.0, 153.0), color: (185, 157, 255, 41) ),
+                ( at: 24, offset: (319.0, 237.0), quad: (116.0, 160.0), color: (185, 157, 255, 91) ),
+                ( at: 48, offset: (319.0, 237.0), quad: (109.0, 153.0), color: (185, 157, 255, 41) ),
+            ],
+        ),
+    ],
+)

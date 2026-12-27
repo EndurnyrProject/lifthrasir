@@ -192,6 +192,19 @@ const OPT3_EXPLOSIONSPIRITS: u32 = 8;
 const OPT3_STEELBODY: u32 = 16;
 const OPT3_BERSERK: u32 = 128;
 const OPT3_BUNSIN: u32 = 0x4000;
+const OPT3_KAITE: u32 = 0x2000;
+const OPT3_SOULLINK: u32 = 0x8000;
+const EFST_SOULLINK: u32 = 149;
+const EFST_KAITE: u32 = 153;
+const EFST_SWOO: u32 = 154;
+
+/// The two persistent auras also carried by unit snapshots.
+#[derive(Component)]
+struct VirtueAuras(u32);
+
+/// Preserve the server's display size across Eswoo refreshes.
+#[derive(Component)]
+struct BeforeEswoo(Vec3);
 
 /// Mirror Image's blue-violet tint, from roBrowserLegacy's EntityState.js.
 const BUNSIN_VIOLET: Color = Color::srgb(0.5, 0.5, 0.85);
@@ -262,6 +275,7 @@ pub fn virtue_visuals(
 }
 
 fn apply_virtue(commands: &mut Commands, entity: Entity, virtue: u32) {
+    commands.entity(entity).insert(VirtueAuras(virtue));
     if virtue & OPT3_BUNSIN != 0 {
         commands
             .entity(entity)
@@ -412,6 +426,15 @@ pub struct StatusAura {
     pub efst: u32,
 }
 
+/// Unit status, display size and attached effects used to reconcile status changes.
+#[derive(SystemParam)]
+pub struct AuraUnits<'w, 's> {
+    children: Query<'w, 's, &'static Children>,
+    auras: Query<'w, 's, &'static StatusAura>,
+    virtues: Query<'w, 's, (Entity, &'static VirtueAuras), Changed<VirtueAuras>>,
+    scales: Query<'w, 's, (&'static mut Transform, Option<&'static BeforeEswoo>)>,
+}
+
 /// Attaches/detaches an `efsts`-mapped repeating STR as a child
 /// of the unit named by `StatusEffectChanged.unit_id`. Most EFSTs have no
 /// catalog entry (only auras like Energy Coat do), so a catalog miss is a
@@ -430,9 +453,14 @@ pub fn efst_auras(
     catalog: Option<Res<EffectCatalog>>,
     asset_server: Res<AssetServer>,
     mut commands: Commands,
-    children_query: Query<&Children>,
-    auras: Query<&StatusAura>,
+    mut units: AuraUnits,
+    mut changes: Local<HashMap<(Entity, u32), bool>>,
 ) {
+    // A snapshot and an icon update can arrive together, before child commands flush.
+    for (entity, virtue) in &units.virtues {
+        changes.insert((entity, EFST_SOULLINK), virtue.0 & OPT3_SOULLINK != 0);
+        changes.insert((entity, EFST_KAITE), virtue.0 & OPT3_KAITE != 0);
+    }
     for event in events.read() {
         let Some(entity) = registry.get_entity(event.unit_id) else {
             if event.on {
@@ -444,13 +472,36 @@ pub fn efst_auras(
             continue;
         };
 
-        let existing_child = children_query.get(entity).ok().and_then(|children| {
+        changes.insert((entity, event.efst), event.on);
+    }
+
+    for ((entity, efst), on) in changes.drain() {
+        // Eswoo shares OPT3_OVERTHRUST with unrelated skills. Only its EFST identifies it.
+        if efst == EFST_SWOO {
+            let Ok((mut transform, original)) = units.scales.get_mut(entity) else {
+                continue;
+            };
+            match (on, original) {
+                (true, None) => {
+                    commands.entity(entity).insert(BeforeEswoo(transform.scale));
+                    transform.scale *= 0.5;
+                }
+                (false, Some(original)) => {
+                    transform.scale = original.0;
+                    commands.entity(entity).remove::<BeforeEswoo>();
+                }
+                _ => {}
+            }
+            continue;
+        }
+
+        let existing_child = units.children.get(entity).ok().and_then(|children| {
             children
                 .iter()
-                .find(|child| auras.get(*child).is_ok_and(|aura| aura.efst == event.efst))
+                .find(|child| units.auras.get(*child).is_ok_and(|aura| aura.efst == efst))
         });
 
-        if !event.on {
+        if !on {
             if let Some(child) = existing_child {
                 commands.entity(child).despawn();
             }
@@ -461,7 +512,7 @@ pub fn efst_auras(
             continue;
         }
 
-        let Some(descriptor) = catalog.as_deref().and_then(|c| c.efst(event.efst)) else {
+        let Some(descriptor) = catalog.as_deref().and_then(|c| c.efst(efst)) else {
             continue;
         };
         let Some(handle) = load_effect(&asset_server, descriptor) else {
@@ -477,7 +528,7 @@ pub fn efst_auras(
         );
         commands
             .entity(effect)
-            .insert((StatusAura { efst: event.efst }, ChildOf(entity)));
+            .insert((StatusAura { efst }, ChildOf(entity)));
     }
 }
 
@@ -1254,6 +1305,50 @@ mod tests {
 
         emit_status_effect(&mut app, 7, EFST_ENERGYCOAT, false);
         assert!(aura_children(&mut app, unit).is_empty());
+    }
+
+    #[test]
+    fn soul_link_and_kaite_follow_spawn_refresh_and_independent_removal() {
+        let mut app = app();
+        app.add_message::<StatusEffectChanged>()
+            .insert_resource(seeded_catalog())
+            .add_systems(Update, efst_auras.after(virtue_visuals));
+        let unit = app.world_mut().spawn_empty().id();
+        register(&mut app, 7, unit);
+        app.world_mut().write_message(UnitEntered {
+            gid: 7,
+            virtue: 0x8000 | 0x2000,
+            ..entered_stub()
+        });
+        app.update();
+        let mut active = aura_children(&mut app, unit);
+        active.sort_unstable();
+        assert_eq!(active, [149, 153]);
+        emit_status_effect(&mut app, 7, 149, true);
+        assert_eq!(aura_children(&mut app, unit).len(), 2);
+        emit_virtue(&mut app, 7, 0x2000);
+        assert_eq!(aura_children(&mut app, unit), [153]);
+        emit_virtue(&mut app, 7, 0);
+        assert!(aura_children(&mut app, unit).is_empty());
+    }
+
+    #[test]
+    fn eswoo_refresh_preserves_the_original_display_scale() {
+        let mut app = aura_app(seeded_catalog());
+        let unit = app
+            .world_mut()
+            .spawn(Transform::from_scale(Vec3::splat(2.0)))
+            .id();
+        register(&mut app, 7, unit);
+        for _ in 0..2 {
+            emit_status_effect(&mut app, 7, 154, true);
+            assert_eq!(app.world().get::<Transform>(unit).unwrap().scale, Vec3::ONE);
+        }
+        emit_status_effect(&mut app, 7, 154, false);
+        assert_eq!(
+            app.world().get::<Transform>(unit).unwrap().scale,
+            Vec3::splat(2.0)
+        );
     }
 
     #[test]

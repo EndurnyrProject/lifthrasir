@@ -1,0 +1,51 @@
+// EF_HATED: a green pulse and rising motes mark Kaahi, not a heal tick.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 280.0), quad: (30.0, 10.0), color: (115, 255, 190, 0) ),
+                ( at: 6, offset: (319.0, 254.0), quad: (144.0, 82.0), color: (115, 255, 190, 210) ),
+                ( at: 22, offset: (319.0, 200.0), quad: (64.0, 126.0), color: (115, 255, 190, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/superstar1.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (286.0, 290.0), quad: (9.0, 9.0), color: (115, 255, 190, 0), angle: 0.0 ),
+                ( at: 5, offset: (286.0, 252.0), quad: (36.0, 36.0), color: (115, 255, 190, 255), angle: 55.0 ),
+                ( at: 15, offset: (278.0, 184.0), quad: (16.0, 16.0), color: (115, 255, 190, 0), angle: 169.0 ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/superstar1.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 3, offset: (356.0, 290.0), quad: (9.0, 9.0), color: (115, 255, 190, 0), angle: 0.0 ),
+                ( at: 8, offset: (356.0, 252.0), quad: (36.0, 36.0), color: (115, 255, 190, 255), angle: 55.0 ),
+                ( at: 18, offset: (364.0, 184.0), quad: (16.0, 16.0), color: (115, 255, 190, 0), angle: 169.0 ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/superstar1.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 6, offset: (298.0, 290.0), quad: (9.0, 9.0), color: (115, 255, 190, 0), angle: 0.0 ),
+                ( at: 11, offset: (298.0, 252.0), quad: (36.0, 36.0), color: (115, 255, 190, 255), angle: 55.0 ),
+                ( at: 21, offset: (284.0, 184.0), quad: (16.0, 16.0), color: (115, 255, 190, 0), angle: 169.0 ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/superstar1.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 9, offset: (343.0, 290.0), quad: (9.0, 9.0), color: (115, 255, 190, 0), angle: 0.0 ),
+                ( at: 14, offset: (343.0, 252.0), quad: (36.0, 36.0), color: (115, 255, 190, 255), angle: 55.0 ),
+                ( at: 24, offset: (351.0, 184.0), quad: (16.0, 16.0), color: (115, 255, 190, 0), angle: 169.0 ),
+            ],
+        ),
+    ],
+)

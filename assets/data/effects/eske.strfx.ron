@@ -1,0 +1,51 @@
+// EF_ASURABODY_MONSTER: a red surge climbs the enraged monster.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 289.0), quad: (34.0, 12.0), color: (255, 104, 75, 0) ),
+                ( at: 4, offset: (319.0, 286.0), quad: (148.0, 46.0), color: (255, 104, 75, 215) ),
+                ( at: 16, offset: (319.0, 288.0), quad: (175.0, 50.0), color: (255, 104, 75, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (282.0, 287.0), quad: (14.0, 10.0), color: (255, 104, 75, 0) ),
+                ( at: 4, offset: (282.0, 252.0), quad: (39.0, 112.0), color: (255, 104, 75, 245) ),
+                ( at: 13, offset: (245.0, 167.0), quad: (10.0, 160.0), color: (255, 104, 75, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 3, offset: (350.0, 287.0), quad: (14.0, 10.0), color: (255, 104, 75, 0) ),
+                ( at: 7, offset: (350.0, 252.0), quad: (39.0, 112.0), color: (255, 104, 75, 245) ),
+                ( at: 16, offset: (381.0, 167.0), quad: (10.0, 160.0), color: (255, 104, 75, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 6, offset: (295.0, 287.0), quad: (14.0, 10.0), color: (255, 104, 75, 0) ),
+                ( at: 10, offset: (295.0, 252.0), quad: (39.0, 112.0), color: (255, 104, 75, 245) ),
+                ( at: 19, offset: (271.0, 167.0), quad: (10.0, 160.0), color: (255, 104, 75, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 7, offset: (338.0, 287.0), quad: (14.0, 10.0), color: (255, 104, 75, 0) ),
+                ( at: 11, offset: (338.0, 252.0), quad: (39.0, 112.0), color: (255, 104, 75, 245) ),
+                ( at: 20, offset: (357.0, 167.0), quad: (10.0, 160.0), color: (255, 104, 75, 0) ),
+            ],
+        ),
+    ],
+)

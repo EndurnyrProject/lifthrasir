@@ -1,0 +1,33 @@
+// EF_STIN: a focused bolt releases a knockback wave.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/slash_b_.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (257.0, 235.0), quad: (83.0, 60.0), color: (255, 255, 255, 0) ),
+                ( at: 3, offset: (319.0, 235.0), quad: (174.0, 155.0), color: (255, 255, 255, 255) ),
+                ( at: 8, offset: (377.0, 235.0), quad: (123.0, 54.0), color: (255, 255, 255, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 235.0), quad: (34.0, 21.0), color: (110, 211, 255, 0) ),
+                ( at: 3, offset: (319.0, 235.0), quad: (132.0, 100.0), color: (110, 211, 255, 232) ),
+                ( at: 11, offset: (353.0, 235.0), quad: (94.0, 105.0), color: (110, 211, 255, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 2, offset: (319.0, 235.0), quad: (23.0, 45.0), color: (110, 211, 255, 0) ),
+                ( at: 5, offset: (339.0, 235.0), quad: (54.0, 116.0), color: (110, 211, 255, 245) ),
+                ( at: 13, offset: (394.0, 235.0), quad: (107.0, 184.0), color: (110, 211, 255, 0) ),
+            ],
+        ),
+    ],
+)

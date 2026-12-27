@@ -52,7 +52,7 @@ impl Plugin for EffectsPlugin {
                         .before(lifthrasir_runtime::effects::overlays::apply_body_state_tint),
                     option_visuals.after(EntityLifecycleSystems::Spawning),
                     spirit_sphere_visuals.after(EntityLifecycleSystems::Spawning),
-                    efst_auras.after(EntityLifecycleSystems::Spawning),
+                    efst_auras.after(virtue_visuals),
                 ),
             )
             .add_systems(

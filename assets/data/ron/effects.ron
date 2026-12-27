@@ -118,6 +118,13 @@
         420: (success_only: true, motion: None), // TK_DODGE
         425: (success_only: true), // TK_SEVENWIND: result reports the element endow.
         426: (success_only: true, motion: None), // TK_HIGHJUMP
+        462: (success_only: true), // SL_KAIZEL
+        463: (success_only: true), // SL_KAAHI
+        464: (success_only: true), // SL_KAUPE
+        465: (success_only: true), // SL_KAITE
+        470: (success_only: true), // SL_SWOO
+        471: (success_only: true), // SL_SKE
+        472: (success_only: true), // SL_SKA
         475: (success_only: true), // ST_PRESERVE
         476: (success_only: true), // ST_FULLSTRIP
         482: (success_only: true), // PF_DOUBLECASTING
@@ -126,6 +133,9 @@
         // effect still precedes a reported batch failure.
     },
     efsts: {
+        // Soul Link and Kaite persist on the recipient, independently of the cast flash.
+        149: (visuals: [Str("soul_link_aura.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: true), // EFST_SOULLINK
+        153: (visuals: [Str("kaite_aura.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: true), // EFST_KAITE
         // 19 EFST_KYRIE (aesir Efst.id(:kyrie)) -- Kyrie Eleison's persistent
         // barrier shimmer, driven by StatusEffectChanged(on=true/false). Uses
         // the leaner "_min" GRF variant, not the full one-shot cast STR (id 73
@@ -2113,6 +2123,37 @@
         426: (visuals: [Str("tk_highjump.strfx.ron")], sound: Some("effect/t_회피2.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_HIGHJUMP
         // Mission assignment plays a chime. Progress is private, not a cast.
         493: (visuals: [], sound: Some("effect/t_피링.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_MISSION
+        // Spirit links share EF_ASURABODY / EF_SOULLINK except Assassin and Hunter,
+        // which have dedicated multi-layer STR sequences.
+        445: (visuals: [Str("soul_link.strfx.ron")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_ALCHEMIST
+        447: (visuals: [Str("soul_link.strfx.ron")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_MONK
+        448: (visuals: [Str("soul_link.strfx.ron")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_STAR
+        449: (visuals: [Str("soul_link.strfx.ron")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_SAGE
+        450: (visuals: [Str("soul_link.strfx.ron")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_CRUSADER
+        451: (visuals: [Str("soul_link.strfx.ron")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_SUPERNOVICE
+        452: (visuals: [Str("soul_link.strfx.ron")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_KNIGHT
+        453: (visuals: [Str("soul_link.strfx.ron")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_WIZARD
+        454: (visuals: [Str("soul_link.strfx.ron")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_PRIEST
+        455: (visuals: [Str("soul_link.strfx.ron")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_BARDDANCER
+        456: (visuals: [Str("soul_link.strfx.ron")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_ROGUE
+        457: (visuals: [Str("assasin_poisonreact.str"), Str("assasin_poisonreact_1st.str")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_ASSASIN
+        458: (visuals: [Str("soul_link.strfx.ron")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_BLACKSMITH
+        460: (visuals: [Str("hunter_loud.str"), Str("hunter_poison.str"), Str("hunter_shockwave_blue.str")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_HUNTER
+        461: (visuals: [Str("soul_link.strfx.ron")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_SOULLINKER
+        494: (visuals: [Str("soul_link.strfx.ron")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_HIGH
+        // Ka spells: cast on the recipient. Resurrection (54), dodge and reflection arrive separately.
+        462: (visuals: [Str("kaizel.strfx.ron")], sound: Some("effect/priest_resurrection.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_KAIZEL
+        463: (visuals: [Str("kaahi.strfx.ron")], sound: Some("effect/t_보조마법.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_KAAHI
+        464: (visuals: [Str("kaupe.strfx.ron")], sound: Some("effect/t_방어형.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_KAUPE
+        465: (visuals: [Str("kaite.strfx.ron")], sound: Some("effect/t_마법.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_KAITE
+        // Kaina (466) is passive. Estin, Estun and Esma use the damage packet.
+        467: (visuals: [Str("estin.strfx.ron")], sound: Some("effect/t_에너지방출.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_STIN
+        468: (visuals: [Str("stun.str")], sound: Some("effect/t_에너지방출.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_STUN
+        469: (visuals: [Str("esma.strfx.ron")], sound: Some("effect/t_날라차기.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_SMA
+        470: (visuals: [Sprite("이팩트/m_ef07")], sound: Some("effect/t_보조마법.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_SWOO
+        471: (visuals: [Str("eske.strfx.ron")], sound: Some("effect/t_공격력.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_SKE
+        // Eska combines EF_STEELBODY and EF_GUMGANG2 with a single quake.
+        472: (visuals: [Str("steel_body.strfx.ron"), Str("explosion_spirits.strfx.ron")], sound: Some("effect/mon_금강불괴.wav"), shake: Some((amplitude: 3.0, duration_secs: 0.4)), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_SKA
         480: ( // PA_SHIELDCHAIN -- the reference throws the Shield Boomerang
                // shield: one projectile per hit, each with an authored clang.
                // Borrowed Shield Boomerang wav, played per throw.
@@ -2817,6 +2858,9 @@
         ),
     },
     special: {
+        // Kaite reflects magic, Kaupe dodges a hit. These are not the cast events.
+        438: (visuals: [Str("kaite_reflect.strfx.ron")], sound: Some("effect/t_마법반사.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // EF_ATTACKENERGY2
+        462: (visuals: [Str("kaupe_dodge.strfx.ron")], sound: Some("effect/t_회피.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // EF_STORMKICK4
         // EF_BEGINASURA1..7: TK_SEVENWIND selects by level. The last
         // three glyphs use hanmoon7, 5, 6 (Ghost, Shadow, Holy), not file order.
         467: (visuals: [Str("mild_wind_earth.strfx.ron")], sound: Some("effect/t_바람방출.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false),

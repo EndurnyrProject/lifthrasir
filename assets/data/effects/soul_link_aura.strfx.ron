@@ -1,0 +1,33 @@
+// EF_ASURABODY: a breathing blue rim approximates the linked silhouette.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (303.0, 239.0), quad: (57.0, 139.0), color: (68, 162, 255, 112) ),
+                ( at: 24, offset: (303.0, 239.0), quad: (64.0, 146.0), color: (68, 162, 255, 162) ),
+                ( at: 48, offset: (303.0, 239.0), quad: (57.0, 139.0), color: (68, 162, 255, 112) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (335.0, 239.0), quad: (57.0, 139.0), color: (68, 162, 255, 112) ),
+                ( at: 24, offset: (335.0, 239.0), quad: (64.0, 146.0), color: (68, 162, 255, 162) ),
+                ( at: 48, offset: (335.0, 239.0), quad: (57.0, 139.0), color: (68, 162, 255, 112) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 206.0), quad: (76.0, 80.0), color: (68, 162, 255, 87) ),
+                ( at: 24, offset: (319.0, 206.0), quad: (83.0, 87.0), color: (68, 162, 255, 137) ),
+                ( at: 48, offset: (319.0, 206.0), quad: (76.0, 80.0), color: (68, 162, 255, 87) ),
+            ],
+        ),
+    ],
+)

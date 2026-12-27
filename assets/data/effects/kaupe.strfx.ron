@@ -1,0 +1,35 @@
+// EF_SMA_READY: two green bands close around the protected target.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 177.0), quad: (170.0, 41.0), color: (115, 255, 190, 0), angle: 45.0 ),
+                ( at: 7, offset: (319.0, 232.0), quad: (106.0, 38.0), color: (115, 255, 190, 195), angle: 0.0 ),
+                ( at: 14, offset: (319.0, 232.0), quad: (85.0, 98.0), color: (115, 255, 190, 148), angle: -45.0 ),
+                ( at: 22, offset: (319.0, 232.0), quad: (46.0, 62.0), color: (115, 255, 190, 0), angle: -45.0 ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 286.0), quad: (170.0, 41.0), color: (115, 255, 190, 0), angle: -45.0 ),
+                ( at: 7, offset: (319.0, 232.0), quad: (106.0, 38.0), color: (115, 255, 190, 195), angle: 0.0 ),
+                ( at: 14, offset: (319.0, 232.0), quad: (85.0, 98.0), color: (115, 255, 190, 148), angle: 45.0 ),
+                ( at: 22, offset: (319.0, 232.0), quad: (46.0, 62.0), color: (115, 255, 190, 0), angle: 45.0 ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 4, offset: (319.0, 235.0), quad: (20.0, 20.0), color: (115, 255, 190, 0) ),
+                ( at: 10, offset: (319.0, 235.0), quad: (125.0, 154.0), color: (115, 255, 190, 144) ),
+                ( at: 21, offset: (319.0, 235.0), quad: (70.0, 102.0), color: (115, 255, 190, 0) ),
+            ],
+        ),
+    ],
+)
