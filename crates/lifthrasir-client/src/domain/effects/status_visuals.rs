@@ -12,6 +12,7 @@ use bevy::prelude::*;
 use net_contract::events::{StatusEffectChanged, UnitEntered, UnitStateChanged};
 
 use super::mirror_image::MirrorImage;
+use crate::domain::entities::character::components::core::UnionFlight;
 use crate::domain::entities::registry::EntityRegistry;
 use lifthrasir_assets::catalogs::effect::EffectCatalog;
 use lifthrasir_runtime::effects::EffectAnchor;
@@ -191,14 +192,16 @@ fn apply_body_state(
 const OPT3_EXPLOSIONSPIRITS: u32 = 8;
 const OPT3_STEELBODY: u32 = 16;
 const OPT3_BERSERK: u32 = 128;
+const OPT3_WARM: u32 = 0x1000;
 const OPT3_BUNSIN: u32 = 0x4000;
 const OPT3_KAITE: u32 = 0x2000;
 const OPT3_SOULLINK: u32 = 0x8000;
 const EFST_SOULLINK: u32 = 149;
 const EFST_KAITE: u32 = 153;
 const EFST_SWOO: u32 = 154;
+const EFST_SG_SUN_WARM: u32 = 165;
 
-/// The two persistent auras also carried by unit snapshots.
+/// Persistent aura bits also carried by unit snapshots.
 #[derive(Component)]
 struct VirtueAuras(u32);
 
@@ -209,7 +212,7 @@ struct BeforeEswoo(Vec3);
 /// Mirror Image's blue-violet tint, from roBrowserLegacy's EntityState.js.
 const BUNSIN_VIOLET: Color = Color::srgb(0.5, 0.5, 0.85);
 
-/// Fury and Berserk tint: an enraged red flush.
+/// Red flush shared by Fury, Berserk and Warmth.
 const FURY_RED: Color = Color::srgb(1.0, 0.5, 0.42);
 /// Mental Strength (Steel Body) tint: the iconic golden metal body.
 const STEEL_GOLD: Color = Color::srgb(1.0, 0.8, 0.28);
@@ -228,6 +231,7 @@ fn virtue_tint(virtue: u32) -> Option<Color> {
         (OPT3_EXPLOSIONSPIRITS, FURY_RED),
         (OPT3_STEELBODY, STEEL_GOLD),
         (OPT3_BERSERK, FURY_RED),
+        (OPT3_WARM, FURY_RED),
         (OPT3_BUNSIN, BUNSIN_VIOLET),
     ]
     .into_iter()
@@ -302,6 +306,7 @@ const OPTION_SIGHT: u32 = 1;
 /// aesir `e_option` bit for Ruwach (`:ruwach => 8192`; AL_RUWACH applies
 /// `SC_RUWACH` with this bit). Matches rAthena `OPTION_RUWACH`.
 const OPTION_RUWACH: u32 = 0x2000;
+const OPTION_FLYING: u32 = 0x8000;
 
 use bevy::ecs::system::SystemParam;
 use lifthrasir_runtime::effects::overlays::{RuwachOrbit, SightOrbit};
@@ -319,7 +324,7 @@ pub struct OptionOrbits<'w, 's> {
     ruwach: Query<'w, 's, (Entity, &'static RuwachOrbit)>,
 }
 
-/// Reconciles a unit's Sight and Ruwach orbit visuals with its current
+/// Reconciles Union flight and the Sight and Ruwach orbits with the current
 /// `effect_state`: spawns an orbit anchor when its option bit is set and none
 /// exists yet, despawns it when the bit clears. Consumes both channels that
 /// carry `effect_state` — live `UnitStateChanged` toggles and the spawn-time
@@ -363,6 +368,12 @@ fn apply_option_state(
     effect_state: u32,
     orbits: &OptionOrbits,
 ) {
+    if effect_state & OPTION_FLYING != 0 {
+        commands.entity(entity).insert(UnionFlight);
+    } else {
+        commands.entity(entity).remove::<UnionFlight>();
+    }
+
     // Start at the unit so the first frame never flashes at the origin.
     let start = orbits
         .transforms
@@ -460,6 +471,7 @@ pub fn efst_auras(
     for (entity, virtue) in &units.virtues {
         changes.insert((entity, EFST_SOULLINK), virtue.0 & OPT3_SOULLINK != 0);
         changes.insert((entity, EFST_KAITE), virtue.0 & OPT3_KAITE != 0);
+        changes.insert((entity, EFST_SG_SUN_WARM), virtue.0 & OPT3_WARM != 0);
     }
     for event in events.read() {
         let Some(entity) = registry.get_entity(event.unit_id) else {
@@ -1149,6 +1161,22 @@ mod tests {
     }
 
     #[test]
+    fn union_flight_follows_the_option_bit_not_the_soul_link_virtue() {
+        let mut app = sight_app();
+        let unit = app.world_mut().spawn_empty().id();
+        register(&mut app, 7, unit);
+        app.world_mut().write_message(UnitEntered {
+            gid: 7,
+            effect_state: 0x8000,
+            ..entered_stub()
+        });
+        app.update();
+        assert!(app.world().get::<UnionFlight>(unit).is_some());
+        emit_virtue(&mut app, 7, 0x8000);
+        assert!(app.world().get::<UnionFlight>(unit).is_none());
+    }
+
+    #[test]
     fn sight_bit_spawns_orbit_anchor() {
         let mut app = sight_app();
         let unit = app.world_mut().spawn_empty().id();
@@ -1330,6 +1358,29 @@ mod tests {
         assert_eq!(aura_children(&mut app, unit), [153]);
         emit_virtue(&mut app, 7, 0);
         assert!(aura_children(&mut app, unit).is_empty());
+    }
+
+    #[test]
+    fn warmth_tracks_the_caster_once_across_snapshot_and_icon_updates() {
+        let mut app = app();
+        app.add_message::<StatusEffectChanged>()
+            .insert_resource(seeded_catalog())
+            .add_systems(Update, efst_auras.after(virtue_visuals));
+        let unit = app.world_mut().spawn_empty().id();
+        register(&mut app, 7, unit);
+        app.world_mut().write_message(UnitEntered {
+            gid: 7,
+            virtue: 0x1000,
+            ..entered_stub()
+        });
+        app.update();
+        assert_eq!(aura_children(&mut app, unit), [165]);
+        emit_status_effect(&mut app, 7, 165, true);
+        assert_eq!(aura_children(&mut app, unit), [165]);
+        assert!(app.world().get::<Opt3Tint>(unit).is_some());
+        emit_virtue(&mut app, 7, 0);
+        assert!(aura_children(&mut app, unit).is_empty());
+        assert!(app.world().get::<Opt3Tint>(unit).is_none());
     }
 
     #[test]

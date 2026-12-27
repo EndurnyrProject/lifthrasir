@@ -1,0 +1,45 @@
+// EF_BLUECASTING: blue rings lift the moon sign above the caster.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 289.0), quad: (42.0, 12.0), color: (105, 185, 255, 0) ),
+                ( at: 4, offset: (319.0, 272.0), quad: (99.0, 24.0), color: (105, 185, 255, 216) ),
+                ( at: 11, offset: (319.0, 220.0), quad: (128.0, 30.0), color: (105, 185, 255, 150) ),
+                ( at: 18, offset: (319.0, 167.0), quad: (155.0, 41.0), color: (105, 185, 255, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 4, offset: (319.0, 289.0), quad: (42.0, 12.0), color: (105, 185, 255, 0) ),
+                ( at: 8, offset: (319.0, 272.0), quad: (99.0, 24.0), color: (105, 185, 255, 216) ),
+                ( at: 15, offset: (319.0, 220.0), quad: (128.0, 30.0), color: (105, 185, 255, 150) ),
+                ( at: 22, offset: (319.0, 167.0), quad: (155.0, 41.0), color: (105, 185, 255, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 2, offset: (319.0, 251.0), quad: (26.0, 38.0), color: (105, 185, 255, 0) ),
+                ( at: 10, offset: (319.0, 167.0), quad: (102.0, 98.0), color: (105, 185, 255, 161) ),
+                ( at: 26, offset: (319.0, 146.0), quad: (131.0, 122.0), color: (105, 185, 255, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/moon1.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 3, offset: (319.0, 225.0), quad: (19.0, 19.0), color: (255, 255, 255, 0) ),
+                ( at: 10, offset: (319.0, 166.0), quad: (68.0, 68.0), color: (255, 255, 255, 250) ),
+                ( at: 20, offset: (319.0, 161.0), quad: (53.0, 53.0), color: (255, 255, 255, 244) ),
+                ( at: 29, offset: (319.0, 135.0), quad: (23.0, 23.0), color: (255, 255, 255, 0) ),
+            ],
+        ),
+    ],
+)

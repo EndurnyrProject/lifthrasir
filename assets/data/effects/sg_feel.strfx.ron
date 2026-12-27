@@ -1,0 +1,63 @@
+// EF_ELECTRIC: seal the designated map with a flash and an arc of celestial signs.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/ring2.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 289.0), quad: (38.0, 10.0), color: (105, 185, 255, 0) ),
+                ( at: 6, offset: (319.0, 284.0), quad: (168.0, 45.0), color: (105, 185, 255, 230) ),
+                ( at: 22, offset: (319.0, 284.0), quad: (210.0, 61.0), color: (105, 185, 255, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/lightning.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 1, offset: (279.0, 240.0), quad: (45.0, 120.0), color: (255, 255, 255, 0) ),
+                ( at: 3, offset: (279.0, 224.0), quad: (72.0, 177.0), color: (255, 255, 255, 245) ),
+                ( at: 7, offset: (279.0, 210.0), quad: (37.0, 105.0), color: (255, 255, 255, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/lightning.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 4, offset: (355.0, 240.0), quad: (45.0, 120.0), color: (255, 255, 255, 0) ),
+                ( at: 6, offset: (355.0, 224.0), quad: (72.0, 177.0), color: (255, 255, 255, 245) ),
+                ( at: 10, offset: (355.0, 210.0), quad: (37.0, 105.0), color: (255, 255, 255, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/sun_y_01.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 2, offset: (319.0, 247.0), quad: (11.0, 11.0), color: (255, 255, 255, 0) ),
+                ( at: 8, offset: (264.0, 181.0), quad: (56.0, 56.0), color: (255, 255, 255, 255) ),
+                ( at: 22, offset: (264.0, 176.0), quad: (49.0, 49.0), color: (255, 255, 255, 250) ),
+                ( at: 32, offset: (264.0, 157.0), quad: (12.0, 12.0), color: (255, 255, 255, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/moon1.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 4, offset: (319.0, 247.0), quad: (11.0, 11.0), color: (255, 255, 255, 0) ),
+                ( at: 10, offset: (319.0, 155.0), quad: (56.0, 56.0), color: (255, 255, 255, 255) ),
+                ( at: 22, offset: (319.0, 150.0), quad: (49.0, 49.0), color: (255, 255, 255, 250) ),
+                ( at: 32, offset: (319.0, 131.0), quad: (12.0, 12.0), color: (255, 255, 255, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/superstar1.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 6, offset: (319.0, 247.0), quad: (11.0, 11.0), color: (255, 255, 255, 0) ),
+                ( at: 12, offset: (374.0, 181.0), quad: (56.0, 56.0), color: (255, 255, 255, 255) ),
+                ( at: 22, offset: (374.0, 176.0), quad: (49.0, 49.0), color: (255, 255, 255, 250) ),
+                ( at: 32, offset: (374.0, 157.0), quad: (12.0, 12.0), color: (255, 255, 255, 0) ),
+            ],
+        ),
+    ],
+)

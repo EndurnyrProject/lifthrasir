@@ -162,6 +162,10 @@ impl CharacterStats {
 #[reflect(Component)]
 pub struct Grounded;
 
+/// Union keeps the actor above terrain without changing its map coordinates.
+#[derive(Component)]
+pub struct UnionFlight;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -118,6 +118,13 @@
         420: (success_only: true, motion: None), // TK_DODGE
         425: (success_only: true), // TK_SEVENWIND: result reports the element endow.
         426: (success_only: true, motion: None), // TK_HIGHJUMP
+        428: (success_only: true), // SG_SUN_WARM
+        429: (success_only: true), // SG_MOON_WARM
+        430: (success_only: true), // SG_STAR_WARM
+        431: (success_only: true), // SG_SUN_COMFORT
+        432: (success_only: true), // SG_MOON_COMFORT
+        433: (success_only: true), // SG_STAR_COMFORT
+        444: (success_only: true), // SG_FUSION
         462: (success_only: true), // SL_KAIZEL
         463: (success_only: true), // SL_KAAHI
         464: (success_only: true), // SL_KAUPE
@@ -136,6 +143,8 @@
         // Soul Link and Kaite persist on the recipient, independently of the cast flash.
         149: (visuals: [Str("soul_link_aura.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: true), // EFST_SOULLINK
         153: (visuals: [Str("kaite_aura.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: true), // EFST_KAITE
+        // Aesir uses EFST_SG_SUN_WARM for all three Warmth fields.
+        165: (visuals: [Str("sg_warm_aura.strfx.ron")], sound: None, placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: true),
         // 19 EFST_KYRIE (aesir Efst.id(:kyrie)) -- Kyrie Eleison's persistent
         // barrier shimmer, driven by StatusEffectChanged(on=true/false). Uses
         // the leaner "_min" GRF variant, not the full one-shot cast STR (id 73
@@ -2123,6 +2132,19 @@
         426: (visuals: [Str("tk_highjump.strfx.ron")], sound: Some("effect/t_회피2.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_HIGHJUMP
         // Mission assignment plays a chime. Progress is private, not a cast.
         493: (visuals: [], sound: Some("effect/t_피링.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_MISSION
+        // Star Gladiator: Feeling plays on a confirmed map save; Hatred marks the target.
+        427: (visuals: [Str("sg_feel.strfx.ron")], sound: Some("effect/t_전기.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SG_FEEL
+        // GroundSkill plays EF_FLOWERCAST once. OPT3_WARM owns the moving aura.
+        428: (visuals: [Str("sg_warm.strfx.ron")], sound: Some("effect/t_따듯한마법.wav"), placement: Ground, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SG_SUN_WARM
+        429: (visuals: [Str("sg_warm.strfx.ron")], sound: Some("effect/t_따듯한마법.wav"), placement: Ground, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SG_MOON_WARM
+        430: (visuals: [Str("sg_warm.strfx.ron")], sound: Some("effect/t_따듯한마법.wav"), placement: Ground, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SG_STAR_WARM
+        // EF_BLUECASTING with the corresponding celestial sign.
+        431: (visuals: [Str("sg_comfort_sun.strfx.ron")], sound: Some("effect/t_안락한마법.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SG_SUN_COMFORT
+        432: (visuals: [Str("sg_comfort_moon.strfx.ron")], sound: Some("effect/t_안락한마법.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SG_MOON_COMFORT
+        433: (visuals: [Str("sg_comfort_star.strfx.ron")], sound: Some("effect/t_안락한마법.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SG_STAR_COMFORT
+        434: (visuals: [Str("sg_hate.strfx.ron")], sound: Some("effect/t_등록.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SG_HATE
+        // 435..443 are passive. OPTION_FLYING owns Union's sustained lift.
+        444: (visuals: [Str("sg_fusion.strfx.ron")], sound: Some("effect/t_변신.wav"), shake: Some((amplitude: 3.0, duration_secs: 0.3)), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SG_FUSION
         // Spirit links share EF_ASURABODY / EF_SOULLINK except Assassin and Hunter,
         // which have dedicated multi-layer STR sequences.
         445: (visuals: [Str("soul_link.strfx.ron")], sound: Some("effect/t_영혼.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // SL_ALCHEMIST

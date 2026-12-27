@@ -9,6 +9,10 @@ use super::super::mapping::combat::{
 };
 use crate::dispatch::IncomingMessage;
 use crate::envelope::Body;
+use crate::proto::aesir::net::star_gladiator_info::{
+    Designation, Result as DesignationResult, Slot,
+};
+use crate::zone::QuicZoneState;
 use net_contract::events::{
     CastCancelled, DamageReceived, GroundSkillPlaced, KnockedBack, LearnSkillResultReceived,
     SkillCastFailed, SkillCastStarted, SkillCooldownSet, SkillDamageReceived, SkillEffectShown,
@@ -43,6 +47,7 @@ pub struct CombatEventWriters<'w> {
 pub fn zone_drain_combat(
     mut incoming: MessageReader<IncomingMessage>,
     mut out: CombatEventWriters,
+    zone: Option<Res<QuicZoneState>>,
 ) {
     for msg in incoming.read() {
         match msg.body.clone() {
@@ -60,6 +65,24 @@ pub fn zone_drain_combat(
             }
             Body::SkillEffect(s) => {
                 out.skill_fx.write(skill_effect(s));
+            }
+            // Feeling has no SkillEffect packet. Only a confirmed map save completes it.
+            Body::StarGladiatorInfo(info)
+                if info.result() == DesignationResult::Saved
+                    && info.slot() != Slot::None
+                    && matches!(info.designation, Some(Designation::MapName(_))) =>
+            {
+                let Some(id) = zone.as_ref().map(|z| z.auth.char_id).filter(|id| *id != 0) else {
+                    continue;
+                };
+                out.skill_fx.write(SkillEffectShown {
+                    skill_id: 427,
+                    level: info.slot() as u32,
+                    src_id: id,
+                    target_id: id,
+                    result: 1,
+                    level_display: net_contract::events::SkillLevelDisplay::Level,
+                });
             }
             Body::CastCancel(c) => {
                 out.cancelled.write(cast_cancel(c));
@@ -120,6 +143,37 @@ mod tests {
         }
         app.update();
         app
+    }
+
+    #[test]
+    fn feeling_plays_only_for_a_newly_saved_map() {
+        use net::star_gladiator_info::{Designation, Result, Slot};
+        let mut app = drain(vec![]);
+        let mut zone = crate::zone::QuicZoneState::default();
+        zone.auth.char_id = 42;
+        app.insert_resource(zone);
+        for (result, designation) in [
+            (Result::Existing, Designation::MapName("prontera".into())),
+            (Result::Saved, Designation::ClassId(1002)),
+            (Result::Saved, Designation::MapName("payon".into())),
+        ] {
+            app.world_mut().write_message(IncomingMessage {
+                channel: GAMEPLAY,
+                sequence: 0,
+                body: Body::StarGladiatorInfo(net::StarGladiatorInfo {
+                    result: result as i32,
+                    slot: Slot::Moon as i32,
+                    designation: Some(designation),
+                }),
+            });
+        }
+        app.update();
+        let effects = app.world().resource::<Messages<SkillEffectShown>>();
+        let mut shown = effects.iter_current_update_messages();
+        let effect = shown.next().unwrap();
+        assert_eq!((effect.skill_id, effect.level, effect.result), (427, 2, 1));
+        assert_eq!((effect.src_id, effect.target_id), (42, 42));
+        assert!(shown.next().is_none());
     }
 
     #[test]

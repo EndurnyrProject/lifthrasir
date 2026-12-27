@@ -1896,6 +1896,65 @@ mod tests {
     }
 
     #[test]
+    fn warmth_plays_once_on_placement_not_on_refusal_or_damage_ticks() {
+        for skill_id in 428..=430 {
+            let mut app = test_app();
+            app.add_systems(Update, (on_skill_effect, on_ground_skill, on_skill_damage));
+            spawn_unit(&mut app, 100);
+            spawn_unit(&mut app, 200);
+            app.world_mut().write_message(SkillEffectShown {
+                skill_id,
+                src_id: 100,
+                target_id: 100,
+                level: 1,
+                result: 0,
+                level_display: SkillLevelDisplay::Level,
+            });
+            app.update();
+            assert_eq!(active_effects(&mut app), 0);
+            assert!(app.world().resource::<Messages<PlaySkillSfx>>().is_empty());
+
+            app.world_mut().write_message(GroundSkillPlaced {
+                skill_id,
+                src_id: 100,
+                level: 1,
+                x: 40,
+                y: 50,
+                server_tick: 0,
+            });
+            for server_tick in 1..=2 {
+                app.world_mut().write_message(SkillDamageReceived {
+                    skill_id,
+                    src_id: 100,
+                    target_id: 200,
+                    level: 1,
+                    server_tick,
+                    damage: 120,
+                    div: 1,
+                    type_: 0,
+                    src_delay: 0,
+                    dst_delay: 0,
+                    missed: false,
+                    level_display: SkillLevelDisplay::Level,
+                });
+            }
+            app.update();
+            assert_eq!(active_effects(&mut app), 1);
+            assert_eq!(
+                position_anchored(&mut app),
+                [spawn_coords_to_world_position(40, 50)]
+            );
+            assert_eq!(app.world().resource::<Messages<PlaySkillSfx>>().len(), 1);
+            assert_eq!(
+                app.world()
+                    .resource::<Messages<DisplayDamageNumber>>()
+                    .len(),
+                2
+            );
+        }
+    }
+
+    #[test]
     fn grand_cross_ground_event_spawns_one_effect_and_damage_ticks_add_nothing() {
         let mut app = test_app();
         app.add_systems(Update, (on_ground_skill, on_skill_damage));

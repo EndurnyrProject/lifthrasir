@@ -13,7 +13,10 @@ use {
         domain::{
             entities::{
                 character::{
-                    components::{core::Grounded, status::StatusParameter},
+                    components::{
+                        core::{Grounded, UnionFlight},
+                        status::StatusParameter,
+                    },
                     events::StatusParameterChanged,
                     states::AnimationState,
                 },
@@ -523,7 +526,7 @@ pub fn handle_movement_stopped_observer(
 pub fn update_entity_altitude_system(
     map_altitude: Option<Res<CurrentMapAltitude>>,
     altitude_assets: Option<Res<Assets<RoAltitudeAsset>>>,
-    mut grounded_entities: Query<&mut Transform, With<Grounded>>,
+    mut grounded_entities: Query<(&mut Transform, Has<UnionFlight>), With<Grounded>>,
 ) {
     let Some(altitude_assets) = altitude_assets else {
         return;
@@ -537,12 +540,13 @@ pub fn update_entity_altitude_system(
         return;
     };
 
-    for mut transform in grounded_entities.iter_mut() {
+    for (mut transform, flying) in &mut grounded_entities {
         if let Some(height) = altitude_asset
             .altitude
             .get_terrain_height_at_position(transform.translation)
         {
-            transform.translation.y = height;
+            // Anchor to the sampled terrain each frame so Union never accumulates lift.
+            transform.translation.y = height + if flying { 4.0 } else { 0.0 };
         }
     }
 }
@@ -747,6 +751,20 @@ mod tests {
 
         // Uniform corner heights make the bilinear blend collapse to the corner
         // value; GAT heights are positive-down, and the lookup lifts by 1.5.
+        assert_eq!(
+            app.world().get::<Transform>(entity).unwrap().translation.y,
+            1.5 - CORNER_HEIGHT
+        );
+
+        app.world_mut().entity_mut(entity).insert(UnionFlight);
+        app.update();
+        app.update();
+        assert_eq!(
+            app.world().get::<Transform>(entity).unwrap().translation.y,
+            1.5 - CORNER_HEIGHT + 4.0
+        );
+        app.world_mut().entity_mut(entity).remove::<UnionFlight>();
+        app.update();
         assert_eq!(
             app.world().get::<Transform>(entity).unwrap().translation.y,
             1.5 - CORNER_HEIGHT
