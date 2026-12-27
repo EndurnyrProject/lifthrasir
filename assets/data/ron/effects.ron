@@ -70,7 +70,7 @@
 //     here.
 (
     // These skills receive both effect and damage events for the same cast.
-    skill_effect_only: [375, 536], // PF_SOULBURN, NJ_BAKUENRYU
+    skill_effect_only: [375, 413, 536], // PF_SOULBURN, TK_STORMKICK, NJ_BAKUENRYU
     skill_presentation: {
         143: (motion: None), // NV_TRICKDEAD: EFST 29 owns the dead pose; a pose races it.
         50: (success_only: true), // TF_STEAL
@@ -108,6 +108,16 @@
         401: (success_only: true), // CH_SOULCOLLECT
         403: (success_only: true), // PF_MEMORIZE
         405: (success_only: true), // PF_SPIDERWEB
+        // Movement, stance procs and kick damage own the animation instead of a cast pose.
+        411: (success_only: true, motion: None), // TK_RUN
+        412: (success_only: true, motion: None), // TK_READYSTORM
+        413: (success_only: true, motion: None), // TK_STORMKICK
+        414: (success_only: true, motion: None), // TK_READYDOWN
+        416: (success_only: true, motion: None), // TK_READYTURN
+        418: (success_only: true, motion: None), // TK_READYCOUNTER
+        420: (success_only: true, motion: None), // TK_DODGE
+        425: (success_only: true), // TK_SEVENWIND: result reports the element endow.
+        426: (success_only: true, motion: None), // TK_HIGHJUMP
         475: (success_only: true), // ST_PRESERVE
         476: (success_only: true), // ST_FULLSTRIP
         482: (success_only: true), // PF_DOUBLECASTING
@@ -2086,6 +2096,23 @@
             color: (1.0, 1.0, 1.0, 1.0),
             repeating: false,
         ),
+        // TaeKwon: stance toggles and combat procs share the same cue.
+        // Tornado Kick plays on the caster before the per-victim damage events.
+        411: (visuals: [Str("tk_run.strfx.ron")], sound: Some("effect/t_달리기.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_RUN
+        412: (visuals: [Str("tk_ready_stormkick.strfx.ron")], sound: None, placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_READYSTORM
+        413: (visuals: [Str("tk_stormkick.strfx.ron")], sound: Some("effect/t_회오리차기.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_STORMKICK
+        414: (visuals: [Str("tk_ready_downkick.strfx.ron")], sound: None, placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_READYDOWN
+        415: (visuals: [Str("tk_downkick.strfx.ron")], sound: Some("effect/t_내려찍기.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_DOWNKICK
+        416: (visuals: [Str("tk_ready_turnkick.strfx.ron")], sound: None, placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_READYTURN
+        417: (visuals: [Str("tk_turnkick.strfx.ron")], sound: Some("effect/t_돌려차기.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_TURNKICK
+        418: (visuals: [Str("tk_ready_counter.strfx.ron")], sound: None, placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_READYCOUNTER
+        419: (visuals: [Str("new_counter_slash/new_counter_slash/new_counter_slash.str"), Str("new_counter_slash/new_counter_slash_bottom/new_counter_slash_bottom.str")], sound: Some("effect/t_쳐내기.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_COUNTER
+        420: (visuals: [Str("tk_ready_dodge.strfx.ron")], sound: Some("effect/t_낙법.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_DODGE
+        421: (visuals: [Str("tk_jumpkick.strfx.ron")], sound: Some("effect/t_날라차기.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_JUMPKICK
+        // 422..424 are passive. TK_SEVENWIND (425) selects special 467..473 by level.
+        426: (visuals: [Str("tk_highjump.strfx.ron")], sound: Some("effect/t_회피2.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_HIGHJUMP
+        // Mission assignment plays a chime. Progress is private, not a cast.
+        493: (visuals: [], sound: Some("effect/t_피링.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // TK_MISSION
         480: ( // PA_SHIELDCHAIN -- the reference throws the Shield Boomerang
                // shield: one projectile per hit, each with an authored clang.
                // Borrowed Shield Boomerang wav, played per throw.
@@ -2790,6 +2817,15 @@
         ),
     },
     special: {
+        // EF_BEGINASURA1..7: TK_SEVENWIND selects by level. The last
+        // three glyphs use hanmoon7, 5, 6 (Ghost, Shadow, Holy), not file order.
+        467: (visuals: [Str("mild_wind_earth.strfx.ron")], sound: Some("effect/t_바람방출.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false),
+        468: (visuals: [Str("mild_wind_wind.strfx.ron")], sound: Some("effect/t_바람방출.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false),
+        469: (visuals: [Str("mild_wind_water.strfx.ron")], sound: Some("effect/t_바람방출.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false),
+        470: (visuals: [Str("mild_wind_fire.strfx.ron")], sound: Some("effect/t_바람방출.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false),
+        471: (visuals: [Str("mild_wind_ghost.strfx.ron")], sound: Some("effect/t_바람방출.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false),
+        472: (visuals: [Str("mild_wind_shadow.strfx.ron")], sound: Some("effect/t_바람방출.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false),
+        473: (visuals: [Str("mild_wind_holy.strfx.ron")], sound: Some("effect/t_바람방출.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false),
         646: (visuals: [Str("트랙킹.str")], sound: None, placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // EF_TRACKCASTING
         568: (visuals: [Str("h_levelup.str")], placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // EF_HO_UP
         44: ( // EF_SMOKE — non-STR, procedural (rising/fading smoke column).

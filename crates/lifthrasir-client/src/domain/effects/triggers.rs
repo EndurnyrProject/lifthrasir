@@ -64,6 +64,8 @@ const VFX_BODY_HEIGHT: f32 = 9.0;
 /// Beat), so `div` hits read as a sequence rather than one stacked total.
 const HIT_STAGGER_SECS: f32 = 0.15;
 const MG_FROSTDIVER: u32 = 15;
+const TK_SEVENWIND: u32 = 425;
+const EF_BEGINASURA1: u32 = 467;
 const NJ_KOUENKA: u32 = 534;
 
 /// Sanity cap on hit count: no real skill exceeds ~10 hits, but a malformed or
@@ -315,7 +317,17 @@ pub fn on_skill_effect(
             }
         }
 
-        let Some(descriptor) = ctx.catalog.as_ref().and_then(|c| c.skill(event.skill_id)) else {
+        // Aesir sends Mild Wind's endow level, not a separate EF_BEGINASURA packet.
+        let Some(descriptor) = ctx
+            .catalog
+            .as_ref()
+            .and_then(|catalog| match event.skill_id {
+                TK_SEVENWIND if (1..=7).contains(&event.level) => {
+                    catalog.special(EF_BEGINASURA1 + event.level - 1)
+                }
+                _ => catalog.skill(event.skill_id),
+            })
+        else {
             debug!("No effect catalog entry for skill {}", event.skill_id);
             continue;
         };
@@ -953,6 +965,80 @@ mod tests {
             .collect();
         delays.sort_by(f32::total_cmp);
         assert_eq!(delays, [0.0, 0.15, 0.3]);
+    }
+
+    #[test]
+    fn mild_wind_plays_only_the_successful_endows_glyph() {
+        for (level, element) in
+            (1..=7).zip(["earth", "wind", "water", "fire", "ghost", "shadow", "holy"])
+        {
+            let mut app = test_app();
+            app.add_systems(Update, on_skill_effect);
+            spawn_unit(&mut app, 100);
+            for (level, result) in [(level, 1), (level, 0), (0, 1), (8, 1)] {
+                app.world_mut().write_message(SkillEffectShown {
+                    skill_id: 425,
+                    level,
+                    src_id: 100,
+                    target_id: 100,
+                    result,
+                    level_display: SkillLevelDisplay::Level,
+                });
+            }
+            app.update();
+
+            let world = app.world_mut();
+            let effect = world.query::<&ActiveEffect>().single(world).unwrap();
+            let path = effect.effect.path().unwrap();
+            assert!(
+                path.path()
+                    .ends_with(format!("mild_wind_{element}.strfx.ron")),
+                "{path}"
+            );
+            assert_eq!(world.resource::<Messages<PlaySkillSfx>>().len(), 1);
+        }
+    }
+
+    #[test]
+    fn tornado_kick_spins_once_on_the_caster_and_keeps_splash_numbers() {
+        let mut app = test_app();
+        app.add_systems(Update, (on_skill_effect, on_skill_damage));
+        let caster = spawn_unit(&mut app, 100);
+        app.world_mut().write_message(SkillEffectShown {
+            skill_id: 413,
+            level: 1,
+            src_id: 100,
+            target_id: 200,
+            result: 1,
+            level_display: SkillLevelDisplay::Level,
+        });
+        for target_id in [200, 300] {
+            spawn_unit(&mut app, target_id);
+            app.world_mut().write_message(SkillDamageReceived {
+                skill_id: 413,
+                level: 1,
+                src_id: 100,
+                target_id,
+                server_tick: 1,
+                damage: 120,
+                div: 1,
+                type_: 0,
+                src_delay: 0,
+                dst_delay: 0,
+                missed: false,
+                level_display: SkillLevelDisplay::Level,
+            });
+        }
+        app.update();
+
+        let world = app.world_mut();
+        let anchor = world
+            .query_filtered::<&EffectAnchor, With<ActiveEffect>>()
+            .single(world)
+            .unwrap();
+        assert!(matches!(anchor, EffectAnchor::Entity(entity) if *entity == caster));
+        assert_eq!(world.resource::<Messages<PlaySkillSfx>>().len(), 1);
+        assert_eq!(world.resource::<Messages<DisplayDamageNumber>>().len(), 2);
     }
 
     #[test]

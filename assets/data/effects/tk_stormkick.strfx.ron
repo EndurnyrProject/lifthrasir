@@ -1,0 +1,65 @@
+// EF_STORMKICK (435), no native STR. Staggered wind bands climb from the pivot foot.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/dust_blast.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 289.0), quad: (54.0, 18.0), color: (255, 255, 255, 0) ),
+                ( at: 5, offset: (319.0, 285.0), quad: (160.0, 40.0), color: (255, 255, 255, 175) ),
+                ( at: 20, offset: (319.0, 285.0), quad: (235.0, 65.0), color: (255, 255, 255, 0) ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 282.0), quad: (50.0, 12.0), color: (125, 220, 255, 0), angle: -20.0 ),
+                ( at: 4, offset: (319.0, 265.0), quad: (151.0, 35.0), color: (125, 220, 255, 210), angle: 0.0 ),
+                ( at: 9, offset: (319.0, 241.0), quad: (207.0, 54.0), color: (125, 220, 255, 145), angle: 20.0 ),
+                ( at: 15, offset: (319.0, 196.0), quad: (250.0, 74.0), color: (125, 220, 255, 0), angle: 38.0 ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 3, offset: (319.0, 282.0), quad: (50.0, 12.0), color: (255, 255, 255, 0), angle: -20.0 ),
+                ( at: 7, offset: (319.0, 265.0), quad: (151.0, 35.0), color: (255, 255, 255, 210), angle: 0.0 ),
+                ( at: 12, offset: (319.0, 241.0), quad: (207.0, 54.0), color: (255, 255, 255, 145), angle: 20.0 ),
+                ( at: 18, offset: (319.0, 196.0), quad: (250.0, 74.0), color: (255, 255, 255, 0), angle: 38.0 ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                ( at: 6, offset: (319.0, 282.0), quad: (50.0, 12.0), color: (125, 220, 255, 0), angle: -20.0 ),
+                ( at: 10, offset: (319.0, 265.0), quad: (151.0, 35.0), color: (125, 220, 255, 210), angle: 0.0 ),
+                ( at: 15, offset: (319.0, 241.0), quad: (207.0, 54.0), color: (125, 220, 255, 145), angle: 20.0 ),
+                ( at: 21, offset: (319.0, 196.0), quad: (250.0, 74.0), color: (125, 220, 255, 0), angle: 38.0 ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/yellowslash.tga"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 274.0), quad: (105.0, 72.0), color: (255, 255, 255, 0), angle: 0.0 ),
+                ( at: 5, offset: (319.0, 255.0), quad: (193.0, 111.0), color: (140, 216, 255, 90), angle: 256.0 ),
+                ( at: 10, offset: (319.0, 236.0), quad: (215.0, 140.0), color: (140, 216, 255, 48), angle: 512.0 ),
+                ( at: 17, offset: (319.0, 207.0), quad: (245.0, 171.0), color: (255, 255, 255, 0), angle: 850.0 ),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/yellowslash.tga"],
+            blend: Add,
+            keys: [
+                ( at: 0, offset: (319.0, 274.0), quad: (105.0, 72.0), color: (255, 255, 255, 0), angle: 512.0 ),
+                ( at: 5, offset: (319.0, 255.0), quad: (193.0, 111.0), color: (140, 216, 255, 90), angle: 768.0 ),
+                ( at: 10, offset: (319.0, 236.0), quad: (215.0, 140.0), color: (140, 216, 255, 48), angle: 1024.0 ),
+                ( at: 17, offset: (319.0, 207.0), quad: (245.0, 171.0), color: (255, 255, 255, 0), angle: 1362.0 ),
+            ],
+        ),
+    ],
+)
