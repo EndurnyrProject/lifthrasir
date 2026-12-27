@@ -136,6 +136,15 @@
         476: (success_only: true), // ST_FULLSTRIP
         482: (success_only: true), // PF_DOUBLECASTING
         532: (success_only: true), // NJ_BUNSINJYUTSU: Aesir reports whether the status started.
+        // These monster buffs report the status start result, not just a cast attempt.
+        201: (success_only: true), // NPC_KEEPING
+        204: (success_only: true), // NPC_BARRIER
+        205: (success_only: true), // NPC_DEFENDER
+        349: (success_only: true), // NPC_POWERUP
+        671: (success_only: true), // NPC_MAGICMIRROR
+        675: (success_only: true), // NPC_STONESKIN
+        676: (success_only: true), // NPC_ANTIMAGIC
+        685: (success_only: true), // NPC_INVINCIBLE
         // Twilight Alchemy brews on the spot: no attack swing, and the shown
         // effect still precedes a reported batch failure.
     },
@@ -2586,7 +2595,13 @@
         187: (visuals: [Str("windhit1.str")], sound: Some("_hit_fist1.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_WINDATTACK
         188: (visuals: [Sprite("이팩트/poisonhit")], sound: Some("effect/ef_poisonattack.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_POISONATTACK
         189: (visuals: [Str("holyhit.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_HOLYATTACK
+        // Native EF_KEEPING (214) and EF_DEFFENDER (213). Barrier has no mapped cast art.
+        201: (visuals: [Str("keeping.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_KEEPING
+        204: (visuals: [Str("npc_barrier.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_BARRIER
+        205: (visuals: [Str("deffender.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_DEFENDER
         340: (visuals: [Shader("soul_strike")], sound: Some("effect/ef_soulstrike.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_DARKSTRIKE, reuses MG_SOULSTRIKE (13)
+        // EF_AGIUP (456) has Power Up's sound but no animation.
+        349: (visuals: [Str("npc_powerup.strfx.ron")], sound: Some("effect/mon_폭기.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_POWERUP
         350: (visuals: [Str("inc_agi.strfx.ron")], sound: Some("effect/ef_incagility.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_AGIUP, reuses AL_INCAGI (29)
         653: ( // NPC_EARTHQUAKE -- EF_NPC_EARTHQUAKE at the cell under the caster.
             visuals: [Sprite("이팩트/어스퀘이크")],
@@ -2597,7 +2612,12 @@
             shake: Some((amplitude: 4.0, duration_secs: 0.5)),
         ),
         665: (visuals: [Str("wideb.str")], sound: Some("effect/wideb.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_WIDEBLEEDING
+        // No native cast mapping for Magic Mirror, Stone Skin, Anti Magic or Invincible.
+        671: (visuals: [Str("npc_magic_mirror.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_MAGICMIRROR
         673: (visuals: [Str("cwound.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_CRITICALWOUND
+        675: (visuals: [Str("npc_stone_skin.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_STONESKIN
+        676: (visuals: [Str("npc_anti_magic.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_ANTIMAGIC
+        685: (visuals: [Str("npc_invincible.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_INVINCIBLE
     },
     skill_units: {
         535: ( // NJ_KAENSIN (UNT_KAEN): one looping flame per surviving server cell.

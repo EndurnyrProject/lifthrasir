@@ -1,0 +1,55 @@
+// No NPC_STONESKIN cast asset. Rock fragments close around the body in a puff of dust.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/dust_blast.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 282.0), quad: (45.0, 21.0), color: (218, 188, 144, 0)),
+                (at: 6, offset: (319.0, 274.0), quad: (144.0, 64.0), color: (218, 188, 144, 200)),
+                (at: 20, offset: (319.0, 247.0), quad: (171.0, 102.0), color: (218, 188, 144, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/stone_part.bmp"],
+            blend: Add,
+            keys: [
+                (at: 2, offset: (319.0, 266.0), quad: (171.0, 72.0), color: (255, 234, 210, 0)),
+                (at: 7, offset: (319.0, 237.0), quad: (147.0, 138.0), color: (255, 234, 210, 238)),
+                (at: 15, offset: (319.0, 237.0), quad: (111.0, 135.0), color: (255, 234, 210, 220)),
+                (at: 22, offset: (319.0, 243.0), quad: (92.0, 93.0), color: (255, 234, 210, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/stone-1.bmp"],
+            blend: Blend,
+            keys: [
+                (at: 1, offset: (257.0, 281.0), quad: (42.0, 37.0), color: (168, 159, 153, 0), angle: -135.0),
+                (at: 6, offset: (273.0, 239.0), quad: (83.0, 75.0), color: (168, 159, 153, 255), angle: -78.0),
+                (at: 12, offset: (293.0, 225.0), quad: (65.0, 68.0), color: (168, 159, 153, 249), angle: 0.0),
+                (at: 19, offset: (306.0, 235.0), quad: (31.0, 31.0), color: (168, 159, 153, 0), angle: 35.0),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/stone-2.bmp"],
+            blend: Blend,
+            keys: [
+                (at: 3, offset: (388.0, 280.0), quad: (42.0, 39.0), color: (196, 172, 137, 0), angle: 110.0),
+                (at: 8, offset: (368.0, 259.0), quad: (80.0, 87.0), color: (196, 172, 137, 244), angle: 64.0),
+                (at: 14, offset: (345.0, 238.0), quad: (68.0, 82.0), color: (196, 172, 137, 250), angle: 0.0),
+                (at: 21, offset: (331.0, 244.0), quad: (31.0, 31.0), color: (196, 172, 137, 0), angle: -30.0),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/stone-2.bmp"],
+            blend: Blend,
+            keys: [
+                (at: 5, offset: (342.0, 282.0), quad: (22.0, 23.0), color: (174, 159, 146, 0)),
+                (at: 9, offset: (340.0, 201.0), quad: (57.0, 55.0), color: (174, 159, 146, 245)),
+                (at: 14, offset: (319.0, 190.0), quad: (52.0, 61.0), color: (174, 159, 146, 239)),
+                (at: 20, offset: (319.0, 210.0), quad: (29.0, 26.0), color: (174, 159, 146, 0)),
+            ],
+        ),
+    ],
+)

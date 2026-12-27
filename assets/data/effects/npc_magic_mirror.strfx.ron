@@ -1,0 +1,54 @@
+// No NPC_MAGICMIRROR cast asset. Two silver rings tilt through each other, then catch the light.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/bubble01.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 232.0), quad: (48.0, 48.0), color: (210, 234, 255, 0)),
+                (at: 6, offset: (319.0, 232.0), quad: (144.0, 143.0), color: (210, 234, 255, 239)),
+                (at: 16, offset: (319.0, 232.0), quad: (139.0, 137.0), color: (210, 234, 255, 231)),
+                (at: 24, offset: (319.0, 232.0), quad: (151.0, 154.0), color: (210, 234, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 232.0), quad: (70.0, 6.0), color: (164, 192, 255, 0), angle: -141.0),
+                (at: 7, offset: (319.0, 232.0), quad: (145.0, 49.0), color: (164, 192, 255, 187), angle: -92.0),
+                (at: 16, offset: (319.0, 232.0), quad: (149.0, 43.0), color: (164, 192, 255, 211), angle: 85.0),
+                (at: 23, offset: (319.0, 232.0), quad: (157.0, 8.0), color: (164, 192, 255, 0), angle: 134.0),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 232.0), quad: (70.0, 6.0), color: (216, 240, 255, 0), angle: 141.0),
+                (at: 7, offset: (319.0, 232.0), quad: (145.0, 49.0), color: (216, 240, 255, 187), angle: 92.0),
+                (at: 16, offset: (319.0, 232.0), quad: (149.0, 43.0), color: (216, 240, 255, 211), angle: -85.0),
+                (at: 23, offset: (319.0, 232.0), quad: (157.0, 8.0), color: (216, 240, 255, 0), angle: -134.0),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/shine_y_02.bmp"],
+            blend: Add,
+            keys: [
+                (at: 3, offset: (267.0, 261.0), quad: (8.0, 8.0), color: (220, 252, 255, 0)),
+                (at: 7, offset: (265.0, 231.0), quad: (96.0, 98.0), color: (220, 252, 255, 253)),
+                (at: 12, offset: (281.0, 193.0), quad: (35.0, 35.0), color: (220, 252, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/shine_y_02.bmp"],
+            blend: Add,
+            keys: [
+                (at: 10, offset: (367.0, 264.0), quad: (8.0, 8.0), color: (220, 252, 255, 0)),
+                (at: 15, offset: (374.0, 223.0), quad: (112.0, 96.0), color: (220, 252, 255, 255)),
+                (at: 20, offset: (354.0, 190.0), quad: (20.0, 20.0), color: (220, 252, 255, 0)),
+            ],
+        ),
+    ],
+)
