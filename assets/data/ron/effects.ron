@@ -136,14 +136,16 @@
         476: (success_only: true), // ST_FULLSTRIP
         482: (success_only: true), // PF_DOUBLECASTING
         532: (success_only: true), // NJ_BUNSINJYUTSU: Aesir reports whether the status started.
-        // These monster buffs report the status start result, not just a cast attempt.
+        // These monster skills report the status start result, not just a cast attempt.
         201: (success_only: true), // NPC_KEEPING
         204: (success_only: true), // NPC_BARRIER
         205: (success_only: true), // NPC_DEFENDER
+        207: (success_only: true), // NPC_HALLUCINATION
         349: (success_only: true), // NPC_POWERUP
         671: (success_only: true), // NPC_MAGICMIRROR
         675: (success_only: true), // NPC_STONESKIN
         676: (success_only: true), // NPC_ANTIMAGIC
+        683: (success_only: true), // NPC_HELLPOWER
         685: (success_only: true), // NPC_INVINCIBLE
         // Twilight Alchemy brews on the spot: no attack swing, and the shown
         // effect still precedes a reported batch failure.
@@ -2585,6 +2587,7 @@
         176: (visuals: [Str("poison.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_POISON (EF_POISONATTACK)
         178: (visuals: [Str("silence.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_SILENCEATTACK
         179: (visuals: [Str("stun.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_STUNATTACK
+        180: (visuals: [Str("stonecurse.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_PETRIFYATTACK (EF_PETRIFYATTACK 195)
         // NPC_CURSEATTACK -- the reference leaves EF_CURSEATTACK (196) undefined;
         // curse_explosion is the matching GRF sprite by name, not a confirmed mapping.
         181: (visuals: [Sprite("이팩트/curse_explosion/curse_explosion")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false),
@@ -2599,6 +2602,9 @@
         201: (visuals: [Str("keeping.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_KEEPING
         204: (visuals: [Str("npc_barrier.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_BARRIER
         205: (visuals: [Str("deffender.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_DEFENDER
+        // No mapped art for Lick or Hallucination. Lick drains SP even when its stun fails.
+        206: (visuals: [Str("npc_lick.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_LICK
+        207: (visuals: [Str("npc_hallucination.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_HALLUCINATION
         340: (visuals: [Shader("soul_strike")], sound: Some("effect/ef_soulstrike.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_DARKSTRIKE, reuses MG_SOULSTRIKE (13)
         // EF_AGIUP (456) has Power Up's sound but no animation.
         349: (visuals: [Str("npc_powerup.strfx.ron")], sound: Some("effect/mon_폭기.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_POWERUP
@@ -2625,6 +2631,8 @@
         675: (visuals: [Str("npc_stone_skin.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_STONESKIN
         676: (visuals: [Str("npc_anti_magic.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_ANTIMAGIC
         678: (visuals: [Str("npc_wide_stun.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_WIDESTUN
+        // No native NPC_HELLPOWER cast art. The single-target mark is distinct from the area pulse.
+        683: (visuals: [Str("npc_hell_power.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_HELLPOWER
         684: (visuals: [Str("npc_wide_hell_dignity.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_WIDEHELLDIGNITY
         685: (visuals: [Str("npc_invincible.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_INVINCIBLE
     },
