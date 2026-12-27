@@ -1,6 +1,6 @@
 //! Status icons the retail client draws from artwork compiled into its
-//! executable rather than `stateiconimginfo.lub`. Lifthrasir ships its own copies
-//! (sourced from the iRO wiki "Status Icons" page) under
+//! executable rather than `stateiconimginfo.lub`, plus original artwork for
+//! statuses without a retail image. Lifthrasir ships the images under
 //! `assets/data/textures/status_icons/`, named after the aesir/rAthena EFST
 //! constant of their first id.
 //!
@@ -71,6 +71,8 @@ pub const ICONS: &[(u32, &str)] = &[
     (91, "propertywater.png"),
     (92, "propertywind.png"),
     (93, "propertyground.png"),
+    (95, "stop.png"),
+    (97, "propertyundead.png"),
     (104, "parrying.png"),
     (106, "tensionrelax.png"),
     (110, "assumptio.png"),

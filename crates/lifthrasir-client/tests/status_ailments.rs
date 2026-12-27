@@ -11,7 +11,9 @@ use net_contract::events::{UnitEntered, UnitLeft, UnitStateChanged};
 
 fn app() -> App {
     let mut app = App::new();
-    app.add_message::<UnitStateChanged>()
+    app.add_plugins((bevy::app::TaskPoolPlugin::default(), AssetPlugin::default()))
+        .init_asset::<lifthrasir_assets::effects::LoadedEffectAsset>()
+        .add_message::<UnitStateChanged>()
         .add_message::<UnitEntered>()
         .add_message::<UnitLeft>()
         .add_message::<PlaySkillSfx>()
@@ -161,6 +163,69 @@ fn health_ailments_combine_and_clear_independently() {
     app.update();
     assert!(sprites(&app, unit).is_empty());
     assert!(sounds(&mut app).is_empty());
+}
+
+#[test]
+fn confusion_and_blind_play_once_and_clear_independently() {
+    let mut app = app();
+    let unit = app.world_mut().spawn_empty().id();
+    register(&mut app, unit);
+    app.world_mut().write_message(entered(0, 8 | 16));
+    app.update();
+    let mut emitted = sounds(&mut app);
+    emitted.sort();
+    assert_eq!(emitted, ["_blind.wav", "_confusion.wav"]);
+    let question = sprites(&app, unit)[0].0;
+    assert_eq!(
+        app.world().get::<EffectSpriteAction>(question).unwrap().0,
+        1
+    );
+
+    state(&mut app, 0, 8 | 16 | 4);
+    app.update();
+    assert_eq!(sounds(&mut app), ["_silence.wav"]);
+    let bubbles = sprites(&app, unit);
+    assert_eq!(bubbles.len(), 2);
+    assert_ne!(
+        app.world().get::<Transform>(bubbles[0].0),
+        app.world().get::<Transform>(bubbles[1].0)
+    );
+    state(&mut app, 0, 4);
+    app.update();
+    assert!(app.world().get_entity(question).is_err());
+    assert_eq!(sprites(&app, unit).len(), 1);
+    assert!(sounds(&mut app).is_empty());
+}
+
+#[test]
+fn bleeding_loops_once_per_unit_until_cleared() {
+    use lifthrasir_runtime::effects::ActiveEffect;
+    let mut app = app();
+    let unit = app.world_mut().spawn_empty().id();
+    register(&mut app, unit);
+    app.world_mut().write_message(entered(0, 64));
+    app.update();
+    let drip = app
+        .world()
+        .get::<Children>(unit)
+        .expect("bleeding attachment")[0];
+    let effect = app.world().get::<ActiveEffect>(drip).unwrap();
+    assert!(effect.repeating);
+    assert!(
+        effect
+            .effect
+            .path()
+            .unwrap()
+            .path()
+            .ends_with("bleeding.strfx.ron")
+    );
+    state(&mut app, 0, 64 | 1);
+    app.update();
+    assert_eq!(app.world().get::<Children>(unit).unwrap()[..], [drip]);
+    state(&mut app, 0, 1);
+    app.update();
+    assert!(app.world().get_entity(drip).is_err());
+    assert!(app.world().get::<HealthStateTint>(unit).is_some());
 }
 
 fn entered(body_state: u32, health_state: u32) -> UnitEntered {
@@ -329,7 +394,12 @@ fn native_status_assets_are_playable() {
             .unwrap();
         bytes
     };
-    for (stem, action_index) in [("status-stun", 0), ("status-curse", 0), ("emotion", 10)] {
+    for (stem, action_index) in [
+        ("status-stun", 0),
+        ("status-curse", 0),
+        ("emotion", 1),
+        ("emotion", 10),
+    ] {
         let action =
             ro_formats::parse_act(&read(&format!("data/sprite/이팩트/{stem}.act"))).unwrap();
         let sprite =
@@ -355,7 +425,14 @@ fn native_status_assets_are_playable() {
             );
         }
     }
-    for sound in ["_stun.wav", "_poison.wav", "_curse.wav", "_silence.wav"] {
+    for sound in [
+        "_stun.wav",
+        "_poison.wav",
+        "_curse.wav",
+        "_silence.wav",
+        "_blind.wav",
+        "_confusion.wav",
+    ] {
         assert!(
             read(&format!("data/wav/{sound}")).starts_with(b"RIFF"),
             "{sound}"

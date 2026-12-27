@@ -196,6 +196,7 @@ const OPT3_WARM: u32 = 0x1000;
 const OPT3_BUNSIN: u32 = 0x4000;
 const OPT3_KAITE: u32 = 0x2000;
 const OPT3_SOULLINK: u32 = 0x8000;
+const OPT3_UNDEAD: u32 = 0x1_0000;
 const EFST_SOULLINK: u32 = 149;
 const EFST_KAITE: u32 = 153;
 const EFST_SWOO: u32 = 154;
@@ -233,6 +234,7 @@ fn virtue_tint(virtue: u32) -> Option<Color> {
         (OPT3_BERSERK, FURY_RED),
         (OPT3_WARM, FURY_RED),
         (OPT3_BUNSIN, BUNSIN_VIOLET),
+        (OPT3_UNDEAD, Color::srgb(0.65, 0.78, 0.66)),
     ]
     .into_iter()
     .filter(|(bit, _)| virtue & bit != 0)
@@ -250,23 +252,19 @@ pub fn virtue_visuals(
     mut state_changes: MessageReader<UnitStateChanged>,
     mut entered: MessageReader<UnitEntered>,
     registry: Res<EntityRegistry>,
+    mut left: MessageReader<net_contract::events::UnitLeft>,
     mut pending: ResMut<PendingVirtues>,
     mut commands: Commands,
 ) {
-    for event in state_changes.read() {
-        match registry.get_entity(event.unit_id) {
-            Some(entity) => apply_virtue(&mut commands, entity, event.virtue),
-            None => {
-                pending.0.insert(event.unit_id, event.virtue);
-            }
-        }
-    }
-
+    // A spawn snapshot must not overwrite a newer live change during registration.
     for event in entered.read() {
-        let Some(entity) = registry.get_entity(event.gid) else {
-            continue;
-        };
-        apply_virtue(&mut commands, entity, event.virtue);
+        pending.0.entry(event.gid).or_insert(event.virtue);
+    }
+    for event in state_changes.read() {
+        pending.0.insert(event.unit_id, event.virtue);
+    }
+    for event in left.read() {
+        pending.0.remove(&event.gid);
     }
 
     pending.0.retain(|&unit_id, &mut virtue| {
@@ -556,6 +554,7 @@ mod tests {
             .add_message::<UnitEntered>()
             .init_resource::<EntityRegistry>()
             .init_resource::<PendingBodyStates>()
+            .add_message::<net_contract::events::UnitLeft>()
             .init_resource::<PendingVirtues>()
             .init_asset::<Mesh>()
             .init_asset::<StandardMaterial>()
@@ -811,6 +810,35 @@ mod tests {
 
         emit_virtue(&mut app, 7, OPT3_STEELBODY);
         assert!(app.world().get::<MirrorImage>(unit).is_none());
+        assert_eq!(
+            app.world().get::<Opt3Tint>(unit),
+            Some(&Opt3Tint(STEEL_GOLD))
+        );
+    }
+
+    #[test]
+    fn undead_tint_survives_registration_but_yields_to_a_live_clear() {
+        let mut app = app();
+        let unit = app.world_mut().spawn_empty().id();
+        app.world_mut().write_message(UnitEntered {
+            gid: 7,
+            virtue: 65_536,
+            ..entered_stub()
+        });
+        app.update();
+        register(&mut app, 7, unit);
+        app.update();
+        assert_eq!(
+            app.world().get::<Opt3Tint>(unit),
+            Some(&Opt3Tint(Color::srgb(0.65, 0.78, 0.66)))
+        );
+
+        app.world_mut().write_message(UnitEntered {
+            gid: 7,
+            virtue: 65_536,
+            ..entered_stub()
+        });
+        emit_virtue(&mut app, 7, OPT3_STEELBODY);
         assert_eq!(
             app.world().get::<Opt3Tint>(unit),
             Some(&Opt3Tint(STEEL_GOLD))

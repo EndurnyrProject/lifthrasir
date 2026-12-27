@@ -22,7 +22,13 @@ impl Plugin for EffectsPlugin {
             .init_resource::<PendingEffectStates>()
             .init_resource::<PendingVirtues>()
             .init_resource::<PendingSpiritSpheres>()
-            .add_systems(OnExit(GameState::InGame), clear_pending_ailments)
+            .add_systems(
+                OnExit(GameState::InGame),
+                (
+                    clear_pending_ailments,
+                    |mut pending: ResMut<PendingVirtues>| *pending = PendingVirtues::default(),
+                ),
+            )
             .add_systems(
                 Update,
                 (

@@ -1,4 +1,4 @@
-//! State-driven presentation for stun, poison, curse and silence.
+//! State-driven presentation for body and health ailments.
 //!
 //! Stun/curse sprites and poison/curse tints follow roBrowser's EntityState.
 //! Silence follows roBrowserLegacy's EntityState and Emotions table: action 10
@@ -15,11 +15,15 @@ use lifthrasir_runtime::actors::sprites::components::{MobSprite, PlayerSprite};
 use lifthrasir_runtime::audio::events::PlaySkillSfx;
 use lifthrasir_runtime::effects::overlays::{HealthStateTint, multiply_colors};
 use lifthrasir_runtime::effects::sprites::{EffectSprite, EffectSpriteAction};
+use lifthrasir_runtime::effects::{EffectAnchor, load_str_effect, spawn_effect};
 
 const OPT1_STUN: u32 = 3;
 const OPT2_POISON: u32 = 1;
 const OPT2_CURSE: u32 = 2;
 const OPT2_SILENCE: u32 = 4;
+const OPT2_CONFUSION: u32 = 8;
+const OPT2_BLIND: u32 = 16;
+const OPT2_BLEEDING: u32 = 64;
 /// Match the existing emote renderer's above-head offset.
 const ABOVE_HEAD_Y: f32 = 12.0;
 
@@ -33,7 +37,15 @@ pub struct AppliedAilments {
     stun: Option<Entity>,
     curse: Option<Entity>,
     silence: Option<Entity>,
+    confusion: Option<Entity>,
+    bleeding: Option<Entity>,
     health_state: u32,
+}
+
+impl AppliedAilments {
+    pub(super) fn is_blind(&self) -> bool {
+        self.health_state & OPT2_BLIND != 0
+    }
 }
 
 /// Discard unresolved unit IDs when leaving the map that supplied them.
@@ -51,6 +63,7 @@ pub fn ailment_visuals(
     registry: Res<EntityRegistry>,
     mut pending: ResMut<PendingAilments>,
     applied: Query<&AppliedAilments>,
+    assets: Res<AssetServer>,
     mut commands: Commands,
     mut sfx: MessageWriter<PlaySkillSfx>,
 ) {
@@ -96,6 +109,13 @@ pub fn ailment_visuals(
                 Color::WHITE,
                 "_silence.wav",
             ),
+            (
+                health_state & OPT2_CONFUSION != 0,
+                &mut visual.confusion,
+                "이팩트/emotion",
+                Color::WHITE,
+                "_confusion.wav",
+            ),
         ] {
             match (active, *overlay) {
                 (true, None) => {
@@ -115,11 +135,41 @@ pub fn ailment_visuals(
         if let Some(silence) = visual.silence {
             commands.entity(silence).insert(EffectSpriteAction(10));
         }
-        if health_state & OPT2_POISON != 0 && visual.health_state & OPT2_POISON == 0 {
-            sfx.write(PlaySkillSfx {
-                emitter: unit,
-                sound: "_poison.wav".into(),
+        if let Some(question) = visual.confusion {
+            // Stack the question above the silence bubble while both are active.
+            let y = if visual.silence.is_some() {
+                ABOVE_HEAD_Y + 7.0
+            } else {
+                ABOVE_HEAD_Y
+            };
+            commands
+                .entity(question)
+                .insert((EffectSpriteAction(1), Transform::from_xyz(0.0, y, 0.0)));
+        }
+        if health_state & OPT2_BLEEDING != 0 {
+            visual.bleeding.get_or_insert_with(|| {
+                let effect = spawn_effect(
+                    &mut commands,
+                    load_str_effect(&assets, "bleeding.strfx.ron"),
+                    EffectAnchor::Position(Vec3::ZERO),
+                    true,
+                    Color::WHITE,
+                    None,
+                );
+                commands.entity(effect).insert(ChildOf(unit));
+                effect
             });
+        } else if let Some(effect) = visual.bleeding.take() {
+            commands.entity(effect).despawn();
+        }
+        let started = health_state & !visual.health_state;
+        for (flag, sound) in [(OPT2_POISON, "_poison.wav"), (OPT2_BLIND, "_blind.wav")] {
+            if started & flag != 0 {
+                sfx.write(PlaySkillSfx {
+                    emitter: unit,
+                    sound: sound.into(),
+                });
+            }
         }
         match health_state_tint(health_state) {
             Some(tint) => {

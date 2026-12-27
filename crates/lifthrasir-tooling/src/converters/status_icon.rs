@@ -20,14 +20,10 @@ const UNKNOWN_EFST_SENTINEL: i64 = -999_999;
 
 const LUA_BYTECODE_MAGIC: &[u8] = b"\x1bLua";
 
-/// Manual English names for statuses the client's `stateiconinfo.lub` leaves
-/// unnamed but that the server sends to the icon bar. Applied after extraction:
-/// an override adds a name-only entry when the status has neither name nor icon in
-/// the client tables (so it still shows a labelled placeholder tile).
-///
-/// - `673` = `EFST_ON_PUSH_CART`: the merchant pushcart status. The client has no
-///   TGA or name for it, but aesir broadcasts it (SC_PUSHCART), so name it here.
-const NAME_OVERRIDES: &[(u32, &str)] = &[(673, "Cart")];
+/// English names for Stop and Pushcart, which the server sends to the icon bar
+/// but `stateiconinfo.lub` leaves unnamed. These also create missing entries,
+/// so name-only statuses still get a labeled placeholder.
+const NAME_OVERRIDES: &[(u32, &str)] = &[(95, "Stop"), (673, "Cart")];
 
 pub fn run(vfs: &GrfVfs, out: &Path) -> anyhow::Result<OperationReport> {
     let lua = lua::new_vm_unbounded().map_err(lua_err)?;
