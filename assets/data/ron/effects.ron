@@ -2611,12 +2611,21 @@
             repeating: false,
             shake: Some((amplitude: 4.0, duration_secs: 0.5)),
         ),
+        // WideAilment reports one cast at the selected unit before individual resistance rolls.
+        // Wide Freeze uses EF_STORMGUST (89) once, not the wizard's repeating field.
+        664: (visuals: [Str("stormgust.str")], sound: Some("effect/wizard_stormgust.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_WIDEFREEZE
         665: (visuals: [Str("wideb.str")], sound: Some("effect/wideb.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_WIDEBLEEDING
+        // No mapped cast art for the other five area ailments. Wide Sleep has a native sound.
+        666: (visuals: [Str("npc_wide_stone.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_WIDESTONE
+        668: (visuals: [Str("npc_wide_sleep.strfx.ron")], sound: Some("effect/widesleep.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_WIDESLEEP
         // No native cast mapping for Magic Mirror, Stone Skin, Anti Magic or Invincible.
         671: (visuals: [Str("npc_magic_mirror.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_MAGICMIRROR
+        672: (visuals: [Str("npc_slow_cast.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_SLOWCAST
         673: (visuals: [Str("cwound.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_CRITICALWOUND
         675: (visuals: [Str("npc_stone_skin.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_STONESKIN
         676: (visuals: [Str("npc_anti_magic.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_ANTIMAGIC
+        678: (visuals: [Str("npc_wide_stun.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_WIDESTUN
+        684: (visuals: [Str("npc_wide_hell_dignity.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_WIDEHELLDIGNITY
         685: (visuals: [Str("npc_invincible.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_INVINCIBLE
     },
     skill_units: {

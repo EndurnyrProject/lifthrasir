@@ -1,0 +1,75 @@
+// NPC_WIDEHELLDIGNITY has no mapped cast art. A crimson pulse releases spectral faces.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 279.0), quad: (40.0, 13.0), color: (255, 21, 59, 0)),
+                (at: 4, offset: (319.0, 278.0), quad: (126.0, 37.0), color: (255, 21, 59, 227)),
+                (at: 10, offset: (319.0, 276.0), quad: (214.0, 69.0), color: (255, 21, 59, 187)),
+                (at: 18, offset: (319.0, 278.0), quad: (286.0, 98.0), color: (255, 21, 59, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/freeze_a.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 278.0), quad: (68.0, 32.0), color: (255, 25, 60, 0)),
+                (at: 6, offset: (319.0, 253.0), quad: (171.0, 88.0), color: (255, 25, 60, 228)),
+                (at: 17, offset: (319.0, 235.0), quad: (258.0, 123.0), color: (255, 25, 60, 207)),
+                (at: 28, offset: (319.0, 203.0), quad: (286.0, 169.0), color: (255, 25, 60, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ghost_y_01.bmp"],
+            blend: Add,
+            keys: [
+                (at: 4, offset: (319.0, 281.0), quad: (136.0, 18.0), color: (249, 32, 53, 0)),
+                (at: 12, offset: (319.0, 237.0), quad: (184.0, 126.0), color: (249, 32, 53, 215)),
+                (at: 21, offset: (319.0, 196.0), quad: (224.0, 193.0), color: (249, 32, 53, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ghost.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (293.0, 280.0), quad: (18.0, 24.0), color: (255, 74, 90, 0)),
+                (at: 6, offset: (267.0, 229.0), quad: (68.0, 71.0), color: (255, 74, 90, 255)),
+                (at: 11, offset: (267.0, 207.0), quad: (73.0, 82.0), color: (255, 74, 90, 218)),
+                (at: 19, offset: (267.0, 145.0), quad: (43.0, 110.0), color: (255, 74, 90, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ghost.bmp"],
+            blend: Add,
+            keys: [
+                (at: 3, offset: (345.0, 280.0), quad: (18.0, 24.0), color: (255, 74, 90, 0)),
+                (at: 9, offset: (372.0, 235.0), quad: (68.0, 71.0), color: (255, 74, 90, 255)),
+                (at: 14, offset: (372.0, 213.0), quad: (73.0, 82.0), color: (255, 74, 90, 218)),
+                (at: 22, offset: (372.0, 151.0), quad: (43.0, 110.0), color: (255, 74, 90, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ghost.bmp"],
+            blend: Add,
+            keys: [
+                (at: 7, offset: (274.0, 280.0), quad: (18.0, 24.0), color: (255, 74, 90, 0)),
+                (at: 13, offset: (229.0, 248.0), quad: (68.0, 71.0), color: (255, 74, 90, 255)),
+                (at: 18, offset: (229.0, 226.0), quad: (73.0, 82.0), color: (255, 74, 90, 218)),
+                (at: 26, offset: (229.0, 164.0), quad: (43.0, 110.0), color: (255, 74, 90, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ghost.bmp"],
+            blend: Add,
+            keys: [
+                (at: 10, offset: (362.0, 280.0), quad: (18.0, 24.0), color: (255, 74, 90, 0)),
+                (at: 16, offset: (406.0, 244.0), quad: (68.0, 71.0), color: (255, 74, 90, 255)),
+                (at: 21, offset: (406.0, 222.0), quad: (73.0, 82.0), color: (255, 74, 90, 218)),
+                (at: 29, offset: (406.0, 160.0), quad: (43.0, 110.0), color: (255, 74, 90, 0)),
+            ],
+        ),
+    ],
+)

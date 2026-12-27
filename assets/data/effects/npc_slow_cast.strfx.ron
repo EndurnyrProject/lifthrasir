@@ -1,0 +1,46 @@
+// EF_NPC_SLOWCAST (676) has no mapped STR. A spreading violet seal slows to a halt.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/magic_1.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 264.0), quad: (39.0, 39.0), color: (185, 122, 255, 0), angle: -179.0),
+                (at: 8, offset: (319.0, 242.0), quad: (153.0, 153.0), color: (185, 122, 255, 228), angle: -50.0),
+                (at: 16, offset: (319.0, 235.0), quad: (192.0, 192.0), color: (185, 122, 255, 201), angle: -9.0),
+                (at: 25, offset: (319.0, 235.0), quad: (201.0, 201.0), color: (185, 122, 255, 157), angle: 0.0),
+                (at: 31, offset: (319.0, 235.0), quad: (208.0, 208.0), color: (185, 122, 255, 0), angle: 0.0),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 3, offset: (319.0, 282.0), quad: (45.0, 17.0), color: (164, 94, 255, 0)),
+                (at: 9, offset: (319.0, 282.0), quad: (171.0, 56.0), color: (164, 94, 255, 211)),
+                (at: 25, offset: (319.0, 282.0), quad: (255.0, 85.0), color: (164, 94, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 5, offset: (319.0, 206.0), quad: (131.0, 12.0), color: (172, 94, 255, 0)),
+                (at: 10, offset: (319.0, 182.0), quad: (156.0, 48.0), color: (172, 94, 255, 223)),
+                (at: 23, offset: (319.0, 178.0), quad: (150.0, 44.0), color: (172, 94, 255, 138)),
+                (at: 28, offset: (319.0, 171.0), quad: (202.0, 32.0), color: (172, 94, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/slow.bmp"],
+            blend: Blend,
+            keys: [
+                (at: 5, offset: (319.0, 210.0), quad: (29.0, 7.0), color: (249, 225, 255, 0)),
+                (at: 10, offset: (319.0, 182.0), quad: (76.0, 19.0), color: (249, 225, 255, 254)),
+                (at: 22, offset: (319.0, 177.0), quad: (76.0, 19.0), color: (249, 225, 255, 248)),
+                (at: 28, offset: (319.0, 163.0), quad: (76.0, 19.0), color: (249, 225, 255, 0)),
+            ],
+        ),
+    ],
+)

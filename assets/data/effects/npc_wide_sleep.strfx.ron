@@ -1,0 +1,65 @@
+// NPC_WIDESLEEP has a dedicated sound but no mapped animation. Sleep marks drift up through violet mist.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/freeze_a.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 282.0), quad: (30.0, 29.0), color: (170, 97, 253, 0)),
+                (at: 8, offset: (319.0, 254.0), quad: (214.0, 99.0), color: (170, 97, 253, 220)),
+                (at: 19, offset: (319.0, 237.0), quad: (281.0, 107.0), color: (170, 97, 253, 153)),
+                (at: 30, offset: (319.0, 213.0), quad: (302.0, 141.0), color: (170, 97, 253, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/star03.bmp"],
+            blend: Add,
+            keys: [
+                (at: 4, offset: (319.0, 260.0), quad: (90.0, 53.0), color: (243, 186, 255, 0)),
+                (at: 12, offset: (319.0, 235.0), quad: (224.0, 116.0), color: (243, 186, 255, 245)),
+                (at: 26, offset: (319.0, 199.0), quad: (285.0, 139.0), color: (243, 186, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/zz.bmp"],
+            blend: Blend,
+            keys: [
+                (at: 0, offset: (277.0, 265.0), quad: (14.0, 14.0), color: (223, 198, 255, 0), angle: -36.0),
+                (at: 6, offset: (277.0, 233.0), quad: (43.0, 43.0), color: (223, 198, 255, 252), angle: 0.0),
+                (at: 13, offset: (286.0, 205.0), quad: (50.0, 50.0), color: (223, 198, 255, 229), angle: 36.0),
+                (at: 21, offset: (282.0, 166.0), quad: (35.0, 35.0), color: (223, 198, 255, 0), angle: -36.0),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/zz.bmp"],
+            blend: Blend,
+            keys: [
+                (at: 4, offset: (372.0, 265.0), quad: (14.0, 14.0), color: (223, 198, 255, 0), angle: 43.0),
+                (at: 10, offset: (372.0, 233.0), quad: (43.0, 43.0), color: (223, 198, 255, 252), angle: 0.0),
+                (at: 17, offset: (381.0, 205.0), quad: (50.0, 50.0), color: (223, 198, 255, 229), angle: -43.0),
+                (at: 25, offset: (377.0, 166.0), quad: (35.0, 35.0), color: (223, 198, 255, 0), angle: 43.0),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/zz.bmp"],
+            blend: Blend,
+            keys: [
+                (at: 9, offset: (240.0, 265.0), quad: (14.0, 14.0), color: (223, 198, 255, 0), angle: 38.0),
+                (at: 15, offset: (240.0, 233.0), quad: (43.0, 43.0), color: (223, 198, 255, 252), angle: 0.0),
+                (at: 22, offset: (249.0, 205.0), quad: (50.0, 50.0), color: (223, 198, 255, 229), angle: -38.0),
+                (at: 30, offset: (245.0, 166.0), quad: (35.0, 35.0), color: (223, 198, 255, 0), angle: 38.0),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/zz.bmp"],
+            blend: Blend,
+            keys: [
+                (at: 13, offset: (405.0, 265.0), quad: (14.0, 14.0), color: (223, 198, 255, 0), angle: -30.0),
+                (at: 19, offset: (405.0, 233.0), quad: (43.0, 43.0), color: (223, 198, 255, 252), angle: 0.0),
+                (at: 26, offset: (414.0, 205.0), quad: (50.0, 50.0), color: (223, 198, 255, 229), angle: 30.0),
+                (at: 34, offset: (410.0, 166.0), quad: (35.0, 35.0), color: (223, 198, 255, 0), angle: -30.0),
+            ],
+        ),
+    ],
+)
