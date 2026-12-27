@@ -1,7 +1,7 @@
 use crate::OperationReport;
 use crate::decompile::decompile;
 use crate::encoding::decode_euckr;
-use crate::grf_vfs::GrfVfs;
+use crate::grf_vfs::{AssetRead, GrfVfs};
 use crate::lua;
 use anyhow::Context;
 use lifthrasir_data::{StatusIconData, StatusIconEntry};
@@ -20,10 +20,17 @@ const UNKNOWN_EFST_SENTINEL: i64 = -999_999;
 
 const LUA_BYTECODE_MAGIC: &[u8] = b"\x1bLua";
 
-/// English names for Stop and Pushcart, which the server sends to the icon bar
-/// but `stateiconinfo.lub` leaves unnamed. These also create missing entries,
-/// so name-only statuses still get a labeled placeholder.
-const NAME_OVERRIDES: &[(u32, &str)] = &[(95, "Stop"), (673, "Cart")];
+/// English labels for statuses missing a name in `stateiconinfo.lub`.
+const NAME_FALLBACKS: &[(u32, &str)] = &[
+    (60, "Devotion"),
+    (85, "Blade Stop"),
+    (95, "Stop"),
+    (107, "Berserk"),
+    (153, "Kaite"),
+    (154, "Eswoo"),
+    (165, "Warmth"),
+    (673, "Cart"),
+];
 
 pub fn run(vfs: &GrfVfs, out: &Path) -> anyhow::Result<OperationReport> {
     let lua = lua::new_vm_unbounded().map_err(lua_err)?;
@@ -34,6 +41,13 @@ pub fn run(vfs: &GrfVfs, out: &Path) -> anyhow::Result<OperationReport> {
     lua::exec_chunk(&lua, &read_state_icon_info(vfs)?).map_err(lua_err)?;
 
     let mut data = extract_status_icons(&lua)?;
+    // The GRF ships this HUD texture but omits its StateIconImgList entry.
+    if vfs.has_asset("data/texture/effect/steelbody.tga") {
+        let steel_body = data.icons.entry(87).or_default();
+        if steel_body.image.is_empty() {
+            steel_body.image = "steelbody.tga".into();
+        }
+    }
     apply_bundled_icons(&mut data);
 
     let ron = ron::ser::to_string_pretty(&data, ron::ser::PrettyConfig::default())?;
@@ -112,8 +126,11 @@ fn extract_status_icons(lua: &mlua::Lua) -> anyhow::Result<StatusIconData> {
             },
         );
     }
-    for (id, name) in NAME_OVERRIDES {
-        data.icons.entry(*id).or_default().name = (*name).to_string();
+    for &(id, name) in NAME_FALLBACKS {
+        let entry = data.icons.entry(id).or_default();
+        if entry.name.is_empty() {
+            entry.name = name.into();
+        }
     }
     Ok(data)
 }
@@ -259,6 +276,22 @@ mod tests {
         let cart = data.icons.get(&673).expect("efst 673 added by override");
         assert_eq!(cart.name, "Cart");
         assert_eq!(cart.image, "");
+        Ok(())
+    }
+
+    #[test]
+    fn missing_status_names_are_filled_without_replacing_archive_names() -> anyhow::Result<()> {
+        let lua = lua::new_vm_unbounded().map_err(lua_err)?;
+        lua::exec_chunk(
+            &lua,
+            br#"StateIconImgList = {}
+                StateIconList = { [107] = { descript = { { "Frenzy" } } } }"#,
+        )
+        .map_err(lua_err)?;
+
+        let data = extract_status_icons(&lua)?;
+        assert_eq!(data.icons[&107].name, "Frenzy");
+        assert_eq!(data.icons[&60].name, "Devotion");
         Ok(())
     }
 
