@@ -212,17 +212,39 @@ pub(super) struct HeadAssets<'w> {
     palettes: Res<'w, Assets<RoPaletteAsset>>,
 }
 
+/// Install verified bootstrap data before login. Never replace the catalog on validation failure.
+pub fn install_hair_catalog(world: &mut World, bytes: &[u8]) -> Result<(), String> {
+    const PATH: &str = "ro://ron/hair_paths.ron";
+    let files: Vec<String> = ron::de::from_bytes(bytes).map_err(|e| format!("{PATH}: {e}"))?;
+    if lifthrasir_data::hair::hair_paths(&files) != files {
+        return Err(format!("{PATH}: invalid or unordered hair paths"));
+    }
+    let catalog = HairCatalog::scan(files.iter().map(String::as_str));
+    if [Gender::Male, Gender::Female]
+        .into_iter()
+        .any(|sex| catalog.styles(sex).is_empty())
+    {
+        return Err(format!("{PATH}: missing required head styles"));
+    }
+    world.insert_resource(catalog);
+    Ok(())
+}
+
 /// Scans the content for hair styles and colours, once per run.
 ///
 /// NOTE: this lists every content path (about 255k for a retail pak), a one-off hitch on
 /// the first visit. Give the sources a prefix listing if it shows.
 pub(super) fn scan_hair_catalog(
     mut catalog: ResMut<HairCatalog>,
-    source: Res<SharedCompositeAssetSource>,
+    source: Option<Res<SharedCompositeAssetSource>>,
 ) {
     if !catalog.styles.is_empty() {
         return;
     }
+    let Some(source) = source else {
+        error!("ro://ron/hair_paths.ron was not installed before character creation");
+        return;
+    };
     let Ok(content) = source.0.read() else {
         error!("The ro:// content index is unavailable: no hair styles to offer");
         return;

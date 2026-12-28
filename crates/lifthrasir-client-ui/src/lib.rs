@@ -6,6 +6,7 @@ use bevy::ui::IsDefaultUiCamera;
 pub mod cursor;
 pub mod focus;
 pub mod screens;
+pub use screens::character_create::install_hair_catalog;
 pub mod widgets;
 pub mod worldspace;
 

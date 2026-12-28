@@ -231,6 +231,31 @@ fn stepping_and_picking_stay_within_the_catalog() {
     assert_eq!(pick(4, &[]), None);
 }
 
+#[test]
+fn online_hair_without_composite() {
+    let mut app = App::new();
+    app.init_resource::<CreationForm>()
+        .init_resource::<HairCatalog>()
+        .add_systems(Update, scan_hair_catalog);
+    let files = lifthrasir_data::hair::hair_paths(&CONTENT.map(String::from));
+    let fixture = ron::to_string(&files).unwrap();
+    crate::install_hair_catalog(app.world_mut(), fixture.as_bytes()).unwrap();
+    app.update();
+    app.update();
+    let catalog = app.world().resource::<HairCatalog>();
+    assert_eq!(catalog, &HairCatalog::scan(CONTENT));
+    assert_eq!(catalog.colors(7, Gender::Male), [0, 1, 3]);
+    let mut form = CreationForm::default();
+    form.0.sex = Gender::Male;
+    form.0.hair_style = 7;
+    step_hair_style(&mut form.0, catalog, 1);
+    assert_eq!(form.0.hair_style, 1);
+    for invalid in ["not ron", "[]", r#"["unrelated"]"#] {
+        let error = crate::install_hair_catalog(app.world_mut(), invalid.as_bytes()).unwrap_err();
+        assert!(error.contains("ron/hair_paths.ron"));
+    }
+}
+
 /// An app showing the creation scene over [`CONTENT`], with the form systems running.
 fn screen_app() -> App {
     let mut app = App::new();
