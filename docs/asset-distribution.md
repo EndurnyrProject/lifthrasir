@@ -71,6 +71,25 @@ Paths are relative to the loader. A missing required seed blocks startup. `grf-u
 
 Every launch requires online validation. Hybrid verifies the entire release, including new maps, before login. The cache budget does not limit installed files. Allow space for the prior installation, new objects, partial transfers and metadata. If installation fails, restore connectivity or free space and select Retry. Verified downloads survive retry; the previous installation is not an offline fallback. After activation all reads are local. A damaged installed file requires repair on the next online launch. Local mode never substitutes for failed validation.
 
+## Delivery measurements and bundle decision
+
+**Keep individual objects.** In this fixture, grouping a map with its tile saves one cold GET, but replacing the group for a tile edit transfers 68 KiB instead of 4 KiB. An object fallback avoids that update cost, but the publisher still has to build and retain both representations. The warm run already fetches no objects.
+
+Run `cargo test --locked -p lifthrasir --test delivery_metrics -- --nocapture`. For process peak memory on macOS, build with `cargo test --locked -p lifthrasir --test delivery_metrics --no-run`, then run `/usr/bin/time -l <printed-test-binary> --exact delivery_cost_matrix --nocapture` directly. Do not time Cargo. The median peak RSS of five runs was 20,185,088 bytes (range 20,103,168 to 20,201,472), including the generator and both modes. This is a whole-process high-water mark, not incremental memory per asset.
+
+Each run starts with empty storage, reopens a session with the same storage, changes one tile, then adds a city. The signed origin and Remote cache are in memory. Hybrid writes actual files in a temporary directory. The fixture uses stored bytes with no transport compression, simulated delays or bandwidth limit. GETs and response body bytes include metadata and all requested dependencies, not HTTP headers. Ready means the verified session is available; all means every fixture path was read and checked. Neither measures rendering. Median times in microseconds on the development Mac:
+
+| Launch | GETs | Body bytes | Object GETs / bytes | Remote ready / all | Hybrid ready / all | Hybrid object files |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cold | 12 | 251,889 | 5 / 249,856 | 122 / 502 | 53,977 / 54,391 | 5 |
+| Warm | 1 | 385 | 0 / 0 | 80 / 274 | 15,673 / 16,188 | 5 |
+| Tile change | 4 | 5,811 | 1 / 4,096 | 85 / 283 | 23,211 / 23,589 | 6 |
+| New city | 4 | 67,290 | 1 / 65,536 | 79 / 336 | 23,800 / 24,412 | 6 |
+
+Six initial paths share five objects: a 16 KiB bootstrap, 64 KiB map, 4 KiB tile, 32 KiB model and 128 KiB texture with two names. Hybrid retains the old tile for one release. Grouping map and tile, and separately grouping model and texture, would reduce cold object requests from five to three, or total requests from 12 to 10 assuming unchanged metadata. It adds at least 228 KiB of duplicate origin storage if both groups are retained alongside the objects, before framing. Neither the single bootstrap object nor the new city benefits from grouping in this trace.
+
+The separate Chromium loopback trace below transferred 992 body bytes cold, 27 after eviction and zero warm (304). It exercises a single object, not the native workload. Neither trace establishes a CDN latency win. At four concurrent transfers a reduction in request count need not save a round trip. Revisit grouping only with representative map and bootstrap traces on the target network, including patch frequency and retained storage.
+
 ## Map delivery checks
 
 `cargo test --locked -p lifthrasir --test asset_delivery` exercises the shared scene lifecycle, including BC textures, against generated signed releases. It needs no game data, window or audio device. This CPU test does not check rendering or gameplay. The separate browser round trip below checks the portable reader, not the map renderer.
