@@ -228,6 +228,65 @@ fn bleeding_loops_once_per_unit_until_cleared() {
     assert!(app.world().get::<HealthStateTint>(unit).is_some());
 }
 
+#[test]
+fn deadly_poison_shares_the_poison_feedback_without_doubling_it() {
+    let poisoned = Some(HealthStateTint(Color::srgb(0.9, 0.4, 0.8)));
+    let mut app = app();
+    let unit = app.world_mut().spawn_empty().id();
+    register(&mut app, unit);
+    app.world_mut().write_message(entered(0, 128));
+    app.update();
+    assert_eq!(
+        app.world().get::<HealthStateTint>(unit).copied(),
+        poisoned,
+        "spawn snapshot"
+    );
+    assert_eq!(sounds(&mut app), ["_poison.wav"]);
+
+    for (health_state, expected) in [
+        (128, poisoned),
+        (128 | 1, poisoned),
+        (1, poisoned),
+        (0, None),
+    ] {
+        state(&mut app, 0, health_state);
+        app.update();
+        assert_eq!(
+            app.world().get::<HealthStateTint>(unit).copied(),
+            expected,
+            "{health_state}"
+        );
+        assert!(sounds(&mut app).is_empty(), "{health_state}");
+    }
+
+    state(&mut app, 0, 128 | 1);
+    app.update();
+    assert_eq!(sounds(&mut app), ["_poison.wav"], "both at once");
+}
+
+#[test]
+fn angelus_leaves_overlapping_ailments_untouched() {
+    let mut app = app();
+    let unit = app.world_mut().spawn_empty().id();
+    register(&mut app, unit);
+    app.world_mut().write_message(entered(0, 32));
+    app.update();
+    assert!(app.world().get::<HealthStateTint>(unit).is_none());
+    assert!(app.world().get::<Children>(unit).is_none());
+    assert!(sounds(&mut app).is_empty());
+
+    state(&mut app, 0, 32 | 128);
+    app.update();
+    let poisoned = Some(HealthStateTint(Color::srgb(0.9, 0.4, 0.8)));
+    assert_eq!(app.world().get::<HealthStateTint>(unit).copied(), poisoned);
+    assert_eq!(sounds(&mut app), ["_poison.wav"]);
+
+    state(&mut app, 0, 128);
+    app.update();
+    assert_eq!(app.world().get::<HealthStateTint>(unit).copied(), poisoned);
+    assert!(sounds(&mut app).is_empty());
+}
+
 fn entered(body_state: u32, health_state: u32) -> UnitEntered {
     UnitEntered {
         gid: 7,

@@ -1,0 +1,53 @@
+// NPC_CHANGETELEKINESIS has no mapped animation. Two spirits rise through the haze.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 285.0), quad: (61.0, 24.0), color: (144, 179, 255, 0)),
+                (at: 6, offset: (319.0, 253.0), quad: (141.0, 45.0), color: (144, 179, 255, 208)),
+                (at: 19, offset: (319.0, 185.0), quad: (99.0, 21.0), color: (144, 179, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/freezing_smoke.bmp"],
+            blend: Add,
+            keys: [
+                (at: 1, offset: (304.0, 274.0), quad: (45.0, 44.0), color: (127, 196, 255, 0)),
+                (at: 6, offset: (284.0, 235.0), quad: (83.0, 115.0), color: (127, 196, 255, 157)),
+                (at: 17, offset: (278.0, 180.0), quad: (44.0, 93.0), color: (127, 196, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ghost01.bmp"],
+            blend: Blend,
+            keys: [
+                (at: 0, offset: (285.0, 281.0), quad: (8.0, 10.0), color: (187, 241, 255, 0)),
+                (at: 6, offset: (267.0, 235.0), quad: (34.0, 41.0), color: (187, 241, 255, 230)),
+                (at: 12, offset: (282.0, 201.0), quad: (30.0, 37.0), color: (187, 241, 255, 157)),
+                (at: 19, offset: (307.0, 154.0), quad: (26.0, 32.0), color: (187, 241, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/freezing_smoke.bmp"],
+            blend: Add,
+            keys: [
+                (at: 1, offset: (334.0, 274.0), quad: (45.0, 44.0), color: (127, 196, 255, 0)),
+                (at: 6, offset: (354.0, 235.0), quad: (83.0, 115.0), color: (127, 196, 255, 157)),
+                (at: 17, offset: (360.0, 180.0), quad: (44.0, 93.0), color: (127, 196, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ghost02.bmp"],
+            blend: Blend,
+            keys: [
+                (at: 0, offset: (353.0, 281.0), quad: (8.0, 10.0), color: (187, 241, 255, 0)),
+                (at: 6, offset: (371.0, 235.0), quad: (34.0, 41.0), color: (187, 241, 255, 230)),
+                (at: 12, offset: (356.0, 201.0), quad: (30.0, 37.0), color: (187, 241, 255, 157)),
+                (at: 19, offset: (331.0, 154.0), quad: (26.0, 32.0), color: (187, 241, 255, 0)),
+            ],
+        ),
+    ],
+)

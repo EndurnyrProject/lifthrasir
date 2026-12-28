@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 use net_contract::events::{StatusEffectChanged, UnitEntered, UnitStateChanged};
 
+use super::assumptio::Assumptio;
 use super::mirror_image::MirrorImage;
 use crate::domain::entities::character::components::core::UnionFlight;
 use crate::domain::entities::registry::EntityRegistry;
@@ -187,16 +188,26 @@ fn apply_body_state(
 /// aesir `OPT3_*` (`virtue`) sprite-recolor bits (`Aesir.ZoneServer.Mmo.Opt3`,
 /// the rAthena `e_sc_opt3` table). Unlike `body_state`/opt1 this is a *bitmask*:
 /// `UnitStateChanged.virtue` is the bitwise-OR of every active opt3 status on the
-/// unit, so more than one bit can be set at once. Blade Stop (32) has no
-/// recolour; Aura Blade (64) and the other unhandled bits carry no tint here.
+/// unit, so more than one bit can be set at once. Several statuses also share a
+/// bit: Quicken covers Two-Hand, One-Hand and Spear Quicken, Overthrust covers
+/// Maximum Power Thrust and Eswoo, and Energy Coat covers Eske. Aura Blade (64)
+/// and the other unhandled bits carry no tint here.
+const OPT3_QUICKEN: u32 = 1;
+const OPT3_OVERTHRUST: u32 = 2;
+const OPT3_ENERGYCOAT: u32 = 4;
 const OPT3_EXPLOSIONSPIRITS: u32 = 8;
 const OPT3_STEELBODY: u32 = 16;
+const OPT3_BLADESTOP: u32 = 32;
 const OPT3_BERSERK: u32 = 128;
+const OPT3_MARIONETTE: u32 = 1024;
+const OPT3_ASSUMPTIO: u32 = 0x0800;
 const OPT3_WARM: u32 = 0x1000;
 const OPT3_BUNSIN: u32 = 0x4000;
 const OPT3_KAITE: u32 = 0x2000;
 const OPT3_SOULLINK: u32 = 0x8000;
 const OPT3_UNDEAD: u32 = 0x1_0000;
+const EFST_ENERGYCOAT: u32 = 31;
+const EFST_SPEARQUICKEN: u32 = 68;
 const EFST_SOULLINK: u32 = 149;
 const EFST_KAITE: u32 = 153;
 const EFST_SWOO: u32 = 154;
@@ -204,13 +215,13 @@ const EFST_SG_SUN_WARM: u32 = 165;
 
 /// Persistent aura bits also carried by unit snapshots.
 #[derive(Component)]
-struct VirtueAuras(u32);
+pub(crate) struct VirtueAuras(u32);
 
 /// Preserve the server's display size across Eswoo refreshes.
 #[derive(Component)]
 struct BeforeEswoo(Vec3);
 
-/// Mirror Image's blue-violet tint, from roBrowserLegacy's EntityState.js.
+/// Blue-violet tint shared by Mirror Image and Energy Coat.
 const BUNSIN_VIOLET: Color = Color::srgb(0.5, 0.5, 0.85);
 
 /// Red flush shared by Fury, Berserk and Warmth.
@@ -226,18 +237,22 @@ pub struct PendingVirtues(HashMap<u32, u32>);
 
 /// Folds an opt3 (`virtue`) bitmask into a single sprite tint by multiplying the
 /// tint of every recognised bit, or `None` when no tint-bearing bit is set (e.g.
-/// Blade Stop alone). Fury (8) + Steel Body (16) yields red × gold.
+/// Aura Blade alone). Fury (8) + Steel Body (16) yields red × gold.
 fn virtue_tint(virtue: u32) -> Option<Color> {
     [
+        (OPT3_QUICKEN, Color::srgb(1.0, 1.0, 0.0)),
+        (OPT3_OVERTHRUST, Color::srgb(1.0, 0.75, 0.75)),
         (OPT3_EXPLOSIONSPIRITS, FURY_RED),
         (OPT3_STEELBODY, STEEL_GOLD),
         (OPT3_BERSERK, FURY_RED),
         (OPT3_WARM, FURY_RED),
-        (OPT3_BUNSIN, BUNSIN_VIOLET),
+        (OPT3_BLADESTOP, Color::srgb(0.25, 0.25, 0.25)),
+        (OPT3_MARIONETTE, Color::srgb(1.0, 0.34, 0.71)),
+        (OPT3_BUNSIN | OPT3_ENERGYCOAT, BUNSIN_VIOLET),
         (OPT3_UNDEAD, Color::srgb(0.65, 0.78, 0.66)),
     ]
     .into_iter()
-    .filter(|(bit, _)| virtue & bit != 0)
+    .filter(|(bits, _)| virtue & bits != 0)
     .fold(None, |acc, (_, color)| {
         Some(acc.map_or(color, |a| multiply_colors(a, color)))
     })
@@ -278,6 +293,11 @@ pub fn virtue_visuals(
 
 fn apply_virtue(commands: &mut Commands, entity: Entity, virtue: u32) {
     commands.entity(entity).insert(VirtueAuras(virtue));
+    if virtue & OPT3_ASSUMPTIO != 0 {
+        commands.entity(entity).insert_if_new(Assumptio);
+    } else {
+        commands.entity(entity).remove::<Assumptio>();
+    }
     if virtue & OPT3_BUNSIN != 0 {
         commands
             .entity(entity)
@@ -286,7 +306,11 @@ fn apply_virtue(commands: &mut Commands, entity: Entity, virtue: u32) {
         commands.entity(entity).remove::<MirrorImage>();
     }
 
-    match virtue_tint(virtue) {
+    set_opt3_tint(commands, entity, virtue_tint(virtue));
+}
+
+fn set_opt3_tint(commands: &mut Commands, entity: Entity, tint: Option<Color>) {
+    match tint {
         Some(color) => {
             commands.entity(entity).insert(Opt3Tint(color));
         }
@@ -542,6 +566,34 @@ pub fn efst_auras(
     }
 }
 
+/// Removes the tint of a virtue bit whose status aura is attached, so one buff
+/// never shows twice. A bit held without its aura (the sword Quickens, Eske, or
+/// a status message that never arrived) keeps its tint.
+pub(crate) fn drop_aura_tints(
+    units: Query<(Entity, &VirtueAuras, Option<&Children>, Option<&Opt3Tint>)>,
+    auras: Query<&StatusAura>,
+    mut commands: Commands,
+) {
+    for (unit, virtue, children, current) in &units {
+        if virtue.0 & (OPT3_QUICKEN | OPT3_ENERGYCOAT) == 0 {
+            continue;
+        }
+        let covered = children
+            .into_iter()
+            .flatten()
+            .filter_map(|child| auras.get(*child).ok())
+            .fold(0, |bits, aura| match aura.efst {
+                EFST_SPEARQUICKEN => bits | OPT3_QUICKEN,
+                EFST_ENERGYCOAT => bits | OPT3_ENERGYCOAT,
+                _ => bits,
+            });
+        let tint = virtue_tint(virtue.0 & !covered);
+        if tint != current.map(|tint| tint.0) {
+            set_opt3_tint(&mut commands, unit, tint);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -791,6 +843,74 @@ mod tests {
     }
 
     #[test]
+    fn assumptio_follows_late_sprite_layers_and_clears_with_the_bit() {
+        use crate::domain::effects::assumptio::sync_assumptio;
+        use lifthrasir_runtime::actors::sprites::components::RenderLayer;
+        use lifthrasir_runtime::rendering::layers::{LAYER_BODY, LAYER_SHADOW};
+
+        let mut app = app();
+        app.add_systems(Update, sync_assumptio.after(virtue_visuals));
+        let unit = app.world_mut().spawn_empty().id();
+        register(&mut app, 7, unit);
+        app.world_mut().write_message(UnitEntered {
+            gid: 7,
+            virtue: 2048,
+            ..entered_stub()
+        });
+        app.update();
+
+        let world = app.world_mut();
+        let source = world
+            .resource_mut::<Assets<StandardMaterial>>()
+            .add(StandardMaterial {
+                base_color_texture: Some(Handle::default()),
+                ..default()
+            });
+        let [body, shadow] = [LAYER_BODY, LAYER_SHADOW].map(|layer| {
+            world
+                .spawn((
+                    ChildOf(unit),
+                    RenderLayer::body(Handle::default(), layer, vec![]),
+                    Mesh3d::default(),
+                    MeshMaterial3d(source.clone()),
+                ))
+                .id()
+        });
+        app.update();
+        let world = app.world_mut();
+        assert!(world.get::<Children>(shadow).is_none());
+        let halo = world.get::<Children>(body).expect("body halo")[0];
+        assert_eq!(
+            world.get::<Transform>(halo).unwrap().scale,
+            Vec3::splat(1.15)
+        );
+        let handle = world
+            .get::<MeshMaterial3d<StandardMaterial>>(halo)
+            .unwrap()
+            .0
+            .clone();
+        world.init_resource::<Assets<Image>>();
+        let next = world.resource_mut::<Assets<Image>>().add(Image::default());
+        world
+            .resource_mut::<Assets<StandardMaterial>>()
+            .get_mut(&source)
+            .unwrap()
+            .base_color_texture = Some(next.clone());
+        emit_virtue(&mut app, 7, 2048 | OPT3_STEELBODY);
+        let world = app.world();
+        assert_eq!(world.get::<Children>(body).unwrap().len(), 1);
+        let copy = world
+            .resource::<Assets<StandardMaterial>>()
+            .get(&handle)
+            .unwrap();
+        assert_eq!(copy.base_color_texture, Some(next));
+        assert_eq!(copy.base_color.alpha(), 0.6);
+        assert!(copy.depth_bias < 0.0);
+        emit_virtue(&mut app, 7, OPT3_STEELBODY);
+        assert!(app.world().get_entity(halo).is_err());
+    }
+
+    #[test]
     fn mirror_image_tints_from_spawn_until_the_status_clears() {
         let mut app = app();
         let unit = app.world_mut().spawn_empty().id();
@@ -871,15 +991,76 @@ mod tests {
     }
 
     #[test]
-    fn blade_stop_alone_inserts_no_tint() {
+    fn blade_stop_alone_darkens_the_body() {
         let mut app = app();
         let unit = app.world_mut().spawn_empty().id();
         register(&mut app, 7, unit);
 
-        // Blade Stop (32) is an icon-only pose with no sprite recolour.
         emit_virtue(&mut app, 7, 32);
 
-        assert!(app.world().get::<Opt3Tint>(unit).is_none());
+        assert_eq!(
+            app.world().get::<Opt3Tint>(unit),
+            Some(&Opt3Tint(Color::srgb(0.25, 0.25, 0.25)))
+        );
+    }
+
+    #[test]
+    fn buff_tints_follow_spawn_refresh_and_removal() {
+        for (virtue, tint) in [
+            (1, Color::srgb(1.0, 1.0, 0.0)),
+            (2, Color::srgb(1.0, 0.75, 0.75)),
+            (4, Color::srgb(0.5, 0.5, 0.85)),
+            (1024, Color::srgb(1.0, 0.34, 0.71)),
+        ] {
+            let mut app = app();
+            let unit = app.world_mut().spawn_empty().id();
+            register(&mut app, 7, unit);
+            app.world_mut().write_message(UnitEntered {
+                gid: 7,
+                virtue,
+                ..entered_stub()
+            });
+            app.update();
+            assert_eq!(
+                app.world().get::<Opt3Tint>(unit),
+                Some(&Opt3Tint(tint)),
+                "{virtue} at spawn"
+            );
+            emit_virtue(&mut app, 7, virtue);
+            assert_eq!(
+                app.world().get::<Opt3Tint>(unit),
+                Some(&Opt3Tint(tint)),
+                "{virtue} refreshed"
+            );
+            emit_virtue(&mut app, 7, 0);
+            assert!(
+                app.world().get::<Opt3Tint>(unit).is_none(),
+                "{virtue} removed"
+            );
+        }
+    }
+
+    #[test]
+    fn overlapping_buff_tints_combine_and_clear_independently() {
+        let mut app = app();
+        let unit = app.world_mut().spawn_empty().id();
+        register(&mut app, 7, unit);
+
+        // Quicken, Overthrust and Aura Blade, which draws nothing. Mirror Image and
+        // Energy Coat share one tint.
+        for (virtue, tint) in [
+            (4 | 0x4000, Some(Color::srgb(0.5, 0.5, 0.85))),
+            (1 | 2 | 64, Some(Color::srgb(1.0, 0.75, 0.0))),
+            (2 | 64, Some(Color::srgb(1.0, 0.75, 0.75))),
+            (64, None),
+        ] {
+            emit_virtue(&mut app, 7, virtue);
+            assert_eq!(
+                app.world().get::<Opt3Tint>(unit).copied(),
+                tint.map(Opt3Tint),
+                "{virtue}"
+            );
+        }
     }
 
     #[test]
@@ -952,11 +1133,11 @@ mod tests {
     #[test]
     fn virtue_tint_folds_only_recognised_bits() {
         assert_eq!(virtue_tint(0), None);
-        assert_eq!(virtue_tint(32), None); // Blade Stop only.
+        assert_eq!(virtue_tint(32), Some(Color::srgb(0.25, 0.25, 0.25))); // Blade Stop only.
         assert_eq!(virtue_tint(OPT3_EXPLOSIONSPIRITS), Some(FURY_RED));
         assert_eq!(virtue_tint(OPT3_STEELBODY), Some(STEEL_GOLD));
         // Unknown high bits alongside a known one are ignored.
-        assert_eq!(virtue_tint(OPT3_STEELBODY | 1024), Some(STEEL_GOLD));
+        assert_eq!(virtue_tint(OPT3_STEELBODY | 512), Some(STEEL_GOLD));
     }
 
     #[test]
@@ -1340,6 +1521,21 @@ mod tests {
     }
 
     #[test]
+    fn lex_aeterna_refreshes_one_mark_until_the_server_clears_it() {
+        let catalog = seeded_catalog();
+        assert!(catalog.efst(22).unwrap().repeating);
+        let mut app = aura_app(catalog);
+        let target = app.world_mut().spawn_empty().id();
+        register(&mut app, 7, target);
+
+        emit_status_effect(&mut app, 7, 22, true);
+        emit_status_effect(&mut app, 7, 22, true);
+        assert_eq!(aura_children(&mut app, target), [22]);
+        emit_status_effect(&mut app, 7, 22, false);
+        assert!(aura_children(&mut app, target).is_empty());
+    }
+
+    #[test]
     fn efst_on_with_catalog_hit_attaches_aura_child() {
         let mut app = aura_app(seeded_catalog());
         let unit = app.world_mut().spawn_empty().id();
@@ -1409,6 +1605,65 @@ mod tests {
         emit_virtue(&mut app, 7, 0);
         assert!(aura_children(&mut app, unit).is_empty());
         assert!(app.world().get::<Opt3Tint>(unit).is_none());
+    }
+
+    #[test]
+    fn an_attached_aura_replaces_the_tint_of_its_shared_bit() {
+        for (efst, bit, tint) in [
+            (68, 1, Color::srgb(1.0, 1.0, 0.0)),
+            (31, 4, Color::srgb(0.5, 0.5, 0.85)),
+        ] {
+            let status = |on| StatusEffectChanged {
+                unit_id: 7,
+                efst,
+                on,
+                total_ms: 0,
+                remain_ms: 0,
+                source_skill_id: None,
+            };
+            let mut app = app();
+            app.add_message::<StatusEffectChanged>()
+                .insert_resource(seeded_catalog())
+                .add_systems(
+                    Update,
+                    (efst_auras, drop_aura_tints).chain().after(virtue_visuals),
+                );
+            let unit = app.world_mut().spawn_empty().id();
+            register(&mut app, 7, unit);
+            let shown = |app: &mut App| {
+                let tint = app.world().get::<Opt3Tint>(unit).map(|tint| tint.0);
+                (aura_children(app, unit), tint)
+            };
+
+            app.world_mut().write_message(UnitEntered {
+                gid: 7,
+                virtue: bit,
+                ..entered_stub()
+            });
+            app.update();
+            assert_eq!(shown(&mut app), (vec![], Some(tint)), "{efst} snapshot");
+
+            app.world_mut().write_message(status(true));
+            app.update();
+            assert_eq!(shown(&mut app), (vec![efst], None), "{efst} aura attached");
+
+            emit_virtue(&mut app, 7, bit | 2);
+            let overthrust = Some(Color::srgb(1.0, 0.75, 0.75));
+            assert_eq!(shown(&mut app), (vec![efst], overthrust), "{efst} overlap");
+
+            // Another status can hold the shared bit after the aura's own status ends.
+            app.world_mut().write_message(status(false));
+            emit_virtue(&mut app, 7, bit);
+            assert_eq!(shown(&mut app), (vec![], Some(tint)), "{efst} shared bit");
+
+            app.world_mut().write_message(status(true));
+            emit_virtue(&mut app, 7, bit);
+            assert_eq!(shown(&mut app), (vec![efst], None), "{efst} same frame");
+
+            app.world_mut().write_message(status(false));
+            emit_virtue(&mut app, 7, 0);
+            assert_eq!(shown(&mut app), (vec![], None), "{efst} removed");
+        }
     }
 
     #[test]

@@ -75,6 +75,7 @@
         143: (motion: None), // NV_TRICKDEAD: EFST 29 owns the dead pose; a pose races it.
         50: (success_only: true), // TF_STEAL
         53: (success_only: true), // TF_DETOXIFY
+        78: (success_only: true), // PR_LEXAETERNA
         138: (success_only: true), // AS_ENCHANTPOISON
         150: (success_only: true, motion: None), // TF_BACKSLIDING
         211: (success_only: true), // RG_STEALCOIN
@@ -137,6 +138,15 @@
         482: (success_only: true), // PF_DOUBLECASTING
         532: (success_only: true), // NJ_BUNSINJYUTSU: Aesir reports whether the status started.
         // These monster skills report the status start result, not just a cast attempt.
+        161: (success_only: true), // NPC_ATTRICHANGE
+        162: (success_only: true), // NPC_CHANGEWATER
+        163: (success_only: true), // NPC_CHANGEGROUND
+        164: (success_only: true), // NPC_CHANGEFIRE
+        165: (success_only: true), // NPC_CHANGEWIND
+        166: (success_only: true), // NPC_CHANGEPOISON
+        167: (success_only: true), // NPC_CHANGEHOLY
+        168: (success_only: true), // NPC_CHANGEDARKNESS
+        169: (success_only: true), // NPC_CHANGETELEKINESIS
         201: (success_only: true), // NPC_KEEPING
         203: (success_only: true), // NPC_DARKBLESSING
         204: (success_only: true), // NPC_BARRIER
@@ -2579,6 +2589,17 @@
         // 184/180), 191 telekinesis (EF 198), 196/352 summon and call slaves,
         // 331 randommove, 332 speedup, 347 undead, 660 bleeding, 663/667/677
         // wide silence/confuse/curse, 687 allheal.
+        // EF_CHANGE* (172–179) have no mapped animation. Use the four native
+        // endows where available. Attribute Change does not reveal the rolled element.
+        161: (visuals: [Str("npc_change_attribute.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_ATTRICHANGE
+        162: (visuals: [Str("enc_ice.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_CHANGEWATER
+        163: (visuals: [Str("enc_earth.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_CHANGEGROUND
+        164: (visuals: [Str("enc_fire.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_CHANGEFIRE
+        165: (visuals: [Str("enc_wind.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_CHANGEWIND
+        166: (visuals: [Str("npc_change_poison.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_CHANGEPOISON
+        167: (visuals: [Str("npc_change_holy.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_CHANGEHOLY
+        168: (visuals: [Str("npc_change_darkness.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_CHANGEDARKNESS
+        169: (visuals: [Str("npc_change_ghost.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_CHANGETELEKINESIS
         173: ( // NPC_SELFDESTRUCTION -- EF_SUI_EXPLOSION with a short quake.
             visuals: [Str("sui_explosion.str")],
             sound: Some("effect/ef_hit2.wav"),

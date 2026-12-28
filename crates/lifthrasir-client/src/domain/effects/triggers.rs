@@ -985,6 +985,40 @@ mod tests {
     }
 
     #[test]
+    fn elemental_changes_and_lex_flash_only_on_the_successful_recipient() {
+        let mut app = test_app();
+        app.add_systems(Update, on_skill_effect);
+        spawn_unit(&mut app, 100);
+        let target = spawn_unit(&mut app, 200);
+        for skill_id in [78, 161, 162, 163, 164, 165, 166, 167, 168, 169] {
+            for result in [0, 1] {
+                app.world_mut().write_message(SkillEffectShown {
+                    skill_id,
+                    level: 1,
+                    src_id: 100,
+                    target_id: 200,
+                    result,
+                    level_display: SkillLevelDisplay::Level,
+                });
+                app.update();
+                let world = app.world_mut();
+                let mut effects =
+                    world.query_filtered::<(Entity, &EffectAnchor), With<ActiveEffect>>();
+                if result == 0 {
+                    assert!(
+                        effects.iter(world).next().is_none(),
+                        "resisted skill {skill_id}"
+                    );
+                } else {
+                    let (effect, anchor) = effects.single(world).unwrap();
+                    assert!(matches!(anchor, EffectAnchor::Entity(e) if *e == target));
+                    world.despawn(effect);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn mild_wind_plays_only_the_successful_endows_glyph() {
         for (level, element) in
             (1..=7).zip(["earth", "wind", "water", "fire", "ghost", "shadow", "holy"])

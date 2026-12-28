@@ -18,7 +18,9 @@ use lifthrasir_runtime::effects::sprites::{EffectSprite, EffectSpriteAction};
 use lifthrasir_runtime::effects::{EffectAnchor, load_str_effect, spawn_effect};
 
 const OPT1_STUN: u32 = 3;
-const OPT2_POISON: u32 = 1;
+/// Poison (1) and Deadly Poison (128) share one tint and onset sound. Angelus
+/// (32) has no world visual, only its cast effect and HUD icon.
+const OPT2_ANY_POISON: u32 = 1 | 128;
 const OPT2_CURSE: u32 = 2;
 const OPT2_SILENCE: u32 = 4;
 const OPT2_CONFUSION: u32 = 8;
@@ -162,9 +164,8 @@ pub fn ailment_visuals(
         } else if let Some(effect) = visual.bleeding.take() {
             commands.entity(effect).despawn();
         }
-        let started = health_state & !visual.health_state;
-        for (flag, sound) in [(OPT2_POISON, "_poison.wav"), (OPT2_BLIND, "_blind.wav")] {
-            if started & flag != 0 {
+        for (flags, sound) in [(OPT2_ANY_POISON, "_poison.wav"), (OPT2_BLIND, "_blind.wav")] {
+            if health_state & flags != 0 && visual.health_state & flags == 0 {
                 sfx.write(PlaySkillSfx {
                     emitter: unit,
                     sound: sound.into(),
@@ -211,11 +212,11 @@ pub fn sync_curse_direction(
 
 fn health_state_tint(health_state: u32) -> Option<Color> {
     [
-        (OPT2_POISON, Color::srgb(0.9, 0.4, 0.8)),
+        (OPT2_ANY_POISON, Color::srgb(0.9, 0.4, 0.8)),
         (OPT2_CURSE, Color::srgb(0.5, 0.15, 0.1)),
     ]
     .into_iter()
-    .filter_map(|(bit, tint)| (health_state & bit != 0).then_some(tint))
+    .filter_map(|(bits, tint)| (health_state & bits != 0).then_some(tint))
     .reduce(multiply_colors)
 }
 

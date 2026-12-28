@@ -1,0 +1,70 @@
+// EF_CHAINGEHOLY (178) has no native animation. Light gathers into a single golden cross.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 286.0), quad: (14.0, 4.0), color: (255, 209, 91, 0)),
+                (at: 4, offset: (319.0, 286.0), quad: (166.0, 45.0), color: (255, 209, 91, 206)),
+                (at: 16, offset: (319.0, 286.0), quad: (210.0, 59.0), color: (255, 209, 91, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 1, offset: (284.0, 284.0), quad: (14.0, 12.0), color: (255, 209, 91, 0)),
+                (at: 6, offset: (284.0, 246.0), quad: (53.0, 185.0), color: (255, 209, 91, 198)),
+                (at: 16, offset: (284.0, 179.0), quad: (12.0, 142.0), color: (255, 209, 91, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 2, offset: (273.0, 262.0), quad: (16.0, 16.0), color: (216, 233, 255, 0)),
+                (at: 8, offset: (278.0, 202.0), quad: (64.0, 69.0), color: (216, 233, 255, 250)),
+                (at: 17, offset: (290.0, 141.0), quad: (16.0, 16.0), color: (216, 233, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 1, offset: (354.0, 284.0), quad: (14.0, 12.0), color: (255, 209, 91, 0)),
+                (at: 6, offset: (354.0, 246.0), quad: (53.0, 185.0), color: (255, 209, 91, 198)),
+                (at: 16, offset: (354.0, 179.0), quad: (12.0, 142.0), color: (255, 209, 91, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 2, offset: (365.0, 262.0), quad: (16.0, 16.0), color: (216, 233, 255, 0)),
+                (at: 8, offset: (360.0, 202.0), quad: (64.0, 69.0), color: (216, 233, 255, 250)),
+                (at: 17, offset: (348.0, 141.0), quad: (16.0, 16.0), color: (216, 233, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 3, offset: (319.0, 236.0), quad: (29.0, 29.0), color: (255, 209, 91, 0)),
+                (at: 8, offset: (319.0, 170.0), quad: (150.0, 106.0), color: (255, 209, 91, 216)),
+                (at: 18, offset: (319.0, 139.0), quad: (92.0, 102.0), color: (255, 209, 91, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/cross1.bmp"],
+            blend: Blend,
+            keys: [
+                (at: 2, offset: (319.0, 246.0), quad: (21.0, 21.0), color: (255, 235, 152, 0)),
+                (at: 7, offset: (319.0, 168.0), quad: (88.0, 88.0), color: (255, 235, 152, 255)),
+                (at: 12, offset: (319.0, 164.0), quad: (92.0, 92.0), color: (255, 235, 152, 254)),
+                (at: 18, offset: (319.0, 151.0), quad: (101.0, 110.0), color: (255, 235, 152, 0)),
+            ],
+        ),
+    ],
+)

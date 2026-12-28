@@ -1,0 +1,73 @@
+// EF_CHANGEPOISON (179) has no native animation. Vapour rises and bubbles break at shoulder height.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 286.0), quad: (30.0, 8.0), color: (168, 255, 42, 0)),
+                (at: 4, offset: (319.0, 286.0), quad: (132.0, 34.0), color: (168, 255, 42, 220)),
+                (at: 16, offset: (319.0, 273.0), quad: (190.0, 62.0), color: (168, 255, 42, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/poison_smoke.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (304.0, 283.0), quad: (15.0, 12.0), color: (195, 255, 105, 0)),
+                (at: 6, offset: (286.0, 262.0), quad: (94.0, 58.0), color: (195, 255, 105, 208)),
+                (at: 17, offset: (267.0, 234.0), quad: (54.0, 106.0), color: (195, 255, 105, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/poison_smoke.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (334.0, 283.0), quad: (15.0, 12.0), color: (195, 255, 105, 0)),
+                (at: 6, offset: (352.0, 262.0), quad: (94.0, 58.0), color: (195, 255, 105, 208)),
+                (at: 17, offset: (371.0, 234.0), quad: (54.0, 106.0), color: (195, 255, 105, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (285.0, 271.0), quad: (6.0, 6.0), color: (195, 255, 55, 0)),
+                (at: 5, offset: (279.0, 237.0), quad: (18.0, 18.0), color: (195, 255, 55, 246)),
+                (at: 10, offset: (291.0, 203.0), quad: (12.0, 12.0), color: (195, 255, 55, 162)),
+                (at: 12, offset: (291.0, 198.0), quad: (29.0, 29.0), color: (195, 255, 55, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 2, offset: (364.0, 271.0), quad: (6.0, 6.0), color: (195, 255, 55, 0)),
+                (at: 7, offset: (358.0, 237.0), quad: (19.0, 19.0), color: (195, 255, 55, 246)),
+                (at: 12, offset: (370.0, 203.0), quad: (12.0, 12.0), color: (195, 255, 55, 162)),
+                (at: 14, offset: (370.0, 198.0), quad: (29.0, 29.0), color: (195, 255, 55, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 4, offset: (260.0, 271.0), quad: (6.0, 6.0), color: (195, 255, 55, 0)),
+                (at: 9, offset: (254.0, 237.0), quad: (20.0, 20.0), color: (195, 255, 55, 246)),
+                (at: 14, offset: (266.0, 203.0), quad: (12.0, 12.0), color: (195, 255, 55, 162)),
+                (at: 16, offset: (266.0, 198.0), quad: (29.0, 29.0), color: (195, 255, 55, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 6, offset: (347.0, 271.0), quad: (6.0, 6.0), color: (195, 255, 55, 0)),
+                (at: 11, offset: (341.0, 237.0), quad: (21.0, 21.0), color: (195, 255, 55, 246)),
+                (at: 16, offset: (353.0, 203.0), quad: (12.0, 12.0), color: (195, 255, 55, 162)),
+                (at: 18, offset: (353.0, 198.0), quad: (29.0, 29.0), color: (195, 255, 55, 0)),
+            ],
+        ),
+    ],
+)

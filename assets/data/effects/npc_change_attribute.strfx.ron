@@ -1,0 +1,62 @@
+// NPC_ATTRICHANGE has no mapped animation. The cast result does not name the randomly chosen element.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 284.0), quad: (25.0, 9.0), color: (216, 233, 255, 0)),
+                (at: 4, offset: (319.0, 284.0), quad: (151.0, 46.0), color: (216, 233, 255, 233)),
+                (at: 14, offset: (319.0, 282.0), quad: (181.0, 54.0), color: (216, 233, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 1, offset: (319.0, 247.0), quad: (22.0, 10.0), color: (176, 223, 255, 0), angle: -40.0),
+                (at: 5, offset: (319.0, 242.0), quad: (135.0, 49.0), color: (176, 223, 255, 222), angle: -111.0),
+                (at: 14, offset: (319.0, 216.0), quad: (122.0, 41.0), color: (176, 223, 255, 131), angle: -210.0),
+                (at: 19, offset: (319.0, 190.0), quad: (21.0, 8.0), color: (176, 223, 255, 0), angle: -256.0),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 3, offset: (271.0, 264.0), quad: (16.0, 19.0), color: (216, 233, 255, 0)),
+                (at: 7, offset: (271.0, 227.0), quad: (75.0, 82.0), color: (216, 233, 255, 255)),
+                (at: 15, offset: (348.0, 170.0), quad: (28.0, 31.0), color: (216, 233, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 1, offset: (319.0, 247.0), quad: (22.0, 10.0), color: (249, 217, 255, 0), angle: 40.0),
+                (at: 5, offset: (319.0, 242.0), quad: (135.0, 49.0), color: (249, 217, 255, 222), angle: 111.0),
+                (at: 14, offset: (319.0, 216.0), quad: (122.0, 41.0), color: (249, 217, 255, 131), angle: 210.0),
+                (at: 19, offset: (319.0, 190.0), quad: (21.0, 8.0), color: (249, 217, 255, 0), angle: 256.0),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 3, offset: (367.0, 264.0), quad: (16.0, 19.0), color: (216, 233, 255, 0)),
+                (at: 7, offset: (367.0, 227.0), quad: (75.0, 82.0), color: (216, 233, 255, 255)),
+                (at: 15, offset: (290.0, 170.0), quad: (28.0, 31.0), color: (216, 233, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 8, offset: (319.0, 236.0), quad: (63.0, 12.0), color: (216, 233, 255, 0)),
+                (at: 13, offset: (319.0, 198.0), quad: (120.0, 115.0), color: (216, 233, 255, 171)),
+                (at: 20, offset: (319.0, 178.0), quad: (38.0, 10.0), color: (216, 233, 255, 0)),
+            ],
+        ),
+    ],
+)

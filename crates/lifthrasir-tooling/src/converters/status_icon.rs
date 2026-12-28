@@ -20,16 +20,45 @@ const UNKNOWN_EFST_SENTINEL: i64 = -999_999;
 
 const LUA_BYTECODE_MAGIC: &[u8] = b"\x1bLua";
 
+/// Archive directory of the status textures.
+const TEXTURE_DIR: &str = "data/texture/effect";
+
+/// HUD textures the GRF ships without a `StateIconImgList` entry. 69 is only the
+/// fallback for a performance whose skill icon is unknown; its texture is the
+/// retail "Bard Song" tile.
+const UNLISTED_ARCHIVE_ICONS: &[(u32, &str)] = &[(69, "바드노래.tga"), (87, "steelbody.tga")];
+
 /// English labels for statuses missing a name in `stateiconinfo.lub`.
 const NAME_FALLBACKS: &[(u32, &str)] = &[
+    (44, "Venom Splasher"),
+    (45, "Ankle Snare"),
     (60, "Devotion"),
+    (63, "Magic Rod"),
+    (69, "Performing"),
     (85, "Blade Stop"),
     (95, "Stop"),
     (107, "Berserk"),
+    (109, "Gospel"),
+    (119, "Chase Walk"),
+    (126, "Mind Breaker"),
+    (127, "Memorize"),
+    (128, "Wall of Fog"),
+    (129, "Spider Web"),
+    (131, "Secondary Weapon Property"),
+    (133, "Running"),
     (153, "Kaite"),
     (154, "Eswoo"),
+    (159, "Esma Ready"),
     (165, "Warmth"),
+    (184, "Clairvoyance"),
+    (187, "Gravitational Field"),
+    (189, "Longing for Freedom"),
+    (190, "Hermode's Rod"),
+    (199, "Charming Wink"),
+    (211, "Watery Evasion"),
+    (395, "Raid"),
     (673, "Cart"),
+    (1114, "Blade Stop Ready"),
 ];
 
 pub fn run(vfs: &GrfVfs, out: &Path) -> anyhow::Result<OperationReport> {
@@ -41,13 +70,7 @@ pub fn run(vfs: &GrfVfs, out: &Path) -> anyhow::Result<OperationReport> {
     lua::exec_chunk(&lua, &read_state_icon_info(vfs)?).map_err(lua_err)?;
 
     let mut data = extract_status_icons(&lua)?;
-    // The GRF ships this HUD texture but omits its StateIconImgList entry.
-    if vfs.has_asset("data/texture/effect/steelbody.tga") {
-        let steel_body = data.icons.entry(87).or_default();
-        if steel_body.image.is_empty() {
-            steel_body.image = "steelbody.tga".into();
-        }
-    }
+    apply_unlisted_archive_icons(&mut data, |path| vfs.has_asset(path));
     apply_bundled_icons(&mut data);
 
     let ron = ron::ser::to_string_pretty(&data, ron::ser::PrettyConfig::default())?;
@@ -133,6 +156,20 @@ fn extract_status_icons(lua: &mlua::Lua) -> anyhow::Result<StatusIconData> {
         }
     }
     Ok(data)
+}
+
+/// Gives every EFST in [`UNLISTED_ARCHIVE_ICONS`] its archive texture when the
+/// retail tables left it without an image and the archive ships the texture.
+fn apply_unlisted_archive_icons(data: &mut StatusIconData, has_asset: impl Fn(&str) -> bool) {
+    for &(id, file) in UNLISTED_ARCHIVE_ICONS {
+        if !has_asset(&format!("{TEXTURE_DIR}/{file}")) {
+            continue;
+        }
+        let entry = data.icons.entry(id).or_default();
+        if entry.image.is_empty() {
+            entry.image = file.into();
+        }
+    }
 }
 
 /// Gives every EFST in [`bundled::ICONS`] its bundled image when the retail
@@ -318,6 +355,60 @@ mod tests {
         assert_eq!(data.icons[&0].image, "PROVOKE.TGA");
         assert_eq!(data.icons[&30].image, "textures/status_icons/shout.png");
         assert_eq!(data.icons[&30].name, "Crazy Uproar");
+    }
+
+    #[test]
+    fn unlisted_archive_icons_fill_only_missing_images_the_archive_has() {
+        let mut data = StatusIconData::default();
+        data.icons.insert(
+            87,
+            StatusIconEntry {
+                image: "LISTED.TGA".to_string(),
+                name: "Steel Body".to_string(),
+            },
+        );
+
+        apply_unlisted_archive_icons(&mut data, |path| {
+            path == "data/texture/effect/steelbody.tga"
+                || path == "data/texture/effect/바드노래.tga"
+        });
+        assert_eq!(data.icons[&87].image, "LISTED.TGA");
+        assert_eq!(data.icons[&69].image, "바드노래.tga");
+
+        let mut without_art = StatusIconData::default();
+        apply_unlisted_archive_icons(&mut without_art, |_| false);
+        assert!(without_art.icons.is_empty());
+    }
+
+    #[test]
+    fn bundled_icons_are_hud_sized() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/data")
+            .join(bundled::DIR);
+        for (id, file) in bundled::ICONS {
+            let size = image::image_dimensions(dir.join(file)).expect("readable icon");
+            assert_eq!(size, (32, 32), "EFST {id}: {file}");
+        }
+    }
+
+    #[test]
+    fn statuses_absent_from_the_tables_get_a_name_with_their_bundled_icon() -> anyhow::Result<()> {
+        let lua = lua::new_vm_unbounded().map_err(lua_err)?;
+        lua::exec_chunk(&lua, b"StateIconImgList = {}\nStateIconList = {}").map_err(lua_err)?;
+
+        let mut data = extract_status_icons(&lua)?;
+        apply_bundled_icons(&mut data);
+
+        for id in [
+            44, 45, 63, 109, 119, 126, 127, 128, 129, 131, 133, 159, 184, 187, 189, 190, 199, 211,
+            395, 1114,
+        ] {
+            let icon = data.icons.get(&id).unwrap_or_else(|| panic!("EFST {id}"));
+            assert!(!icon.image.is_empty(), "EFST {id}: image");
+            assert!(!icon.name.is_empty(), "EFST {id}: name");
+        }
+        assert_ne!(data.icons[&133].image, data.icons[&145].image);
+        Ok(())
     }
 
     #[test]

@@ -1,0 +1,60 @@
+// EF_CHANGEDARK (172) has no native animation. A pair of violet crescents folds inward.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 285.0), quad: (163.0, 42.0), color: (182, 73, 253, 0)),
+                (at: 4, offset: (319.0, 280.0), quad: (148.0, 44.0), color: (182, 73, 253, 239)),
+                (at: 15, offset: (319.0, 242.0), quad: (33.0, 16.0), color: (182, 73, 253, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/purpleslash.tga"],
+            blend: Add,
+            keys: [
+                (at: 1, offset: (277.0, 281.0), quad: (41.0, 69.0), color: (159, 77, 245, 0), angle: 211.0),
+                (at: 6, offset: (281.0, 252.0), quad: (117.0, 131.0), color: (159, 77, 245, 220), angle: 75.0),
+                (at: 14, offset: (300.0, 214.0), quad: (65.0, 112.0), color: (159, 77, 245, 0), angle: -22.0),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/poison_f.bmp"],
+            blend: Add,
+            keys: [
+                (at: 1, offset: (279.0, 261.0), quad: (8.0, 17.0), color: (111, 62, 255, 0)),
+                (at: 6, offset: (288.0, 229.0), quad: (37.0, 69.0), color: (111, 62, 255, 168)),
+                (at: 16, offset: (304.0, 187.0), quad: (17.0, 52.0), color: (111, 62, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/purpleslash.tga"],
+            blend: Add,
+            keys: [
+                (at: 1, offset: (361.0, 281.0), quad: (41.0, 69.0), color: (159, 77, 245, 0), angle: 301.0),
+                (at: 6, offset: (357.0, 252.0), quad: (117.0, 131.0), color: (159, 77, 245, 220), angle: 437.0),
+                (at: 14, offset: (338.0, 214.0), quad: (65.0, 112.0), color: (159, 77, 245, 0), angle: 534.0),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/poison_f.bmp"],
+            blend: Add,
+            keys: [
+                (at: 1, offset: (359.0, 261.0), quad: (8.0, 17.0), color: (111, 62, 255, 0)),
+                (at: 6, offset: (350.0, 229.0), quad: (37.0, 69.0), color: (111, 62, 255, 168)),
+                (at: 16, offset: (334.0, 187.0), quad: (17.0, 52.0), color: (111, 62, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 6, offset: (319.0, 227.0), quad: (124.0, 111.0), color: (161, 81, 255, 0)),
+                (at: 10, offset: (319.0, 209.0), quad: (160.0, 91.0), color: (161, 81, 255, 209)),
+                (at: 17, offset: (319.0, 204.0), quad: (21.0, 16.0), color: (161, 81, 255, 0)),
+            ],
+        ),
+    ],
+)

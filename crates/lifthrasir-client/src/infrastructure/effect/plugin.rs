@@ -1,4 +1,5 @@
 use crate::core::GameState;
+use crate::domain::effects::assumptio::sync_assumptio;
 use crate::domain::effects::mirror_image::mirror_afterimages;
 use crate::domain::effects::{
     PendingAilments, PendingBodyStates, PendingEffectStates, PendingSpiritSpheres, PendingVirtues,
@@ -59,6 +60,12 @@ impl Plugin for EffectsPlugin {
                     option_visuals.after(EntityLifecycleSystems::Spawning),
                     spirit_sphere_visuals.after(EntityLifecycleSystems::Spawning),
                     efst_auras.after(virtue_visuals),
+                    crate::domain::effects::status_visuals::drop_aura_tints
+                        .after(efst_auras)
+                        .before(lifthrasir_runtime::effects::overlays::apply_body_state_tint),
+                    sync_assumptio.after(virtue_visuals).after(
+                        lifthrasir_runtime::rendering::SpriteRenderingSystems::TransformUpdate,
+                    ),
                 ),
             )
             .add_systems(

@@ -1,4 +1,5 @@
 pub mod ailment_visuals;
+pub(crate) mod assumptio;
 pub mod hallucination;
 pub mod level_up;
 pub mod map_effects;
