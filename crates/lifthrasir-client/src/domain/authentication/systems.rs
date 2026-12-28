@@ -5,7 +5,7 @@ use secrecy::ExposeSecret;
 
 use crate::domain::authentication::{events::*, models::*};
 use crate::{
-    core::state::GameState,
+    core::{StartupStatus, state::GameState},
     domain::system_sets::AuthenticationSystems,
     infrastructure::config::{ClientConfig, TrustedLogin},
     presentation::ui::events::{LoginAttemptEvent, ServerSelectedEvent},
@@ -169,11 +169,12 @@ struct ConfigLoaded(bool);
 )]
 fn load_client_config(
     mut commands: Commands,
+    startup: Option<Res<StartupStatus>>,
     trusted: Option<Res<TrustedLogin>>,
     asset_server: Res<AssetServer>,
     config_handle: Option<Res<ClientConfigHandle>>,
 ) {
-    if trusted.is_none() && config_handle.is_none() {
+    if startup.is_none() && trusted.is_none() && config_handle.is_none() {
         let handle = asset_server.load::<ClientConfig>("ro://config/clientinfo.toml");
         commands.insert_resource(ClientConfigHandle(handle));
         debug!("Loading client configuration from config/clientinfo.toml");
@@ -190,6 +191,7 @@ fn load_client_config(
     )
 )]
 fn check_client_config_loaded(
+    startup: Option<Res<StartupStatus>>,
     config_handle: Option<Res<ClientConfigHandle>>,
     client_configs: Res<Assets<ClientConfig>>,
     asset_server: Res<AssetServer>,
@@ -199,7 +201,11 @@ fn check_client_config_loaded(
     mut auth_context: ResMut<AuthenticationContext>,
     mut next_state: ResMut<NextState<GameState>>,
 ) {
-    if config_loaded.0 {
+    if config_loaded.0
+        || startup
+            .as_deref()
+            .is_some_and(|s| *s != StartupStatus::Ready || trusted.is_none())
+    {
         return;
     }
     let (server, trust) = if let Some(login) = trusted.as_deref() {
@@ -296,6 +302,69 @@ mod tests {
 
     use crate::infrastructure::config::{Security, trusted_login};
     use net_contract::commands::ServerTrust;
+
+    #[test]
+    fn blocked_startup_never_enters_login() {
+        use crate::core::{RetryDistribution, StartupStatus};
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            AssetPlugin::default(),
+            bevy::state::app::StatesPlugin,
+        ))
+        .init_asset::<ClientConfig>()
+        .init_resource::<AuthenticationContext>()
+        .init_resource::<ConfigLoaded>()
+        .init_state::<GameState>()
+        .add_message::<RetryDistribution>()
+        .add_systems(
+            Update,
+            (load_client_config, check_client_config_loaded)
+                .chain()
+                .run_if(in_state(GameState::Bootstrapping)),
+        );
+        for status in [
+            StartupStatus::Checking,
+            StartupStatus::Downloading {
+                path: "ui/login".into(),
+                done: 1,
+                total: 2,
+                bytes_per_sec: 1,
+            },
+            StartupStatus::Blocked("offline".into()),
+            StartupStatus::Ready,
+        ] {
+            app.insert_resource(status).update();
+            assert!(!app.world().contains_resource::<ClientConfigHandle>());
+            assert!(!app.world().resource::<ConfigLoaded>().0);
+        }
+        let mut config = ClientConfig::default();
+        config.server.ip = "game.example".into();
+        config.server.security = Some(Security::PublicCa {
+            server_name: "game.example".into(),
+        });
+        app.insert_resource(StartupStatus::Blocked("stale".into()))
+            .insert_resource(trusted_login(config, None).unwrap())
+            .update();
+        app.world_mut().write_message(RetryDistribution);
+        app.insert_resource(StartupStatus::Checking).update();
+        assert_eq!(
+            app.world().resource::<State<GameState>>().get(),
+            &GameState::Bootstrapping
+        );
+        assert!(!app.world().resource::<ConfigLoaded>().0);
+        app.insert_resource(StartupStatus::Ready).update();
+        app.update();
+        assert_eq!(
+            app.world().resource::<State<GameState>>().get(),
+            &GameState::Login
+        );
+        assert!(app.world().resource::<ConfigLoaded>().0);
+        assert!(matches!(
+            app.world().resource::<NextState<GameState>>(),
+            NextState::Unchanged
+        ));
+    }
 
     #[test]
     fn online_login_ignores_asset_trust() {
