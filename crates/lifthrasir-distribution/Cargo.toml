@@ -5,6 +5,13 @@ edition.workspace = true
 
 [features]
 publisher = ["dep:zstd"]
+native = ["dep:blocking", "dep:rusqlite", "dep:ureq", "dep:url"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+blocking = { version = "1.7", optional = true }
+rusqlite = { version = "0.44", default-features = false, features = ["bundled"], optional = true }
+ureq = { version = "3.6", default-features = false, features = ["rustls"], optional = true }
+url = { version = "2.5", optional = true }
 
 [dependencies]
 async-lock = "3.5"
@@ -25,6 +32,11 @@ required-features = ["publisher"]
 name = "signatures"
 required-features = ["publisher"]
 
+[[test]]
+name = "native_cache"
+required-features = ["native"]
+
 [dev-dependencies]
+tempfile.workspace = true
 futures-lite = "2.7"
 lifthrasir-pak = { path = "../lifthrasir-pak" }

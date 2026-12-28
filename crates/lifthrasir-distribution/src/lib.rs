@@ -5,6 +5,10 @@ mod content;
 mod index;
 mod io;
 mod manifest;
+#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+mod native;
+#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+pub use native::{NativeOptions, native_backend};
 mod release;
 mod storage;
 
