@@ -1,4 +1,4 @@
-//! Verified object resolution for Remote sessions.
+//! Verified object resolution for Remote and fully installed Hybrid sessions.
 use crate::{
     Backend, ContentId, DistributionError as Error, Entry, Release, Request, StoreOp, StoreReply,
     decode_object, identify,
@@ -18,6 +18,8 @@ pub struct Session {
     backend: Backend,
     bootstrap: HashMap<ContentId, Vec<u8>>,
     pending: Pending,
+    #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+    installed: Option<(std::path::PathBuf, std::fs::File)>,
 }
 
 /// Last waiter removes the shared result even when a caller drops its future.
@@ -51,6 +53,8 @@ pub async fn prepare_remote_with_progress(
         release,
         bootstrap: HashMap::new(),
         pending: Pending::default(),
+        #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+        installed: None,
     };
     let mut entries = Vec::new();
     let mut total = 0u64;
@@ -71,6 +75,28 @@ pub async fn prepare_remote_with_progress(
     Ok(session)
 }
 impl Session {
+    /// All index cells are populated by staging before the reader lease is issued.
+    #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+    pub(crate) fn installed(
+        backend: Backend,
+        release: Release,
+        root: std::path::PathBuf,
+        lease: std::fs::File,
+    ) -> Self {
+        Self {
+            backend,
+            release,
+            bootstrap: HashMap::new(),
+            pending: Pending::default(),
+            installed: Some((root, lease)),
+        }
+    }
+
+    /// Mandatory paths declared by this session's publisher.
+    pub fn bootstrap_paths(&self) -> &[String] {
+        &self.release.manifest().bootstrap
+    }
+
     /// A cache hit never establishes path membership.
     async fn member(&self, path: &str) -> Result<Entry, Error> {
         self.release
@@ -96,6 +122,13 @@ impl Session {
     /// Share a single result per ID. An interrupted initializer hands off to a waiter.
     async fn resolve(&self, path: &str, entry: Entry) -> Result<Vec<u8>, Error> {
         let id = entry.id;
+        #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+        if let Some((root, _lease)) = &self.installed {
+            let file = crate::sync::object(root, id);
+            return blocking::unblock(move || crate::sync::verified(&file, entry))
+                .await
+                .map_err(|e| Error::Storage(format!("{path}: repair required: {e}")));
+        }
         let bytes = if let Some(bytes) = self.bootstrap.get(&id) {
             bytes.clone()
         } else {

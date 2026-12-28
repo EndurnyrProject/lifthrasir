@@ -1,5 +1,9 @@
 //! Portable contracts for publishing and resolving Lifthrasir content.
 
+#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+mod activation;
+#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+pub use activation::prepare_hybrid;
 mod codec;
 mod content;
 mod index;
