@@ -3,6 +3,9 @@
 mod codec;
 mod content;
 mod index;
+mod manifest;
+
+pub use manifest::*;
 
 pub use codec::{Codec, Entry, decode_object};
 pub use index::{Index, IndexRange, decode_index};

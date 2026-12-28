@@ -12,10 +12,12 @@ const ROW_OVERHEAD: usize = 2 + 32 + 8 + 8 + 1 + 32;
 
 pub type Index = std::collections::BTreeMap<String, Entry>;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct IndexRange {
     pub start: String,
     pub end: String,
+    #[serde(with = "crate::manifest::hex")]
     pub hash: [u8; 32],
     pub size: u64,
     pub transfer_size: u64,

@@ -7,6 +7,10 @@ edition.workspace = true
 publisher = ["dep:zstd"]
 
 [dependencies]
+base64 = "0.22.1"
+ed25519-dalek = "3"
+serde.workspace = true
+serde_json.workspace = true
 ruzstd = "0.9.1"
 zstd = { version = "0.14.6", optional = true }
 blake3 = "1.8"
@@ -14,6 +18,10 @@ thiserror.workspace = true
 
 [[test]]
 name = "wire"
+required-features = ["publisher"]
+
+[[test]]
+name = "signatures"
 required-features = ["publisher"]
 
 [dev-dependencies]
