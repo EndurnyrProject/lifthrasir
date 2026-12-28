@@ -52,3 +52,4 @@ serde_json = { workspace = true }
 zip = { workspace = true }
 lifthrasir-runtime = { path = "../lifthrasir-runtime", features = ["test-support"] }
 tempfile = { workspace = true }
+toml = { workspace = true }

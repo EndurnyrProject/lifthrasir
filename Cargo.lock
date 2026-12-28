@@ -5480,6 +5480,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.24",
+ "toml",
  "zip",
 ]
 
@@ -6156,6 +6157,9 @@ dependencies = [
  "bytes",
  "net-contract",
  "prost",
+ "rcgen",
+ "rustls",
+ "tempfile",
 ]
 
 [[package]]

@@ -10,3 +10,10 @@ port = 6900
 # This should match the client version expected by your server
 client_version = 20180620
 
+# Production: uncomment and use the certified name shared by all three servers.
+# For private_ca also uncomment ca_certificate (a path relative to ro://).
+# [server.security]
+# mode = "public_ca"
+# server_name = "game.example.com"
+# ca_certificate = "config/certs/ca.pem"
+

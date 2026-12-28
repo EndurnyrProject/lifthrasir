@@ -9,11 +9,12 @@ use net_contract::events::{HomunculusReady, LoginRefused, MapChangeRequested, Zo
 use net_contract::state::ZoneSessionGeneration;
 
 use crate::channels::{CONTROL, GAMEPLAY};
-use crate::character::{self, CharPhase, PendingAuth, QuicCharState};
+use crate::character::{CharPhase, PendingAuth, QuicCharState};
 use crate::envelope::Body;
-use crate::login::{self, LoginPhase, Pending, QuicLoginState};
+use crate::login::{LoginPhase, Pending, QuicLoginState};
 use crate::proto::aesir::net::{MapLoaded, Respawn};
-use crate::zone::{self, QuicZoneState, ZoneAuth, ZonePhase};
+use crate::security::SessionSecurity;
+use crate::zone::{QuicZoneState, ZoneAuth, ZonePhase};
 
 /// Pure outcome of the map asset becoming ready: the next phase, or `None` when out of phase.
 fn map_loaded_next(phase: ZonePhase) -> Option<ZonePhase> {
@@ -34,12 +35,13 @@ fn player_ready_next(phase: ZonePhase) -> Option<ZonePhase> {
 #[auto_add_system(plugin = crate::AesirNetPlugin, schedule = Update)]
 pub fn handle_connect_login(
     mut events: MessageReader<ConnectLogin>,
+    mut security: ResMut<SessionSecurity>,
     mut client: ResMut<QuinnetClient>,
     mut login_state: ResMut<QuicLoginState>,
     mut refused: MessageWriter<LoginRefused>,
 ) {
     for cmd in events.read() {
-        if let Err(e) = login::connect(&mut client, &cmd.address) {
+        if let Err(e) = security.login(&mut client, &cmd.address, &cmd.trust) {
             error!("failed to connect to login server {}: {e}", cmd.address);
             refused.write(LoginRefused {
                 username: cmd.username.clone(),
@@ -59,19 +61,19 @@ pub fn handle_connect_login(
 }
 
 /// Open the char-server connection and arm the char-session handshake.
-///
-/// There is no contract char-failure event (the adapter's
-/// `char_handle_connection_lost` only logs and sets `CharPhase::Failed`), so an
-/// immediate connect error is logged here and not surfaced to the domain.
 #[auto_add_system(plugin = crate::AesirNetPlugin, schedule = Update)]
 pub fn handle_connect_char_server(
     mut events: MessageReader<ConnectCharServer>,
+    security: Res<SessionSecurity>,
+    mut disconnected: MessageWriter<ZoneDisconnected>,
     mut client: ResMut<QuinnetClient>,
     mut char_state: ResMut<QuicCharState>,
 ) {
     for cmd in events.read() {
-        if let Err(e) = character::connect(&mut client, &cmd.address) {
-            error!("failed to connect to char server {}: {e}", cmd.address);
+        if let Err(e) = security.connect(&mut client, &cmd.address) {
+            disconnected.write(ZoneDisconnected {
+                reason: format!("Character server connection failed: {e}"),
+            });
             continue;
         }
         char_state.start_connecting(PendingAuth {
@@ -84,19 +86,16 @@ pub fn handle_connect_char_server(
 }
 
 /// Open the zone-server connection and arm the zone handshake.
-///
-/// `zone::connect` closes any existing connection first (the char hop), so the
-/// handoff-close the domain used to log is preserved inside the connect call. On
-/// an immediate connect error, surface the existing `ZoneDisconnected` event.
 #[auto_add_system(plugin = crate::AesirNetPlugin, schedule = Update)]
 pub fn handle_connect_zone(
     mut events: MessageReader<ConnectZone>,
+    security: Res<SessionSecurity>,
     mut client: ResMut<QuinnetClient>,
     mut zone_state: ResMut<QuicZoneState>,
     mut disconnected: MessageWriter<ZoneDisconnected>,
 ) {
     for cmd in events.read() {
-        if let Err(e) = zone::connect(&mut client, &cmd.address) {
+        if let Err(e) = security.connect(&mut client, &cmd.address) {
             error!("failed to connect to zone server {}: {e}", cmd.address);
             disconnected.write(ZoneDisconnected {
                 reason: format!("connection failed: {e}"),

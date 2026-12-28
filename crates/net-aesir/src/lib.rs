@@ -7,6 +7,7 @@ pub mod dispatch;
 pub mod envelope;
 pub mod login;
 pub mod proto;
+mod security;
 pub mod send;
 pub mod zone;
 

@@ -1,17 +1,9 @@
 pub mod flow;
 pub mod mapping;
 
+use crate::connection::QuicConnection;
 use bevy::prelude::*;
 use bevy_auto_plugin::prelude::auto_init_resource;
-use bevy_quinnet::client::certificate::CertificateVerificationMode;
-use bevy_quinnet::client::connection::{ClientAddrConfiguration, ConnectionLocalId};
-use bevy_quinnet::client::{
-    ClientConnectionConfiguration, ClientConnectionConfigurationDefaultables, QuinnetClient,
-};
-use bevy_quinnet::shared::error::AsyncChannelError;
-
-use crate::channels;
-use crate::connection::QuicConnection;
 
 /// Phase of the QUIC login handshake.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -53,27 +45,4 @@ impl QuicLoginState {
         self.pending = pending;
         self.phase = LoginPhase::Connecting;
     }
-}
-
-/// Opens the QUIC connection to the aesir account server.
-///
-/// Closes any existing connection first so reconnecting after a zone disconnect
-/// restores the one-active-connection invariant. Dev cert handling:
-/// `SkipVerification` (self-signed). The send channels use aesir's fixed order so
-/// channel ids line up; recv channels keep their defaults.
-pub fn connect(
-    client: &mut QuinnetClient,
-    addr: &str,
-) -> Result<ConnectionLocalId, AsyncChannelError> {
-    client.close_all_connections();
-    let addr_config = ClientAddrConfiguration::from_strings(addr, "0.0.0.0:0")
-        .expect("valid login server address");
-    client.open_connection(ClientConnectionConfiguration {
-        addr_config,
-        cert_mode: CertificateVerificationMode::SkipVerification,
-        defaultables: ClientConnectionConfigurationDefaultables {
-            send_channels_cfg: channels::send_channels_config(),
-            ..Default::default()
-        },
-    })
 }

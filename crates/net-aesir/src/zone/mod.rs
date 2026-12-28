@@ -4,15 +4,8 @@ pub mod session;
 
 use bevy::prelude::*;
 use bevy_auto_plugin::prelude::auto_init_resource;
-use bevy_quinnet::client::certificate::CertificateVerificationMode;
-use bevy_quinnet::client::connection::{ClientAddrConfiguration, ConnectionLocalId};
-use bevy_quinnet::client::{
-    ClientConnectionConfiguration, ClientConnectionConfigurationDefaultables, ClientSendError,
-    QuinnetClient,
-};
-use bevy_quinnet::shared::error::AsyncChannelError;
+use bevy_quinnet::client::{ClientSendError, QuinnetClient};
 
-use crate::channels;
 use crate::connection::QuicConnection;
 use crate::envelope::Body;
 use crate::proto::aesir::net;
@@ -102,28 +95,6 @@ impl QuicZoneState {
     ) -> Result<(), ClientSendError> {
         self.conn.send(client.connection_mut(), channel, body)
     }
-}
-
-/// Opens the QUIC connection to the aesir zone server.
-///
-/// Closes any existing connection first so the new zone connection becomes the
-/// unambiguous default for `client.connection_mut()` (one-active-connection
-/// invariant). Dev cert handling: `SkipVerification` (self-signed).
-pub fn connect(
-    client: &mut QuinnetClient,
-    addr: &str,
-) -> Result<ConnectionLocalId, AsyncChannelError> {
-    client.close_all_connections();
-    let addr_config = ClientAddrConfiguration::from_strings(addr, "0.0.0.0:0")
-        .expect("valid zone server address");
-    client.open_connection(ClientConnectionConfiguration {
-        addr_config,
-        cert_mode: CertificateVerificationMode::SkipVerification,
-        defaultables: ClientConnectionConfigurationDefaultables {
-            send_channels_cfg: channels::send_channels_config(),
-            ..Default::default()
-        },
-    })
 }
 
 impl ZoneSpawn {

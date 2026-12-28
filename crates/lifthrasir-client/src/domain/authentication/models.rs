@@ -24,4 +24,5 @@ impl Default for ServerConfiguration {
 #[auto_init_resource(plugin = crate::domain::authentication::plugin::AuthenticationPlugin)]
 pub struct AuthenticationContext {
     pub server_config: ServerConfiguration,
+    pub trust: Option<net_contract::commands::ServerTrust>,
 }

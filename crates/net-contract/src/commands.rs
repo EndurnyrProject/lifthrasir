@@ -256,11 +256,25 @@ pub struct DeleteCharacter {
 #[auto_add_message(plugin = crate::NetContractPlugin)]
 pub struct RefreshCharacterList;
 
+/// Locally configured identity for login and every subsequent server handoff.
+#[derive(Debug, Clone)]
+pub enum ServerTrust {
+    Development,
+    PublicCa {
+        server_name: String,
+    },
+    PrivateCa {
+        server_name: String,
+        ca_pem: Vec<u8>,
+    },
+}
+
 /// Request to open the login-server connection and begin the login handshake.
 #[derive(Message, Debug, Clone)]
 #[auto_add_message(plugin = crate::NetContractPlugin)]
 pub struct ConnectLogin {
     pub address: String,
+    pub trust: ServerTrust,
     pub username: String,
     pub password: String,
     pub client_version: u32,

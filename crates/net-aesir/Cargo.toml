@@ -10,3 +10,8 @@ bevy_auto_plugin = { workspace = true }
 bevy_quinnet = { workspace = true }
 prost = { workspace = true }
 bytes = "1.12"
+rustls = { version = "0.23", default-features = false, features = ["std", "aws-lc-rs"] }
+
+[dev-dependencies]
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+tempfile = { workspace = true }

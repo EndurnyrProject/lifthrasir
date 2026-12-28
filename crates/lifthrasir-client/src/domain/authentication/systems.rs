@@ -35,6 +35,10 @@ pub fn handle_login_attempts(
     auth_context: Res<AuthenticationContext>,
 ) {
     for attempt in login_attempts.read() {
+        let Some(trust) = &auth_context.trust else {
+            error!("Cannot log in without a configured server trust policy");
+            continue;
+        };
         let server_address = &auth_context.server_config.login_server_address;
         let client_version = auth_context.server_config.client_version;
         let username = &attempt.username;
@@ -45,6 +49,7 @@ pub fn handle_login_attempts(
 
         connect_login.write(ConnectLogin {
             address: server_address.clone(),
+            trust: trust.clone(),
             username: username.clone(),
             password: password.to_string(),
             client_version,
@@ -186,14 +191,27 @@ fn load_client_config(
 fn check_client_config_loaded(
     config_handle: Option<Res<ClientConfigHandle>>,
     client_configs: Res<Assets<ClientConfig>>,
+    asset_server: Res<AssetServer>,
+    source: Res<lifthrasir_assets::source::SharedCompositeAssetSource>,
     mut config_loaded: ResMut<ConfigLoaded>,
     mut auth_context: ResMut<AuthenticationContext>,
     mut next_state: ResMut<NextState<GameState>>,
 ) {
     if let Some(handle) = config_handle
         && !config_loaded.0
-        && let Some(config) = client_configs.get(&handle.0)
     {
+        let Some(config) = client_configs.get(&handle.0) else {
+            if let bevy::asset::LoadState::Failed(err) = asset_server.load_state(handle.0.id()) {
+                panic!("Invalid ro://config/clientinfo.toml: {err}");
+            }
+            return;
+        };
+        auth_context.trust = Some(
+            config
+                .server
+                .trust(&source)
+                .unwrap_or_else(|e| panic!("Invalid server security configuration: {e}")),
+        );
         auth_context.server_config = ServerConfiguration {
             login_server_address: config.server.to_address(),
             client_version: config.server.client_version,

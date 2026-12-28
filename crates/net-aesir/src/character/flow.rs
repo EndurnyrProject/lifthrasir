@@ -186,13 +186,19 @@ pub fn char_drain_control(
 pub fn char_handle_connection_lost(
     mut failed_events: MessageReader<ConnectionFailedEvent>,
     mut lost_events: MessageReader<ConnectionLostEvent>,
+    mut disconnected: MessageWriter<ZoneDisconnected>,
     mut state: ResMut<QuicCharState>,
 ) {
-    let fail = |state: &mut QuicCharState, message: &str| {
-        if state.phase == CharPhase::Done || state.phase == CharPhase::Disconnected {
+    let mut fail = |state: &mut QuicCharState, message: &str| {
+        if matches!(
+            state.phase,
+            CharPhase::Done | CharPhase::Disconnected | CharPhase::Failed
+        ) {
             return;
         }
-        error!("char connection lost: {message}");
+        disconnected.write(ZoneDisconnected {
+            reason: format!("Character server: {message}"),
+        });
         state.phase = CharPhase::Failed;
     };
 
