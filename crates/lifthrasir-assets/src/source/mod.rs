@@ -1,3 +1,6 @@
+mod distribution_reader;
+pub use distribution_reader::{SessionGate, register_distribution_source};
+
 pub mod composite;
 pub mod config;
 pub mod data_folder;

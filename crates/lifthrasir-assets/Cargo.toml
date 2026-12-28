@@ -4,12 +4,17 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+bevy = { version = "0.20.1", default-features = false, features = ["std", "bevy_asset", "async_executor"] }
+event-listener = "5.4"
+futures-lite = "2.6.1"
+lifthrasir-distribution = { path = "../lifthrasir-distribution" }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 bevy = { workspace = true }
 serde = { workspace = true }
 lifthrasir-pak = { path = "../lifthrasir-pak" }
 thiserror = { workspace = true }
 toml = { workspace = true }
-futures-lite = "2.6.1"
 ro-formats = { path = "../ro-formats" }
 lifthrasir-data = { path = "../lifthrasir-data" }
 image = { workspace = true }
@@ -20,7 +25,8 @@ xbrz-rs = "0.1"
 moonshine-tag = { workspace = true }
 bevy_common_assets = { workspace = true, features = ["ron"] }
 
-[dev-dependencies]
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+lifthrasir-distribution = { path = "../lifthrasir-distribution", features = ["publisher"] }
 tempfile = { workspace = true }
 zip = { workspace = true }
 serde_json = { workspace = true }
