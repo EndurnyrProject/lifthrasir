@@ -1,4 +1,4 @@
-#![cfg(all(feature = "publisher", feature = "native", not(target_arch = "wasm32")))]
+#![cfg(not(target_arch = "wasm32"))]
 mod common;
 use common::publish;
 use futures_lite::future::block_on;

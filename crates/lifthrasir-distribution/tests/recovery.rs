@@ -1,18 +1,39 @@
-#![cfg(all(feature = "native", feature = "publisher", not(target_arch = "wasm32")))]
+#![cfg(not(target_arch = "wasm32"))]
 mod common;
-use common::publish;
+use common::{assert_rejected, publish};
 use futures_lite::future::block_on;
 use lifthrasir_distribution::*;
 use std::fs;
 
+/// Stand in for a crash just before one durable activation step.
 struct Interrupt(&'static str);
 impl ProgressSink for Interrupt {
-    fn report(&self, path: &str, _: u64, _: u64) -> Result<(), DistributionError> {
-        if path == self.0 {
+    fn report(&self, _: &str, _: u64, _: u64) -> Result<(), DistributionError> {
+        Ok(())
+    }
+    fn checkpoint(&self, step: &str) -> Result<(), DistributionError> {
+        if step == self.0 {
             return Err(DistributionError::Cancelled);
         }
         Ok(())
     }
+}
+
+#[test]
+fn second_writer_fails_before_any_request() {
+    block_on(async {
+        let tmp = tempfile::tempdir().unwrap();
+        let http = MemoryFetch::default();
+        let b = Backend::new(http.clone(), MemoryStore::default()).with_install_root(tmp.path());
+        let trust = publish(&http, 1, &[("old", b"one")], Codec::Stored);
+        let run = || prepare_hybrid(b.clone(), &trust, &[], &());
+        drop(run().await.unwrap());
+        let lock = fs::File::open(tmp.path().join("writer.lock")).unwrap();
+        lock.try_lock().unwrap();
+        http.requests.lock().unwrap().clear();
+        assert_rejected(run().await, "cannot acquire update lock");
+        assert!(http.requests.lock().unwrap().is_empty());
+    })
 }
 
 #[test]
@@ -28,25 +49,41 @@ fn crash_at_activation_boundaries() {
             drop(run().await.unwrap());
             let active = tmp.path().join("active.json");
             let old = fs::read(&active).unwrap();
-            let lock = fs::File::open(tmp.path().join("writer.lock")).unwrap();
-            lock.try_lock().unwrap();
-            let before = http.requests.lock().unwrap().len();
-            assert!(run().await.is_err());
-            assert_eq!(http.requests.lock().unwrap().len(), before);
-            drop(lock);
             publish(&http, 2, &[("new", b"two")], Codec::Stored);
             assert!(matches!(
                 prepare_hybrid(b.clone(), &trust, &[], &Interrupt(step)).await,
                 Err(DistributionError::Cancelled)
             ));
-            assert_eq!(fs::read(&active).unwrap() == old, step != "committed");
+            // Replacing active.json is the only commit point.
+            assert_eq!(
+                fs::read(&active).unwrap() == old,
+                step != "committed",
+                "{step}"
+            );
+            // The interrupted install is not an offline fallback.
             http.responses.lock().unwrap().clear();
-            assert!(run().await.is_err());
+            assert_rejected(run().await, "latest.json: HTTP 404");
+            // Nor can the origin roll back to the previous release.
             publish(&http, 1, &[("old", b"one")], Codec::Stored);
-            assert!(run().await.is_err());
+            assert_rejected(run().await, "replayed or conflicting publication sequence");
             publish(&http, 2, &[("new", b"two")], Codec::Stored);
             assert_eq!(run().await.unwrap().read("new").await.unwrap(), b"two");
         }
+    })
+}
+
+#[test]
+fn commit_removes_abandoned_partial_downloads() {
+    block_on(async {
+        let tmp = tempfile::tempdir().unwrap();
+        let http = MemoryFetch::default();
+        let b = Backend::new(http.clone(), MemoryStore::default()).with_install_root(tmp.path());
+        let trust = publish(&http, 1, &[("maps/a", b"a")], Codec::Stored);
+        let abandoned = tmp.path().join("staging/older-release");
+        fs::create_dir_all(&abandoned).unwrap();
+        fs::write(abandoned.join("partial"), b"prefix").unwrap();
+        prepare_hybrid(b, &trust, &[], &()).await.unwrap();
+        assert!(!tmp.path().join("staging").exists());
     })
 }
 

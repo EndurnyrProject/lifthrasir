@@ -190,6 +190,7 @@ fn load_client_config(
         run_if = in_state(GameState::Bootstrapping)
     )
 )]
+#[allow(clippy::too_many_arguments)]
 fn check_client_config_loaded(
     startup: Option<Res<StartupStatus>>,
     config_handle: Option<Res<ClientConfigHandle>>,
@@ -305,7 +306,7 @@ mod tests {
 
     #[test]
     fn blocked_startup_never_enters_login() {
-        use crate::core::{RetryDistribution, StartupStatus};
+        use crate::core::StartupStatus;
         let mut app = App::new();
         app.add_plugins((
             MinimalPlugins,
@@ -316,7 +317,6 @@ mod tests {
         .init_resource::<AuthenticationContext>()
         .init_resource::<ConfigLoaded>()
         .init_state::<GameState>()
-        .add_message::<RetryDistribution>()
         .add_systems(
             Update,
             (load_client_config, check_client_config_loaded)
@@ -346,7 +346,6 @@ mod tests {
         app.insert_resource(StartupStatus::Blocked("stale".into()))
             .insert_resource(trusted_login(config, None).unwrap())
             .update();
-        app.world_mut().write_message(RetryDistribution);
         app.insert_resource(StartupStatus::Checking).update();
         assert_eq!(
             app.world().resource::<State<GameState>>().get(),

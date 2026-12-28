@@ -34,11 +34,18 @@ fn fixture() -> tempfile::TempDir {
     .unwrap();
     tmp
 }
-fn run(dir: &Path, seq: Option<&str>) -> Output {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_grf-utils"));
-    cmd.current_dir(dir);
-    if let Some(seq) = seq {
-        cmd.args([
+fn run(dir: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_grf-utils"))
+        .current_dir(dir)
+        .args(args)
+        .args(["--root", "out", "--channel", "stable"])
+        .output()
+        .unwrap()
+}
+fn publish(dir: &Path, sequence: &str) -> Output {
+    run(
+        dir,
+        &[
             "publish",
             "--pak",
             "tiny.pak",
@@ -47,16 +54,14 @@ fn run(dir: &Path, seq: Option<&str>) -> Output {
             "--key",
             "seed",
             "--sequence",
-            seq,
+            sequence,
             "--lifetime",
             "3600",
-        ]);
-    } else {
-        cmd.args(["verify-distribution", "--public-key", "pub"]);
-    }
-    cmd.args(["--root", "out", "--channel", "stable"])
-        .output()
-        .unwrap()
+        ],
+    )
+}
+fn verify(dir: &Path) -> Output {
+    run(dir, &["verify-distribution", "--public-key", "pub"])
 }
 fn success(out: Output) {
     assert!(
@@ -64,6 +69,11 @@ fn success(out: Output) {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
+}
+/// The command failed and its stderr names `reason`.
+fn failure(out: Output, reason: &str) {
+    let why = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success() && why.contains(reason), "{why}");
 }
 
 #[test]
@@ -75,17 +85,14 @@ fn automatic_bootstrap_rejects_missing_login_assets() {
         "allow=['ui/', 'fonts/']\ntrust_paths=[]",
     )
     .unwrap();
-    let out = run(dir, Some("1"));
-    assert!(!out.status.success());
-    let why = String::from_utf8_lossy(&out.stderr);
-    assert!(why.contains("bootstrap path missing or denied:"), "{why}");
+    failure(publish(dir, "1"), "bootstrap path missing or denied:");
     assert!(!dir.join("out/latest.json").exists());
 }
 
 #[test]
 fn automatic_bootstrap_publishes_only_login_assets() {
+    use lifthrasir_data::login::LOGIN_PATHS;
     use lifthrasir_distribution::{Trust, verify_manifest, verify_pointer};
-    use lifthrasir_login_bootstrap::LOGIN_PATHS;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     let tmp = fixture();
@@ -103,7 +110,7 @@ fn automatic_bootstrap_publishes_only_login_assets() {
         format!("allow={allow:?}\ntrust_paths=[]"),
     )
     .unwrap();
-    success(run(dir, Some("1")));
+    success(publish(dir, "1"));
 
     let root = dir.join("out");
     let trust = Trust {
@@ -134,11 +141,12 @@ fn automatic_bootstrap_publishes_only_login_assets() {
 #[test]
 fn cli_round_trip() {
     let tmp = fixture();
-    success(run(tmp.path(), Some("1")));
-    success(run(tmp.path(), None));
-    assert!(!run(tmp.path(), Some("1")).status.success());
-    success(run(tmp.path(), Some("2")));
-    success(run(tmp.path(), None));
+    let dir = tmp.path();
+    success(publish(dir, "1"));
+    success(verify(dir));
+    failure(publish(dir, "1"), "latest.json: sequence must exceed 1");
+    success(publish(dir, "2"));
+    success(verify(dir));
 }
 
 fn files(path: &Path) -> Vec<std::path::PathBuf> {
@@ -155,25 +163,22 @@ fn files(path: &Path) -> Vec<std::path::PathBuf> {
 fn failed_publish_keeps_pointer() {
     let tmp = fixture();
     let dir = tmp.path();
-    success(run(dir, Some("1")));
+    success(publish(dir, "1"));
     let root = dir.join("out");
     let latest = root.join("latest.json");
     let artifacts = files(&root);
-    assert_eq!(artifacts.len(), 8);
+    // Three objects (two packed files and the generated hair catalog), one index for each
+    // of their three directories, the manifest and the pointer.
+    assert_eq!(artifacts.len(), 3 + 3 + 1 + 1);
     for path in artifacts {
         let bytes = fs::read(&path).unwrap();
         fs::write(&path, b"damaged").unwrap();
         let prior = fs::read(&latest).unwrap();
-        let verify = run(dir, None);
-        assert!(!verify.status.success());
-        let why = String::from_utf8_lossy(&verify.stderr);
-        assert!(
-            why.contains(path.file_name().unwrap().to_str().unwrap()),
-            "{why}"
-        );
-        assert!(!run(dir, Some("2")).status.success(), "{}", path.display());
+        let name = path.file_name().unwrap().to_str().unwrap();
+        failure(verify(dir), name);
+        assert!(!publish(dir, "2").status.success(), "{name}");
         assert_eq!(fs::read(&latest).unwrap(), prior);
         fs::write(path, bytes).unwrap();
     }
-    success(run(dir, None));
+    success(verify(dir));
 }

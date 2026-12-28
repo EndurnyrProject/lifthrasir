@@ -6,7 +6,6 @@ members = [
     "crates/lifthrasir-assets",
     "crates/lifthrasir-data",
     "crates/lifthrasir-distribution",
-    "crates/lifthrasir-login-bootstrap",
     "crates/lifthrasir-pak",
     "crates/lifthrasir-runtime",
     "crates/lifthrasir-tooling",

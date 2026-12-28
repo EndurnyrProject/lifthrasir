@@ -7,7 +7,7 @@ pub mod cursor;
 mod distribution;
 pub mod focus;
 pub mod screens;
-pub use screens::character_create::{HairCatalog, install_hair_catalog};
+pub use screens::character_create::HairCatalog;
 pub mod widgets;
 pub mod worldspace;
 

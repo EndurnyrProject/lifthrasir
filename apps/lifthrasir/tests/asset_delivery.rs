@@ -1,8 +1,10 @@
 //! Device-free integration of signed delivery with the shared glTF lifecycle.
-#[path = "../../../crates/lifthrasir-distribution/tests/common/mod.rs"]
-mod common;
 use bevy::{
-    gltf::GltfPlugin,
+    asset::LoadContext,
+    gltf::{
+        GltfMaterial, GltfPlugin,
+        extensions::{ErasedGltfExtensionHandler, GltfExtensionHandler, GltfExtensionHandlers},
+    },
     image::{CompressedImageFormats, ImageLoader},
     mesh::MeshPlugin,
     prelude::*,
@@ -32,12 +34,10 @@ impl Fetch for Switch {
         Box::pin(async move {
             let response = self.0.get(request).await?;
             if response.bytes == MAP {
-                common::publish(
-                    &self.0,
-                    2,
-                    &[(ROOT, BAD), (TEXTURE, b"incompatible")],
-                    Codec::Stored,
-                );
+                self.0.publish(&Fixture {
+                    sequence: 2,
+                    ..Fixture::new(&[(ROOT, BAD), (TEXTURE, b"incompatible")])
+                });
             }
             Ok(response)
         })
@@ -46,14 +46,6 @@ impl Fetch for Switch {
         Box::pin(async {})
     }
 }
-
-use bevy::{
-    asset::LoadContext,
-    gltf::{
-        GltfMaterial,
-        extensions::{ErasedGltfExtensionHandler, GltfExtensionHandler, GltfExtensionHandlers},
-    },
-};
 
 /// Retain the scene's material dependencies without installing the GPU-only PBR plugin.
 struct Materials;
@@ -185,85 +177,95 @@ fn prontera_from_prepared_origin() {
     assert!(!map.altitude.cells.is_empty());
 }
 
-#[test]
-fn map_stays_on_pinned_release() {
+/// Publish a town alias for the mini map, with `root` as its GLB bytes.
+fn origin(root: &[u8]) -> (MemoryFetch, Trust) {
+    let http = MemoryFetch::default();
     let aliases = br#"(maps:{"town":"mini"},minimaps:{})"#;
-    for (hybrid, missing, invalid) in [
-        (false, false, false),
-        (false, true, false),
-        (false, false, true),
-        (true, false, false),
-    ] {
-        let http = MemoryFetch::default();
-        let trust = common::publish(
-            &http,
-            1,
-            &[
-                (ALIASES, aliases),
-                (ROOT, if invalid { BAD } else { MAP }),
-                (TEXTURE, GRASS),
-            ],
-            Codec::Stored,
-        );
-        let child = encode_object(GRASS, Codec::Stored).unwrap().0.object_path();
-        if missing {
-            http.responses.lock().unwrap().remove(&child);
-        }
-        let tmp = tempfile::tempdir().unwrap();
-        let backend = Backend::new(Switch(http.clone()), MemoryStore::default())
-            .with_install_root(tmp.path());
-        let session = if hybrid {
-            let installed = block_on(prepare_hybrid(backend, &trust, &[], &())).unwrap();
-            http.responses.lock().unwrap().clear();
-            http.requests.lock().unwrap().clear();
-            installed
-        } else {
-            let release = block_on(pin(&backend, &trust, 1)).unwrap();
-            block_on(prepare_remote(backend, release)).unwrap()
-        };
-        let table: MapAliasAsset =
-            ron::de::from_bytes(&block_on(session.read(ALIASES)).unwrap()).unwrap();
-        let name = table.0.map("town");
-        let uri = format!("ro://maps/{name}/{name}.glb");
-        let result = load(session, uri.clone());
-        if missing || invalid {
-            let error =
-                result.expect_err("a failed dependency or incompatible map must prevent readiness");
-            assert!(error.contains(&uri), "{error}");
-            if missing {
-                assert!(error.contains(TEXTURE), "{error}");
-            }
-            continue;
-        }
-        let altitude = result.unwrap().altitude;
-        assert_eq!(
-            (altitude.width, altitude.height, altitude.cells.len()),
-            (4, 4, 16)
-        );
-        assert!(!altitude.cells[7].cell_type.is_walkable());
-        let requests = http.requests.lock().unwrap();
-        if hybrid {
-            assert!(requests.is_empty());
-        } else {
-            let position = |path: &str| requests.iter().position(|r| r.path == path).unwrap();
-            assert!(
-                position(&encode_object(MAP, Codec::Stored).unwrap().0.object_path())
-                    < position(&child)
-            );
-            assert_eq!(
-                requests.iter().filter(|r| r.path == "latest.json").count(),
-                1
-            );
-            assert_eq!(
-                verify_pointer(
-                    &http.responses.lock().unwrap()["latest.json"].bytes,
-                    &trust,
-                    1
-                )
-                .unwrap()
-                .sequence,
-                2
-            );
-        }
-    }
+    let trust = http.publish(&Fixture::new(&[
+        (ALIASES, aliases),
+        (ROOT, root),
+        (TEXTURE, GRASS),
+    ]));
+    (http, trust)
+}
+
+fn object(bytes: &[u8]) -> String {
+    encode_object(bytes, Codec::Stored).unwrap().0.object_path()
+}
+
+/// The origin republishes an incompatible release as soon as the GLB is fetched.
+fn remote(http: &MemoryFetch, trust: &Trust) -> Session {
+    let backend = Backend::new(Switch(http.clone()), MemoryStore::default());
+    let release = block_on(pin(&backend, trust, 1)).unwrap();
+    block_on(prepare_remote(backend, release)).unwrap()
+}
+
+/// Resolve `town` through the published alias table, as the client does.
+fn load_town(session: Session) -> (String, Result<LifMapData, String>) {
+    let table: MapAliasAsset =
+        ron::de::from_bytes(&block_on(session.read(ALIASES)).unwrap()).unwrap();
+    let name = table.0.map("town");
+    let uri = format!("ro://maps/{name}/{name}.glb");
+    let result = load(session, uri.clone());
+    (uri, result)
+}
+
+#[track_caller]
+fn assert_mini_grid(map: &LifMapData) {
+    let altitude = &map.altitude;
+    assert_eq!(
+        (altitude.width, altitude.height, altitude.cells.len()),
+        (4, 4, 16)
+    );
+    assert!(!altitude.cells[7].cell_type.is_walkable());
+}
+
+#[test]
+fn remote_map_stays_on_pinned_release() {
+    let (http, trust) = origin(MAP);
+    let (_, map) = load_town(remote(&http, &trust));
+    assert_mini_grid(&map.unwrap());
+    let requests = http.requests.lock().unwrap();
+    let position = |path: &str| requests.iter().position(|r| r.path == path).unwrap();
+    assert!(position(&object(MAP)) < position(&object(GRASS)));
+    assert_eq!(
+        requests.iter().filter(|r| r.path == "latest.json").count(),
+        1
+    );
+    let latest = &http.responses.lock().unwrap()["latest.json"].bytes;
+    assert_eq!(
+        verify_pointer(latest, &trust, 1).unwrap().sequence,
+        2,
+        "the origin never switched, so the pin was not exercised"
+    );
+}
+
+#[test]
+fn hybrid_map_loads_without_network() {
+    let (http, trust) = origin(MAP);
+    let tmp = tempfile::tempdir().unwrap();
+    let backend = Backend::new(http.clone(), MemoryStore::default()).with_install_root(tmp.path());
+    let session = block_on(prepare_hybrid(backend, &trust, &[], &())).unwrap();
+    http.responses.lock().unwrap().clear();
+    http.requests.lock().unwrap().clear();
+    let (_, map) = load_town(session);
+    assert_mini_grid(&map.unwrap());
+    assert!(http.requests.lock().unwrap().is_empty());
+}
+
+#[test]
+fn missing_texture_fails_the_map() {
+    let (http, trust) = origin(MAP);
+    http.responses.lock().unwrap().remove(&object(GRASS));
+    let (uri, map) = load_town(remote(&http, &trust));
+    let error = map.expect_err("a failed dependency must prevent readiness");
+    assert!(error.contains(&uri) && error.contains(TEXTURE), "{error}");
+}
+
+#[test]
+fn incompatible_map_version_fails() {
+    let (http, trust) = origin(BAD);
+    let (uri, map) = load_town(remote(&http, &trust));
+    let error = map.expect_err("an incompatible map must prevent readiness");
+    assert!(error.contains(&uri), "{error}");
 }

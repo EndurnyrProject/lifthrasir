@@ -27,63 +27,18 @@ fn reader(app: &App) -> &dyn ErasedAssetReader {
         .unwrap()
         .reader()
 }
+const PATHS: [&str; 6] = [
+    "ui/start",
+    "ron/jobs.ron",
+    "ron/sub/a",
+    "ron/sub/b",
+    "ron2/other",
+    "world/map.glb",
+];
+
+/// Publish every path with the same bytes and open a Remote session on it.
 async fn session(http: &MemoryFetch) -> Session {
-    let key = SigningKey::from_bytes(&[9; 32]);
-    let trust = Trust {
-        channel: "stable".into(),
-        key: key.verifying_key(),
-    };
-    let put = |path: String, bytes| {
-        http.responses.lock().unwrap().insert(
-            path,
-            Response {
-                status: 200,
-                bytes,
-                etag: None,
-            },
-        );
-    };
-    let (entry, data) = encode_object(b"fixture", Codec::Stored).unwrap();
-    put(entry.object_path(), data);
-    let rows = [
-        "ron/jobs.ron",
-        "ron/sub/a",
-        "ron/sub/b",
-        "ron2/other",
-        "ui/start",
-        "world/map.glb",
-    ]
-    .map(|p| (p.into(), entry));
-    let mut ranges = vec![];
-    for i in partition(rows.into()).unwrap() {
-        put(i.range.index_path(), i.bytes);
-        ranges.push(i.range);
-    }
-    let manifest = Manifest {
-        schema: 1,
-        channel: trust.channel.clone(),
-        reader: 1,
-        content_version: 1,
-        bootstrap: vec!["ui/start".into()],
-        ranges,
-    };
-    let signed = sign_release(
-        &Publication {
-            manifest,
-            sequence: 1,
-            issued: 1,
-            expires: 5,
-        },
-        &key,
-    )
-    .unwrap();
-    put(
-        verify_pointer(&signed.pointer, &trust, 1)
-            .unwrap()
-            .manifest_path(),
-        signed.manifest,
-    );
-    put("latest.json".into(), signed.pointer);
+    let trust = http.publish(&Fixture::new(&PATHS.map(|path| (path, &b"fixture"[..]))));
     let b = Backend::new(http.clone(), MemoryStore::default());
     prepare_remote(b.clone(), pin(&b, &trust, 1).await.unwrap())
         .await
@@ -91,22 +46,33 @@ async fn session(http: &MemoryFetch) -> Session {
 }
 
 #[test]
-fn early_catalog_read_waits_without_deadlock() {
+fn early_read_waits_for_the_session() {
     block_on(async {
         let (app, gate) = host();
         let mut read = reader(&app).read(Path::new("ron/jobs.ron"));
         assert!(poll_once(&mut read).await.is_none());
-        let trust = Trust {
-            channel: "stable".into(),
-            key: SigningKey::from_bytes(&[9; 32]).verifying_key(),
-        };
-        assert!(pin(&memory_backend(), &trust, 1).await.is_err());
-        assert!(poll_once(&mut read).await.is_none());
         gate.ready(session(&MemoryFetch::default()).await).unwrap();
-        assert!(gate.ready(session(&MemoryFetch::default()).await).is_err());
         let mut bytes = vec![];
         read.await.unwrap().read_to_end(&mut bytes).await.unwrap();
         assert_eq!(bytes, b"fixture");
+    });
+}
+
+#[test]
+fn live_session_cannot_be_replaced() {
+    block_on(async {
+        let (_app, gate) = host();
+        gate.ready(session(&MemoryFetch::default()).await).unwrap();
+        assert!(matches!(
+            gate.ready(session(&MemoryFetch::default()).await),
+            Err(DistributionError::InvalidData("ro session already settled"))
+        ));
+    });
+}
+
+#[test]
+fn cancel_fails_waiting_reads() {
+    block_on(async {
         let (app, gate) = host();
         let mut read = reader(&app).read(Path::new("ron/jobs.ron"));
         assert!(poll_once(&mut read).await.is_none());

@@ -1,8 +1,12 @@
 //! Signed Remote fixtures with deliberately suspended object requests.
-#![cfg(feature = "publisher")]
+#![cfg(not(target_arch = "wasm32"))]
 use futures_lite::future::{block_on, poll_once, yield_now, zip};
 use lifthrasir_distribution::*;
 use std::time::Duration;
+
+const LOGIN: (&str, &[u8]) = ("ui/login", b"login");
+const MAP: (&str, &[u8]) = ("maps/a", b"world");
+const ALIAS: (&str, &[u8]) = ("maps/alias", b"world");
 
 struct Slow(MemoryFetch);
 impl Fetch for Slow {
@@ -21,62 +25,20 @@ impl Fetch for Slow {
     }
 }
 
-fn serve(http: &MemoryFetch, seq: u64, codec: Codec) -> (Trust, Entry, Entry) {
-    let key = SigningKey::from_bytes(&[13; 32]);
-    let trust = Trust {
-        channel: "stable".into(),
-        key: key.verifying_key(),
-    };
-    let mut files = http.responses.lock().unwrap();
-    let mut put = |name: String, bytes| {
-        files.insert(
-            name,
-            Response {
-                status: 200,
-                bytes,
-                etag: None,
-            },
-        );
-    };
-    let (login, data) = encode_object(b"login", codec).unwrap();
-    put(login.object_path(), data);
-    let (map, data) = encode_object(b"world", codec).unwrap();
-    put(map.object_path(), data);
-    let mut rows = vec![("ui/login".into(), login), ("maps/a".into(), map)];
-    if seq == 1 {
-        rows.push(("maps/alias".into(), map));
-    }
-    let mut ranges = vec![];
-    for index in partition(rows).unwrap() {
-        put(index.range.index_path(), index.bytes);
-        ranges.push(index.range);
-    }
-    let manifest = Manifest {
-        schema: 1,
-        channel: trust.channel.clone(),
-        reader: 1,
-        content_version: seq,
-        bootstrap: vec!["ui/login".into()],
-        ranges,
-    };
-    let signed = sign_release(
-        &Publication {
-            manifest,
-            sequence: seq,
-            issued: 1,
-            expires: 5,
-        },
-        &key,
-    )
-    .unwrap();
-    put(
-        verify_pointer(&signed.pointer, &trust, 1)
-            .unwrap()
-            .manifest_path(),
-        signed.manifest,
-    );
-    put("latest.json".into(), signed.pointer);
-    (trust, login, map)
+/// Publish the rows and return the login and map object descriptors.
+fn serve(
+    http: &MemoryFetch,
+    sequence: u64,
+    rows: &[(&str, &[u8])],
+    codec: Codec,
+) -> (Trust, Entry, Entry) {
+    let trust = http.publish(&Fixture {
+        sequence,
+        codec,
+        ..Fixture::new(rows)
+    });
+    let entry = |raw| encode_object(raw, codec).unwrap().0;
+    (trust, entry(LOGIN.1), entry(MAP.1))
 }
 async fn prepare(b: &Backend, t: &Trust) -> Result<Session, DistributionError> {
     prepare_remote(b.clone(), pin(b, t, 1).await?).await
@@ -94,7 +56,7 @@ fn count(http: &MemoryFetch, prefix: &str) -> usize {
 fn two_aliases_one_download() {
     block_on(async {
         let http = MemoryFetch::default();
-        let (trust, _, map) = serve(&http, 1, Codec::Zstd);
+        let (trust, _, map) = serve(&http, 1, &[LOGIN, MAP, ALIAS], Codec::Zstd);
         let b = Backend::new(Slow(http.clone()), MemoryStore::default());
         let s = prepare(&b, &trust).await.unwrap();
         let (a, alias) = zip(s.read("maps/a"), s.read("MAPS/Alias")).await;
@@ -109,9 +71,12 @@ fn two_aliases_one_download() {
         drop(first);
         assert_eq!(waiter.await.unwrap(), b"world");
         assert_eq!(count(&http, &map.object_path()), 3);
-        serve(&http, 2, Codec::Stored);
+        serve(&http, 2, &[LOGIN, MAP], Codec::Stored);
         let new = prepare(&b, &trust).await.unwrap();
-        assert!(new.read("maps/alias").await.is_err());
+        assert!(matches!(
+            new.read("maps/alias").await,
+            Err(DistributionError::NotFound(path)) if path == "maps/alias"
+        ));
         assert_eq!(new.list("maps/").await.unwrap(), ["maps/a"]);
         assert_eq!(new.read("maps/a").await.unwrap(), b"world");
         assert_eq!(count(&http, "objects/"), 4);
@@ -131,7 +96,7 @@ impl Store for Damaged {
 fn cold_bootstrap_only() {
     block_on(async {
         let http = MemoryFetch::default();
-        let (trust, login, map) = serve(&http, 1, Codec::Stored);
+        let (trust, login, map) = serve(&http, 1, &[LOGIN, MAP, ALIAS], Codec::Stored);
         let b = Backend::new(http.clone(), Damaged(MemoryStore::default(), login.id));
         let s = prepare(&b, &trust).await.unwrap();
         assert_eq!(count(&http, ""), 4);

@@ -1,5 +1,5 @@
 //! Native pak inventories. A sidecar can suggest a location, never authorize bytes.
-use crate::{ContentId, DistributionError as Error, identify, normalize};
+use crate::{ContentId, DistributionError as Error, identify, normalize, sync::storage};
 use lifthrasir_pak::PakReader;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, io::Write, path::Path};
@@ -47,9 +47,6 @@ fn stamp(pak: &Path) -> Result<String, Error> {
         meta.len(),
         meta.modified().map_err(|e| storage(pak, e))?
     ))
-}
-fn storage(path: &Path, e: impl std::fmt::Display) -> Error {
-    Error::Storage(format!("{}: {e}", path.display()))
 }
 
 /// Build a new index without modifying the pak. Publish by same-directory rename.

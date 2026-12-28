@@ -27,7 +27,7 @@ fn release(dir: &Path, sequence: u64, heads: bool) {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_secs();
-    let bootstrap: Vec<_> = lifthrasir_login_bootstrap::LOGIN_PATHS
+    let bootstrap: Vec<_> = lifthrasir_data::login::LOGIN_PATHS
         .iter()
         .map(|&path| path.to_owned())
         .collect();

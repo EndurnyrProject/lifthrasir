@@ -34,6 +34,39 @@ fn default_client_version() -> u32 {
     20180620
 }
 
+impl Security {
+    /// Map explicit settings to connection trust. `load_ca` receives the configured
+    /// certificate path and returns its PEM bytes.
+    fn trust(
+        &self,
+        load_ca: impl FnOnce(&str) -> Result<Vec<u8>, String>,
+    ) -> Result<ServerTrust, String> {
+        match self {
+            Security::Development => Ok(ServerTrust::Development),
+            Security::PublicCa { server_name } => {
+                if server_name.trim().is_empty() {
+                    return Err("Missing public CA server name".into());
+                }
+                Ok(ServerTrust::PublicCa {
+                    server_name: server_name.clone(),
+                })
+            }
+            Security::PrivateCa {
+                server_name,
+                ca_certificate,
+            } => {
+                if server_name.trim().is_empty() || ca_certificate.trim().is_empty() {
+                    return Err("Missing private CA server name or certificate path".into());
+                }
+                Ok(ServerTrust::PrivateCa {
+                    server_name: server_name.clone(),
+                    ca_pem: load_ca(ca_certificate)?,
+                })
+            }
+        }
+    }
+}
+
 impl ServerConfig {
     pub fn to_address(&self) -> String {
         format!("{}:{}", self.ip, self.port)
@@ -41,33 +74,22 @@ impl ServerConfig {
 
     /// Resolve trust once from local assets, never from an advertised server address.
     pub fn trust(&self, source: &SharedCompositeAssetSource) -> Result<ServerTrust, String> {
-        match &self.security {
-            Some(Security::Development) => Ok(ServerTrust::Development),
-            Some(Security::PublicCa { server_name }) => Ok(ServerTrust::PublicCa {
-                server_name: server_name.clone(),
-            }),
-            Some(Security::PrivateCa {
-                server_name,
-                ca_certificate,
-            }) => {
-                let ca_pem = source
-                    .0
-                    .read()
-                    .map_err(|_| "Cannot access CA assets")?
-                    .load(ca_certificate)
-                    .map_err(|e| format!("Cannot load ro://{ca_certificate}: {e}"))?;
-                Ok(ServerTrust::PrivateCa {
-                    server_name: server_name.clone(),
-                    ca_pem,
-                })
+        let Some(security) = &self.security else {
+            if cfg!(debug_assertions) && self.ip == "127.0.0.1" {
+                return Ok(ServerTrust::Development);
             }
-            None if cfg!(debug_assertions) && self.ip == "127.0.0.1" => {
-                Ok(ServerTrust::Development)
-            }
-            None => Ok(ServerTrust::PublicCa {
+            return Ok(ServerTrust::PublicCa {
                 server_name: self.ip.clone(),
-            }),
-        }
+            });
+        };
+        security.trust(|path| {
+            source
+                .0
+                .read()
+                .map_err(|_| "Cannot access CA assets")?
+                .load(path)
+                .map_err(|e| format!("Cannot load ro://{path}: {e}"))
+        })
     }
 }
 
@@ -88,29 +110,11 @@ pub fn trusted_login(
         return Err("Missing login server address or port".into());
     }
     let trust = match &server.security {
-        Some(Security::Development) => ServerTrust::Development,
-        Some(Security::PrivateCa {
-            server_name,
-            ca_certificate,
-        }) => {
-            if server_name.trim().is_empty() || ca_certificate.trim().is_empty() {
-                return Err("Missing private CA server name or certificate path".into());
-            }
-            ServerTrust::PrivateCa {
-                server_name: server_name.clone(),
-                ca_pem: ca_pem
-                    .filter(|pem| !pem.is_empty())
-                    .ok_or_else(|| format!("Missing installed CA: {ca_certificate}"))?,
-            }
-        }
-        Some(Security::PublicCa { server_name }) => {
-            if server_name.trim().is_empty() {
-                return Err("Missing public CA server name".into());
-            }
-            ServerTrust::PublicCa {
-                server_name: server_name.clone(),
-            }
-        }
+        Some(security) => security.trust(|path| {
+            ca_pem
+                .filter(|pem| !pem.is_empty())
+                .ok_or_else(|| format!("Missing installed CA: {path}"))
+        })?,
         None => ServerTrust::PublicCa {
             server_name: server.ip.clone(),
         },
@@ -138,6 +142,27 @@ mod tests {
     #[test]
     fn private_trust_requires_an_explicit_anchor() {
         let config = "[server]\nip = '127.0.0.1'\nport = 6900\n[server.security]\nmode = 'private_ca'\nserver_name = 'game.example'";
-        assert!(toml::from_str::<ClientConfig>(config).is_err());
+        let error = toml::from_str::<ClientConfig>(config).unwrap_err();
+        assert!(error.to_string().contains("ca_certificate"), "{error}");
+    }
+
+    #[test]
+    fn explicit_trust_requires_a_server_name() {
+        let no_ca = |_: &str| -> Result<Vec<u8>, String> { panic!("name is checked first") };
+        let public = Security::PublicCa {
+            server_name: " ".into(),
+        };
+        assert_eq!(
+            public.trust(no_ca).unwrap_err(),
+            "Missing public CA server name"
+        );
+        let private = Security::PrivateCa {
+            server_name: String::new(),
+            ca_certificate: "config/certs/ca.pem".into(),
+        };
+        assert_eq!(
+            private.trust(no_ca).unwrap_err(),
+            "Missing private CA server name or certificate path"
+        );
     }
 }

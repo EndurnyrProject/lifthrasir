@@ -25,7 +25,7 @@ tracy = ["bevy/trace", "bevy/trace_tracy"]
 dlss = ["bevy/dlss", "lifthrasir-client/dlss", "lifthrasir-client-ui/dlss"]
 
 [dependencies]
-lifthrasir-login-bootstrap = { path = "../../crates/lifthrasir-login-bootstrap" }
+lifthrasir-data = { path = "../../crates/lifthrasir-data" }
 bevy = { workspace = true }
 bevy_framepace = { workspace = true }
 bevy_brp_extras = { workspace = true, optional = true }

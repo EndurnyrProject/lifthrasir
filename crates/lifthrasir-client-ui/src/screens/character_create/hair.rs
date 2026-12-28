@@ -212,26 +212,21 @@ pub(super) struct HeadAssets<'w> {
     palettes: Res<'w, Assets<RoPaletteAsset>>,
 }
 
-/// Install verified bootstrap data before login. Never replace the catalog on validation failure.
-pub fn install_hair_catalog(world: &mut World, bytes: &[u8]) -> Result<(), String> {
-    world.insert_resource(HairCatalog::from_bootstrap(bytes)?);
-    Ok(())
-}
-
 impl HairCatalog {
     /// Validate the complete catalog before committing a desktop installation.
     pub fn from_bootstrap(bytes: &[u8]) -> Result<Self, String> {
-        const PATH: &str = "ro://ron/hair_paths.ron";
-        let files: Vec<String> = ron::de::from_bytes(bytes).map_err(|e| format!("{PATH}: {e}"))?;
+        use lifthrasir_data::hair::HAIR_PATHS as PATH;
+        let files: Vec<String> =
+            ron::de::from_bytes(bytes).map_err(|e| format!("ro://{PATH}: {e}"))?;
         if lifthrasir_data::hair::hair_paths(&files) != files {
-            return Err(format!("{PATH}: invalid or unordered hair paths"));
+            return Err(format!("ro://{PATH}: invalid or unordered hair paths"));
         }
         let catalog = HairCatalog::scan(files.iter().map(String::as_str));
         if [Gender::Male, Gender::Female]
             .into_iter()
             .any(|sex| catalog.styles(sex).is_empty())
         {
-            return Err(format!("{PATH}: missing required head styles"));
+            return Err(format!("ro://{PATH}: missing required head styles"));
         }
         Ok(catalog)
     }

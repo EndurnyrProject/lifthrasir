@@ -1,70 +1,113 @@
 //! Desktop adapter conformance on an isolated writable cache.
 #![cfg(not(target_arch = "wasm32"))]
-#[path = "io.rs"]
-mod conformance;
+mod common;
+use common::{assert_rejected, check_store};
 use futures_lite::future::{block_on, poll_once};
 use lifthrasir_distribution::*;
+use std::path::Path;
+
+fn open(directory: &Path, budget: u64) -> Backend {
+    native_backend(options(directory, budget)).unwrap()
+}
+
+fn options(directory: &Path, budget: u64) -> NativeOptions {
+    NativeOptions {
+        root: "https://example.invalid/dist/".into(),
+        directory: directory.into(),
+        scope: identify(b"publisher"),
+        budget,
+    }
+}
+
+fn apply(backend: &Backend, op: StoreOp) -> StoreReply {
+    block_on(backend.apply(op)).unwrap()
+}
+
+fn put(backend: &Backend, bytes: &[u8]) {
+    apply(backend, StoreOp::Promote(identify(bytes), bytes.into()));
+}
+
+fn read(backend: &Backend, bytes: &[u8]) -> StoreReply {
+    apply(backend, StoreOp::Read(identify(bytes), bytes.len() as u64))
+}
+
+const MISS: StoreReply = StoreReply::Blob(None);
 
 #[test]
-fn native_cache_survives_restart() {
+fn rejects_plain_http_root() {
     let tmp = tempfile::tempdir().unwrap();
-    let opts = NativeOptions {
-        root: "https://example.invalid/dist/".into(),
-        directory: tmp.path().into(),
-        scope: identify(b"publisher"),
-        budget: 8,
+    let plain = NativeOptions {
+        root: "http://127.0.0.1/".into(),
+        ..options(tmp.path(), 8)
     };
-    assert!(
-        native_backend(NativeOptions {
-            root: "http://127.0.0.1/".into(),
-            ..opts.clone()
-        })
-        .is_err()
-    );
-    let open = || native_backend(opts.clone()).unwrap();
-    conformance::check_store(open());
-    let b = open();
-    let op = |op| block_on(b.apply(op)).unwrap();
-    let key = identify(b"blob");
-    assert!(matches!(
-        op(StoreOp::Head(key)),
-        StoreReply::Head(Some(Head { sequence: 2, .. }))
-    ));
-    let put = |bytes: &[u8]| op(StoreOp::Promote(identify(bytes), bytes.into()));
-    put(b"blob");
-    op(StoreOp::Pin(key));
-    put(b"old!");
-    put(b"new!");
+    assert_rejected(native_backend(plain), "expected HTTPS distribution root");
+}
+
+#[test]
+fn native_store_conformance() {
+    let tmp = tempfile::tempdir().unwrap();
+    check_store(open(tmp.path(), 8));
+}
+
+#[test]
+fn history_and_blobs_survive_restart() {
+    let tmp = tempfile::tempdir().unwrap();
+    let scope = identify(b"publisher");
+    let head = Head {
+        sequence: 2,
+        payload_hash: [7; 32],
+        pointer: vec![1],
+        etag: None,
+    };
+    let first = open(tmp.path(), 8);
+    apply(&first, StoreOp::Accept(scope, head.clone()));
+    put(&first, b"blob");
+    drop(first);
+    let second = open(tmp.path(), 8);
     assert_eq!(
-        op(StoreOp::Read(identify(b"old!"), 4)),
-        StoreReply::Blob(None)
+        apply(&second, StoreOp::Head(scope)),
+        StoreReply::Head(Some(head))
     );
-    op(StoreOp::Unpin(key));
     assert_eq!(
-        op(StoreOp::Read(key, 4)),
-        StoreReply::Blob(Some(b"blob".to_vec()))
+        read(&second, b"blob"),
+        StoreReply::Blob(Some(b"blob".into()))
     );
-    put(b"next");
+}
+
+#[test]
+fn budget_evicts_least_recently_used_unpinned_blob() {
+    let tmp = tempfile::tempdir().unwrap();
+    // Room for exactly two four-byte blobs.
+    let b = open(tmp.path(), 8);
+    put(&b, b"blob");
+    apply(&b, StoreOp::Pin(identify(b"blob")));
+    put(&b, b"old!");
+    put(&b, b"new!");
+    assert_eq!(read(&b, b"old!"), MISS, "the pinned blob is older but kept");
+    apply(&b, StoreOp::Unpin(identify(b"blob")));
+    assert_eq!(read(&b, b"blob"), StoreReply::Blob(Some(b"blob".into())));
+    put(&b, b"next");
     assert_eq!(
-        op(StoreOp::Read(identify(b"new!"), 4)),
-        StoreReply::Blob(None)
+        read(&b, b"new!"),
+        MISS,
+        "reading `blob` made it most recent"
     );
-    drop(b);
-    assert_eq!(
-        block_on(open().apply(StoreOp::Read(key, 4))).unwrap(),
-        StoreReply::Blob(Some(b"blob".to_vec()))
-    );
-    let b = native_backend(NativeOptions {
-        budget: 1 << 22,
-        ..opts
-    })
-    .unwrap();
+}
+
+#[test]
+fn cancelled_promote_leaves_no_partial_blob() {
+    let tmp = tempfile::tempdir().unwrap();
+    let b = open(tmp.path(), 1 << 22);
     let large = vec![7; 1 << 21];
     let id = identify(&large);
     drop(block_on(poll_once(
         b.apply(StoreOp::Promote(id, large.clone())),
     )));
-    if let StoreReply::Blob(Some(data)) = block_on(b.apply(StoreOp::Read(id, 1 << 21))).unwrap() {
-        assert_eq!(data, large);
+    // The write may or may not have finished before the drop. Both are fine;
+    // a truncated or corrupt blob is not.
+    match apply(&b, StoreOp::Read(id, 1 << 21)) {
+        StoreReply::Blob(None) => {}
+        StoreReply::Blob(Some(data)) => assert!(data == large),
+        other => panic!("{other:?}"),
     }
 }

@@ -111,7 +111,7 @@ pub async fn prepare_hybrid_checked<T>(
     let inventory = blake3::hash(&bytes);
     let releases = root.join("releases");
     fs::create_dir_all(&releases).map_err(|e| storage(&releases, e))?;
-    progress.report("releases/inventory", 0, 0)?;
+    progress.checkpoint("releases/inventory")?;
     replace(&releases.join(inventory.to_hex().as_str()), &bytes)?;
     let path = root.join("active.json");
     let prior = fs::read(&path)
@@ -129,13 +129,15 @@ pub async fn prepare_hybrid_checked<T>(
         inventory: *inventory.as_bytes(),
         previous,
     };
-    progress.report("active.json", 0, 0)?;
+    progress.checkpoint("active.json")?;
     replace(
         &path,
         &serde_json::to_vec(&active).map_err(|e| storage(&path, e))?,
     )?;
-    progress.report("committed", 0, 0)?;
+    progress.checkpoint("committed")?;
     // Cleanup failure costs disk space, not the new installation.
+    // Every object is promoted, so no partial download can be resumed.
+    let _ = fs::remove_dir_all(root.join("staging"));
     if readers.try_lock().is_ok() {
         let _ = collect(&root, &active);
         readers.unlock().map_err(|e| storage(&root, e))?;

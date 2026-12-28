@@ -2,29 +2,30 @@
 
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
 mod activation;
-#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
-pub use activation::{prepare_hybrid, prepare_hybrid_checked};
 mod codec;
 mod content;
+#[cfg(feature = "publisher")]
+mod fixture;
 mod index;
 mod io;
 mod manifest;
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
 mod native;
-#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
-pub use native::{NativeOptions, native_backend};
 mod release;
 mod resolver;
 pub use resolver::{Session, prepare_remote, prepare_remote_with_progress};
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
 mod seed;
-#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
-pub use seed::{SeedInventory, discover_seed, index_seed};
 mod storage;
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
 mod sync;
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
-pub use sync::{ProgressSink, StagedInstall, stage_hybrid};
+pub use {
+    activation::{prepare_hybrid, prepare_hybrid_checked},
+    native::{NativeOptions, native_backend},
+    seed::{SeedInventory, discover_seed, index_seed},
+    sync::{ProgressSink, StagedInstall, stage_hybrid},
+};
 #[cfg(target_arch = "wasm32")]
 mod web;
 #[cfg(target_arch = "wasm32")]
@@ -42,6 +43,7 @@ pub use index::{Index, IndexRange, decode_index};
 #[cfg(feature = "publisher")]
 pub use {
     codec::encode_object,
+    fixture::Fixture,
     index::{EncodedIndex, partition},
 };
 

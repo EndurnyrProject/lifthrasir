@@ -18,43 +18,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         fs::create_dir_all(path.parent().unwrap())?;
         fs::write(path, bytes)
     };
-    let key = SigningKey::from_bytes(&[23; 32]);
-    let trust = Trust {
-        channel: "fixture".into(),
-        key: key.verifying_key(),
-    };
-    assert_eq!(trust.key.as_bytes(), &FIXTURE_KEY);
-    let (entry, bytes) = encode_object(b"signed web fixture", Codec::Zstd)?;
-    write(entry.object_path(), bytes)?;
-    let path = "ui/test.bin".to_string();
-    let mut ranges = vec![];
-    for i in partition(vec![(path.clone(), entry)])? {
-        write(i.range.index_path(), i.bytes)?;
-        ranges.push(i.range);
-    }
-    let manifest = Manifest {
-        schema: 1,
-        channel: trust.channel.clone(),
-        reader: 1,
-        content_version: 1,
-        bootstrap: vec![path],
-        ranges,
-    };
     let issued = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-    let signed = sign_release(
-        &Publication {
-            manifest,
-            sequence: 1,
-            issued,
-            expires: issued + 3600,
-        },
-        &key,
-    )?;
-    write(
-        verify_pointer(&signed.pointer, &trust, issued)?.manifest_path(),
-        signed.manifest,
-    )?;
-    write("latest.json".into(), signed.pointer)?;
+    let fixture = Fixture {
+        channel: "fixture",
+        codec: Codec::Zstd,
+        issued,
+        expires: issued + 3600,
+        ..Fixture::new(&[("ui/test.bin", b"signed web fixture")])
+    };
+    assert_eq!(fixture.trust().key.as_bytes(), &FIXTURE_KEY);
+    for (name, bytes) in fixture.files()? {
+        write(name, bytes)?;
+    }
     Ok(())
 }
 

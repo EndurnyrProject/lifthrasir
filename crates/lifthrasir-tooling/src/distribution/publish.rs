@@ -40,8 +40,8 @@ pub struct Candidate {
     pub reused: usize,
 }
 
-const HAIR: &str = "ron/hair_paths.ron";
-const CLIENT: &str = "config/clientinfo.toml";
+use lifthrasir_data::hair::HAIR_PATHS as HAIR;
+use lifthrasir_distribution::CLIENT_CONFIG as CLIENT;
 type Pak = zip::ZipArchive<fs::File>;
 
 /// Bound reads even if the central directory understates the length.
@@ -417,10 +417,7 @@ mod tests {
         pack(
             &opts,
             &[
-                (
-                    "config/clientinfo.toml",
-                    "[server.security]\nca_certificate='data/custom'",
-                ),
+                (CLIENT, "[server.security]\nca_certificate='data/custom'"),
                 ("data/custom", "ca"),
                 ("data/loader.toml", "private"),
                 ("data/anchor", "ca"),
@@ -433,26 +430,42 @@ mod tests {
         let (manifest, rows) = inspect(&opts, &c);
         assert_eq!(
             rows.keys().map(String::as_str).collect::<Vec<_>>(),
-            ["ron/hair_paths.ron", "ui/a", "ui/alias"]
+            [HAIR, "ui/a", "ui/alias"]
         );
-        assert!(
-            manifest
-                .bootstrap
-                .contains(&"ron/hair_paths.ron".to_string())
-        );
+        assert!(manifest.bootstrap.iter().any(|path| path == HAIR));
+    }
+
+    /// The staging error names `reason`, so an unrelated failure cannot pass.
+    fn rejected(opts: &PublishOptions, reason: &str) {
+        let error = format!("{:#}", stage_release(opts).err().expect(reason));
+        assert!(error.contains(reason), "expected {reason:?}, got {error:?}");
+    }
+
+    #[test]
+    fn rejects_unsafe_policy_and_key_location() {
+        let dir = tempfile::tempdir().unwrap();
+        let opts = options(dir.path());
+        pack(&opts, &[]);
         let mut bad = opts.clone();
         bad.policy.bootstrap.push("ui/missing".into());
-        assert!(stage_release(&bad).is_err());
+        rejected(&bad, "bootstrap path missing or denied: ui/missing");
         bad = opts.clone();
         bad.policy.allow.push("../".into());
-        assert!(stage_release(&bad).is_err());
+        rejected(&bad, "invalid logical asset path");
         bad = opts.clone();
+        fs::create_dir_all(&opts.output).unwrap();
         bad.key_file = opts.output.join("key");
         fs::write(&bad.key_file, [9; 32]).unwrap();
-        assert!(stage_release(&bad).is_err());
-        for path in ["ron/hair_paths.ron", "UI/A"] {
+        rejected(&bad, "signing key inside output tree");
+    }
+
+    #[test]
+    fn rejects_reserved_or_colliding_pak_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let opts = options(dir.path());
+        for path in [HAIR, "UI/A"] {
             pack(&opts, &[(path, "collision")]);
-            assert!(stage_release(&opts).is_err(), "{path}");
+            rejected(&opts, "duplicate or reserved path");
         }
     }
 }

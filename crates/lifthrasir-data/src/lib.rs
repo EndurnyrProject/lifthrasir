@@ -3,6 +3,7 @@ pub mod effects;
 pub mod gr2;
 pub mod hair;
 pub mod lif;
+pub mod login;
 
 pub use catalogs::*;
 pub use effects::*;

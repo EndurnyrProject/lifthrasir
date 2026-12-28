@@ -56,7 +56,7 @@ budget = 2147483648
 
 Distribution paths are relative to the loader. Install the raw public key and `[server]` login configuration separately from published content. Use the existing clientinfo schema. Private CA paths are relative to the login file. Keep these files outside the cache. `budget` limits cached blob bytes. Each launch checks the signed pointer online. Retry repeats preparation without reopening the game. Progress counts encoded bootstrap bytes processed, including cached objects, not network usage.
 
-Build the publisher and desktop client from the same revision. The [headless login trace](../crates/lifthrasir-login-bootstrap/build.rs) records `ro://` requests from the startup catalogs, cursors, menu background and login scene. Both Remote and Hybrid reject releases missing a required bootstrap entry. Hover variants and maps still need publication, but load on demand in Remote mode.
+Build the publisher and desktop client from the same revision. The [login path list](../crates/lifthrasir-data/src/login.rs) holds the `ro://` requests from the startup catalogs, cursors, menu background and login scene. The desktop test `cold_login_paths_are_bootstrapped` traces the real startup and fails when the list is out of date. Both Remote and Hybrid reject releases missing a required bootstrap entry. Hover variants and maps still need publication, but load on demand in Remote mode.
 
 ### Complete desktop installation
 

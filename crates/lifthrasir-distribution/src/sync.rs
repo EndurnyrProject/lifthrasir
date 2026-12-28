@@ -25,6 +25,10 @@ pub struct StagedInstall {
 /// Return Cancelled to stop staging, retaining previously promoted objects.
 pub trait ProgressSink: Sync {
     fn report(&self, path: &str, done: u64, total: u64) -> Result<(), Error>;
+    /// Called before each durable activation step. An error stops the install there.
+    fn checkpoint(&self, _step: &str) -> Result<(), Error> {
+        Ok(())
+    }
 }
 impl ProgressSink for () {
     fn report(&self, _: &str, _: u64, _: u64) -> Result<(), Error> {

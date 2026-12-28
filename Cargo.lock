@@ -4565,8 +4565,8 @@ dependencies = [
  "anyhow",
  "clap",
  "indicatif",
+ "lifthrasir-data",
  "lifthrasir-distribution",
- "lifthrasir-login-bootstrap",
  "lifthrasir-pak",
  "lifthrasir-tooling",
  "ro-formats",
@@ -5509,8 +5509,8 @@ dependencies = [
  "lifthrasir-assets",
  "lifthrasir-client",
  "lifthrasir-client-ui",
+ "lifthrasir-data",
  "lifthrasir-distribution",
- "lifthrasir-login-bootstrap",
  "lifthrasir-pak",
  "lifthrasir-runtime",
  "lifthrasir-tooling",
@@ -5631,6 +5631,7 @@ dependencies = [
  "futures-lite",
  "futures-util",
  "js-sys",
+ "lifthrasir-distribution",
  "lifthrasir-pak",
  "rusqlite",
  "ruzstd",
@@ -5672,17 +5673,6 @@ dependencies = [
  "tokio",
  "toml",
  "transform-gizmo",
-]
-
-[[package]]
-name = "lifthrasir-login-bootstrap"
-version = "0.0.1"
-dependencies = [
- "bevy",
- "lifthrasir-assets",
- "lifthrasir-client",
- "lifthrasir-client-ui",
- "lifthrasir-distribution",
 ]
 
 [[package]]

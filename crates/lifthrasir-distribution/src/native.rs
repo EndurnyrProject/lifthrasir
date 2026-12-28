@@ -365,8 +365,13 @@ mod tests {
         let ok = get(3).unwrap();
         assert_eq!(ok.bytes, b"abc");
         assert_eq!(ok.etag.as_deref(), Some("\"v1\""));
-        for n in [3, 3, 2] {
-            assert!(get(n).is_err());
+        for (limit, reason) in [
+            (3, "HTTP 302"),
+            (3, "transformed response"),
+            (2, "exceeds byte limit"),
+        ] {
+            let error = get(limit).unwrap_err().to_string();
+            assert!(error.contains(reason), "{error}");
         }
         assert_eq!(worker.join().unwrap(), 4);
     }

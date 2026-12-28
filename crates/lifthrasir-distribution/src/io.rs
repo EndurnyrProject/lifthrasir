@@ -1,5 +1,5 @@
 //! Host adapters return boxed futures. Dropping the future cancels the caller's work.
-use crate::{DistributionError as Error, MemoryStore, Store, StoreOp, StoreReply};
+use crate::{DistributionError as Error, Store, StoreOp, StoreReply};
 use std::{
     collections::HashMap,
     pin::Pin,
@@ -187,8 +187,4 @@ impl Fetch for MemoryFetch {
     fn sleep(&self, _: Duration) -> IoFuture<'_, ()> {
         Box::pin(async {})
     }
-}
-/// Empty test origin and a private in-memory store.
-pub fn memory_backend() -> Backend {
-    Backend::new(MemoryFetch::default(), MemoryStore::default())
 }

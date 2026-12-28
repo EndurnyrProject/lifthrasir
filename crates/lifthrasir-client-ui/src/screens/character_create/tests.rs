@@ -239,7 +239,7 @@ fn online_hair_without_composite() {
         .add_systems(Update, scan_hair_catalog);
     let files = lifthrasir_data::hair::hair_paths(&CONTENT.map(String::from));
     let fixture = ron::to_string(&files).unwrap();
-    crate::install_hair_catalog(app.world_mut(), fixture.as_bytes()).unwrap();
+    app.insert_resource(HairCatalog::from_bootstrap(fixture.as_bytes()).unwrap());
     app.update();
     app.update();
     let catalog = app.world().resource::<HairCatalog>();
@@ -250,9 +250,13 @@ fn online_hair_without_composite() {
     form.0.hair_style = 7;
     step_hair_style(&mut form.0, catalog, 1);
     assert_eq!(form.0.hair_style, 1);
-    for invalid in ["not ron", "[]", r#"["unrelated"]"#] {
-        let error = crate::install_hair_catalog(app.world_mut(), invalid.as_bytes()).unwrap_err();
-        assert!(error.contains("ron/hair_paths.ron"));
+    for (invalid, reason) in [
+        ("not ron", "ro://ron/hair_paths.ron: "),
+        ("[]", "missing required head styles"),
+        (r#"["unrelated"]"#, "invalid or unordered hair paths"),
+    ] {
+        let error = HairCatalog::from_bootstrap(invalid.as_bytes()).unwrap_err();
+        assert!(error.contains(reason), "{invalid}: {error}");
     }
 }
 

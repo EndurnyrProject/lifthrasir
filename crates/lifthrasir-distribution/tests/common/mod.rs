@@ -1,58 +1,75 @@
-//! Signed in-memory origin shared by native installation tests.
+//! Helpers shared by the distribution tests.
+#![allow(dead_code)]
+use futures_lite::future::block_on;
 use lifthrasir_distribution::*;
 
+/// Publish `rows` as one sequence of the fixture channel.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn publish(http: &MemoryFetch, sequence: u64, rows: &[(&str, &[u8])], codec: Codec) -> Trust {
-    let key = SigningKey::from_bytes(&[37; 32]);
-    let trust = Trust {
-        channel: "stable".into(),
-        key: key.verifying_key(),
+    http.publish(&Fixture {
+        sequence,
+        codec,
+        ..Fixture::new(rows)
+    })
+}
+
+/// Fail unless the error names `reason`, so an earlier check cannot satisfy the test.
+#[track_caller]
+pub fn assert_rejected<T>(result: Result<T, DistributionError>, reason: &str) {
+    let Err(error) = result else {
+        panic!("expected failure: {reason}");
     };
-    let mut files = http.responses.lock().unwrap();
-    let mut put = |path: String, bytes| {
-        files.insert(
-            path,
-            Response {
-                status: 200,
-                bytes,
-                etag: None,
-            },
-        );
-    };
-    let mut entries = vec![];
-    for (path, raw) in rows {
-        let (entry, data) = encode_object(raw, codec).unwrap();
-        put(entry.object_path(), data);
-        entries.push((path.to_string(), entry));
-    }
-    let mut ranges = vec![];
-    for index in partition(entries).unwrap() {
-        put(index.range.index_path(), index.bytes);
-        ranges.push(index.range);
-    }
-    let manifest = Manifest {
-        schema: 1,
-        reader: 1,
-        channel: trust.channel.clone(),
-        content_version: sequence,
-        ranges,
-        bootstrap: vec![rows[0].0.into()],
-    };
-    let signed = sign_release(
-        &Publication {
-            manifest,
-            sequence,
-            issued: 1,
-            expires: u64::MAX,
-        },
-        &key,
-    )
-    .unwrap();
-    put(
-        verify_pointer(&signed.pointer, &trust, 1)
-            .unwrap()
-            .manifest_path(),
-        signed.manifest,
+    let error = error.to_string();
+    assert!(error.contains(reason), "expected {reason:?}, got {error:?}");
+}
+
+/// Contract every store adapter must satisfy.
+pub fn check_store(backend: Backend) {
+    use StoreOp::*;
+    let id = identify(b"blob");
+    let apply = |op| block_on(backend.apply(op));
+    let read = || apply(Read(id, 4)).unwrap();
+    assert_eq!(read(), StoreReply::Blob(None));
+    assert_rejected(
+        apply(Promote(id, b"fake".to_vec())),
+        "cache identity mismatch",
     );
-    put("latest.json".into(), signed.pointer);
-    trust
+    apply(Promote(id, b"blob".to_vec())).unwrap();
+    apply(Pin(id)).unwrap();
+    assert_eq!(apply(Evict(id)).unwrap(), StoreReply::Pinned);
+    assert_eq!(read(), StoreReply::Blob(Some(b"blob".to_vec())));
+    apply(Unpin(id)).unwrap();
+    apply(Evict(id)).unwrap();
+    assert_eq!(read(), StoreReply::Blob(None));
+    apply(Promote(id, b"blob".to_vec())).unwrap();
+    apply(Invalidate(id)).unwrap();
+    assert_eq!(read(), StoreReply::Blob(None));
+    let head = lifthrasir_distribution::Head {
+        sequence: 2,
+        payload_hash: id.0,
+        pointer: vec![1],
+        etag: None,
+    };
+    apply(Accept(id, head.clone())).unwrap();
+    apply(Accept(id, head.clone())).unwrap();
+    for (sequence, payload_hash) in [(1, id.0), (2, [0; 32])] {
+        let stale = lifthrasir_distribution::Head {
+            sequence,
+            payload_hash,
+            ..head.clone()
+        };
+        assert_rejected(
+            apply(Accept(id, stale)),
+            "replayed or conflicting publication sequence",
+        );
+    }
+    assert_eq!(apply(Head(id)).unwrap(), StoreReply::Head(Some(head)));
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        fn send(_: impl Send + 'static) {}
+        send(async move {
+            backend.apply(Read(id, 4)).await?;
+            backend.get(Request::new("latest.json", 1)).await
+        });
+    }
 }

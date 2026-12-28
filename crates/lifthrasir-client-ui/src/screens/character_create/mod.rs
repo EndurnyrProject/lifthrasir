@@ -46,8 +46,8 @@ use crate::screens::{
     character_preview::{PreviewCamera, spawn_preview_diorama},
     shared::{DISABLED_TINT, glow},
 };
+pub use hair::HairCatalog;
 use hair::*;
-pub use hair::{HairCatalog, install_hair_catalog};
 
 const NAME_MIN: usize = 4;
 const NAME_MAX: usize = 16;

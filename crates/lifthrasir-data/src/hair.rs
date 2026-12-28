@@ -1,5 +1,8 @@
 //! Head sprite and hair palette discovery for local scans and offline publication.
 
+/// Published catalog of head sprite paths, relative to `ro://`.
+pub const HAIR_PATHS: &str = "ron/hair_paths.ron";
+
 pub const HEAD_DIR: &str = "data/sprite/인간족/머리통/";
 const PALETTE_PREFIX: &str = "data/palette/머리/머리";
 

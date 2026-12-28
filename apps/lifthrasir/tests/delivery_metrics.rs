@@ -1,6 +1,4 @@
 //! Generated native delivery trace. Timings are observations, never pass thresholds.
-#[path = "../../../crates/lifthrasir-distribution/tests/common/mod.rs"]
-mod common;
 use lifthrasir_distribution::*;
 
 #[derive(Default)]
@@ -11,7 +9,7 @@ struct Cost {
 }
 
 /// Count successful origin bodies for each fresh session, keeping storage between launches.
-fn measure(hybrid: bool) -> Vec<Cost> {
+fn measure(hybrid: bool) -> [Cost; 4] {
     let tmp = tempfile::tempdir().unwrap();
     let http = MemoryFetch::default();
     let backend = Backend::new(http.clone(), MemoryStore::default()).with_install_root(tmp.path());
@@ -20,8 +18,7 @@ fn measure(hybrid: bool) -> Vec<Cost> {
     let shared = vec![3; 128 << 10];
     let model = vec![4; 32 << 10];
     let new_city = vec![5; 64 << 10];
-    let mut runs = Vec::new();
-    for (phase, seq) in [("cold", 1), ("warm", 1), ("patch", 2), ("city", 3)] {
+    [("cold", 1), ("warm", 1), ("patch", 2), ("city", 3)].map(|(phase, seq)| {
         let tile = vec![if seq == 1 { 6 } else { 7 }; 4096];
         let mut rows: Vec<(&str, &[u8])> = vec![
             ("ui/login", &login),
@@ -34,7 +31,10 @@ fn measure(hybrid: bool) -> Vec<Cost> {
         if seq == 3 {
             rows.push(("maps/b", &new_city));
         }
-        let trust = common::publish(&http, seq, &rows, Codec::Stored);
+        let trust = http.publish(&Fixture {
+            sequence: seq,
+            ..Fixture::new(&rows)
+        });
         http.requests.lock().unwrap().clear();
         let start = std::time::Instant::now();
         let session = bevy::tasks::block_on(async {
@@ -85,19 +85,14 @@ fn measure(hybrid: bool) -> Vec<Cost> {
             elapsed.as_micros(),
             cost.installed
         );
-        runs.push(cost);
-    }
-    runs
+        cost
+    })
 }
 
 #[test]
 fn delivery_cost_matrix() {
     for hybrid in [false, true] {
-        let runs = measure(hybrid);
-        assert_eq!(runs.len(), 4);
-        let [cold, warm, patch, city] = runs.as_slice() else {
-            unreachable!()
-        };
+        let [cold, warm, patch, city] = measure(hybrid);
         assert_eq!(cold.objects, 5);
         assert_eq!((warm.objects, warm.payload), (0, 0));
         assert_eq!((patch.objects, patch.payload), (1, 4096));

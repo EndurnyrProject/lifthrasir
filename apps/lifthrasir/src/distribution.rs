@@ -9,6 +9,7 @@ use lifthrasir_client::{
     infrastructure::config::{ClientConfig, Security, TrustedLogin, trusted_login},
 };
 use lifthrasir_client_ui::HairCatalog;
+use lifthrasir_data::{hair::HAIR_PATHS as HAIR, login::LOGIN_PATHS};
 use lifthrasir_distribution::{
     Backend, DistributionError, NativeOptions, ProgressSink, Session, Trust, VerifyingKey,
     discover_seed, native_backend, pin, prepare_hybrid_checked, prepare_remote_with_progress,
@@ -253,14 +254,9 @@ async fn prepare(
     })
 }
 
-const HAIR: &str = "ron/hair_paths.ron";
-
 /// The publisher generates the hair catalog separately from the traced pak assets.
 fn login_paths() -> impl Iterator<Item = &'static str> {
-    lifthrasir_login_bootstrap::LOGIN_PATHS
-        .iter()
-        .copied()
-        .chain([HAIR])
+    LOGIN_PATHS.iter().copied().chain([HAIR])
 }
 
 /// Both modes require the same login closure and a usable catalog.

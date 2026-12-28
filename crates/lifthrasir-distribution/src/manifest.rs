@@ -7,6 +7,8 @@ use ed25519_dalek::Signature;
 
 pub const MAX_POINTER: usize = 16 << 10;
 pub const MAX_MANIFEST: usize = 4 << 20;
+/// Server settings come from the installation, never from a release bootstrap.
+pub const CLIENT_CONFIG: &str = "config/clientinfo.toml";
 const POINTER: &[u8] = b"lifthrasir/pointer/v1\0";
 const MANIFEST: &[u8] = b"lifthrasir/manifest/v1\0";
 #[cfg(feature = "publisher")]
@@ -179,7 +181,7 @@ pub fn verify_manifest(bytes: &[u8], pointer: &Pointer, trust: &Trust) -> Result
         let i = m.ranges.partition_point(|r| r.end <= *path);
         if path.len() > 4096
             || normalize(path)? != *path
-            || path == "config/clientinfo.toml"
+            || path == CLIENT_CONFIG
             || !m.ranges.get(i).is_some_and(|r| r.contains(path))
         {
             return Err(Error::InvalidPath(path.clone()));

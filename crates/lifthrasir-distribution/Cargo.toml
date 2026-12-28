@@ -29,18 +29,6 @@ blake3 = "1.8"
 thiserror.workspace = true
 
 [[test]]
-name = "wire"
-required-features = ["publisher"]
-
-[[test]]
-name = "signatures"
-required-features = ["publisher"]
-
-[[test]]
-name = "native_cache"
-required-features = ["native"]
-
-[[test]]
 name = "web_store"
 harness = false
 
@@ -53,5 +41,7 @@ js-sys = "0.3.108"
 futures-lite = "2.7"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+# Tests need both features, so `cargo test -p lifthrasir-distribution` runs all of them.
+lifthrasir-distribution = { path = ".", features = ["native", "publisher"] }
 tempfile.workspace = true
 lifthrasir-pak = { path = "../lifthrasir-pak" }

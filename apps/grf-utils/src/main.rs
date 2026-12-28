@@ -165,7 +165,7 @@ fn run() -> Result<()> {
                 &fs::read_to_string(&policy).with_context(|| policy.display().to_string())?,
             )?;
             if policy.bootstrap.is_empty() {
-                policy.bootstrap = lifthrasir_login_bootstrap::LOGIN_PATHS
+                policy.bootstrap = lifthrasir_data::login::LOGIN_PATHS
                     .iter()
                     .map(|&path| path.to_owned())
                     .collect();

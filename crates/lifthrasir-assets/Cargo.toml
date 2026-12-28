@@ -4,6 +4,8 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+# The wasm build needs Bevy without default features, which a workspace entry with
+# default features cannot provide. Keep the version equal to the workspace one.
 bevy = { version = "0.20.1", default-features = false, features = ["std", "bevy_asset", "async_executor"] }
 event-listener = "5.4"
 futures-lite = "2.6.1"
