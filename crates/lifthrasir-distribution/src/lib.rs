@@ -3,7 +3,7 @@
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
 mod activation;
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
-pub use activation::prepare_hybrid;
+pub use activation::{prepare_hybrid, prepare_hybrid_checked};
 mod codec;
 mod content;
 mod index;

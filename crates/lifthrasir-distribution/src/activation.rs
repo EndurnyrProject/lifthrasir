@@ -68,6 +68,20 @@ pub async fn prepare_hybrid(
     seeds: &[SeedInventory],
     progress: &dyn ProgressSink,
 ) -> Result<Session, Error> {
+    let (session, ()) =
+        prepare_hybrid_checked(backend, trust, seeds, progress, async |_| Ok(())).await?;
+    Ok(session)
+}
+
+/// Let the host validate mandatory content while the writer still owns the staged files.
+/// A rejected candidate cannot advance active.json or collect previous releases.
+pub async fn prepare_hybrid_checked<T>(
+    backend: Backend,
+    trust: &Trust,
+    seeds: &[SeedInventory],
+    progress: &dyn ProgressSink,
+    validate: impl AsyncFnOnce(&Session) -> Result<T, Error>,
+) -> Result<(Session, T), Error> {
     let root = backend
         .install
         .clone()
@@ -90,6 +104,9 @@ pub async fn prepare_hybrid(
             .ok_or_else(|| Error::NotFound(path.clone()))?;
     }
     let manifest = release.pointer().manifest_hash;
+    let readers = std::sync::Arc::new(lock_file(&root, "readers.lock")?);
+    let session = Session::installed(backend, release, root.clone(), readers.clone());
+    let validated = validate(&session).await?;
     let bytes: Vec<_> = staged.objects.iter().flat_map(|id| id.0).collect();
     let inventory = blake3::hash(&bytes);
     let releases = root.join("releases");
@@ -112,7 +129,6 @@ pub async fn prepare_hybrid(
         inventory: *inventory.as_bytes(),
         previous,
     };
-    let readers = lock_file(&root, "readers.lock")?;
     progress.report("active.json", 0, 0)?;
     replace(
         &path,
@@ -125,5 +141,5 @@ pub async fn prepare_hybrid(
         readers.unlock().map_err(|e| storage(&root, e))?;
     }
     readers.try_lock_shared().map_err(|e| storage(&root, e))?;
-    Ok(Session::installed(backend, release, root, readers))
+    Ok((session, validated))
 }

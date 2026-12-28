@@ -5511,6 +5511,7 @@ dependencies = [
  "lifthrasir-distribution",
  "lifthrasir-pak",
  "lifthrasir-runtime",
+ "lifthrasir-tooling",
  "lifthrasir-ui",
  "net-aesir",
  "net-contract",

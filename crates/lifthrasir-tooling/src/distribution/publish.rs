@@ -1,4 +1,5 @@
 //! Stage release files without replacing the live pointer.
+use super::verify::read;
 use anyhow::{Context, Result, ensure};
 use lifthrasir_distribution::*;
 use std::{
@@ -94,6 +95,9 @@ fn select(pak: &mut Pak, policy: &Policy) -> Result<(u64, BTreeMap<String, usize
     ensure!(!protected.contains(HAIR), "reserved CA path {HAIR}");
     ensure!(!policy.allow.is_empty(), "empty allowlist");
     for rule in &policy.allow {
+        if rule == "main_bg.jpg" {
+            continue;
+        }
         let base = rule.strip_suffix('/').unwrap_or(rule);
         ensure!(
             normalize(base)? == base
@@ -162,7 +166,7 @@ fn select(pak: &mut Pak, policy: &Policy) -> Result<(u64, BTreeMap<String, usize
 fn immutable(path: &Path, bytes: &[u8]) -> Result<()> {
     if path.try_exists()? {
         ensure!(
-            fs::metadata(path)?.len() == bytes.len() as u64 && fs::read(path)? == bytes,
+            read(path, bytes.len() as u64).with_context(|| path.display().to_string())? == bytes,
             "immutable file mismatch: {}",
             path.display()
         );
@@ -183,16 +187,16 @@ fn prior(output: &Path, trust: &Trust, now: u64) -> Result<HashMap<ContentId, En
     if !file.try_exists()? {
         return Ok(entries);
     }
-    let Ok(pointer) = verify_pointer(&fs::read(file)?, trust, now) else {
+    let bytes = read(&file, MAX_POINTER as u64).context("latest.json")?;
+    let Ok(pointer) = verify_pointer(&bytes, trust, now) else {
         return Ok(entries);
     };
-    let m = verify_manifest(
-        &fs::read(output.join(pointer.manifest_path()))?,
-        &pointer,
-        trust,
-    )?;
+    let name = pointer.manifest_path();
+    let bytes = read(&output.join(&name), pointer.manifest_size).context(name)?;
+    let m = verify_manifest(&bytes, &pointer, trust)?;
     for range in &m.ranges {
-        let bytes = fs::read(output.join(range.index_path()))?;
+        let name = range.index_path();
+        let bytes = read(&output.join(&name), range.transfer_size).context(name)?;
         for entry in decode_index(range, &bytes)?.into_values() {
             entries.insert(entry.id, entry);
         }
@@ -243,7 +247,8 @@ pub fn stage_release(opts: &PublishOptions) -> Result<Candidate> {
         let entry = if let Some(entry) = known.get(&id) {
             *entry
         } else if let Some(entry) = previous.get(&id) {
-            let data = fs::read(root.join(entry.object_path())).with_context(|| path.clone())?;
+            let data = read(&root.join(entry.object_path()), entry.transfer_size)
+                .with_context(|| path.clone())?;
             decode_object(entry, &data).with_context(|| path.clone())?;
             reused += 1;
             *entry
@@ -344,6 +349,36 @@ mod tests {
             .unwrap();
         }
         (manifest, all)
+    }
+
+    #[test]
+    fn reuse_bounds_prior_artifacts_before_decoding() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options(dir.path());
+        pack(&opts, &[]);
+        let candidate = stage_release(&opts).unwrap();
+        let (manifest, rows) = inspect(&opts, &candidate);
+        let pointer = verify_pointer(&candidate.pointer, &candidate.trust, 10).unwrap();
+        fs::write(opts.output.join("latest.json"), &candidate.pointer).unwrap();
+        opts.sequence += 1;
+        for name in [
+            rows["ui/a"].object_path(),
+            manifest.ranges[0].index_path(),
+            pointer.manifest_path(),
+            "latest.json".into(),
+        ] {
+            let path = opts.output.join(&name);
+            let original = fs::read(&path).unwrap();
+            fs::write(&path, vec![0; MAX_POINTER + original.len() + 1]).unwrap();
+            let err = stage_release(&opts)
+                .err()
+                .expect("oversized prior artifact");
+            assert!(
+                err.root_cause().to_string().contains("file exceeds"),
+                "{name}: {err:#}"
+            );
+            fs::write(&path, original).unwrap();
+        }
     }
 
     #[test]

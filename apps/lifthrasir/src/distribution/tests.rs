@@ -53,6 +53,8 @@ fn legacy_loader_is_offline() {
     assert!(configure_assets(&mut App::new(), &loader).is_err());
 }
 
+mod publisher;
+
 /// Publish a signed synthetic bootstrap using the installation key.
 fn publish(http: &MemoryFetch, key: &SigningKey) {
     let mut files = http.responses.lock().unwrap();

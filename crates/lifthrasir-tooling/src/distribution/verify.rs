@@ -10,7 +10,7 @@ use std::{
 };
 
 /// Never allocate using unchecked on-disk lengths.
-fn read(path: &Path, limit: u64) -> Result<Vec<u8>> {
+pub(super) fn read(path: &Path, limit: u64) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     fs::File::open(path)?
         .take(limit + 1)

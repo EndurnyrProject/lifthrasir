@@ -8,9 +8,10 @@ use lifthrasir_client::{
     core::{RetryDistribution, StartupStatus},
     infrastructure::config::{ClientConfig, Security, TrustedLogin, trusted_login},
 };
+use lifthrasir_client_ui::HairCatalog;
 use lifthrasir_distribution::{
     Backend, DistributionError, NativeOptions, ProgressSink, Session, Trust, VerifyingKey,
-    discover_seed, native_backend, pin, prepare_hybrid, prepare_remote_with_progress,
+    discover_seed, native_backend, pin, prepare_hybrid_checked, prepare_remote_with_progress,
 };
 use serde::Deserialize;
 use std::{
@@ -138,7 +139,7 @@ struct Job {
 struct Prepared {
     session: Session,
     login: TrustedLogin,
-    hair: Vec<u8>,
+    hair: HairCatalog,
 }
 
 /// Only one live attempt. Retry requests during a job or after activation are discarded.
@@ -210,7 +211,7 @@ async fn prepare(
         budget: settings.budget,
     })
     .map_err(|e| e.to_string())?;
-    let session = if settings.hybrid {
+    let (session, hair) = if settings.hybrid {
         let mut seeds = Vec::new();
         let cache = settings.cache_dir.join("seeds");
         for seed in &settings.seeds {
@@ -220,7 +221,15 @@ async fn prepare(
                 seeds.push(inventory);
             }
         }
-        prepare_hybrid(backend, &trust, &seeds, &Progress(report)).await
+        prepare_hybrid_checked(
+            backend,
+            &trust,
+            &seeds,
+            &Progress(report),
+            validate_bootstrap,
+        )
+        .await
+        .map_err(|e| e.to_string())?
     } else {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -229,23 +238,32 @@ async fn prepare(
         let release = pin(&backend, &trust, now)
             .await
             .map_err(|e| format!("latest.json: {e}"))?;
-        prepare_remote_with_progress(backend, release, report).await
-    }
-    .map_err(|e| e.to_string())?;
-    for path in include_str!("distribution/login.txt").lines() {
-        if !session.bootstrap_paths().iter().any(|p| p == path) {
-            return Err(format!("Missing bootstrap path: {path}"));
-        }
-    }
-    let hair = session
-        .read("ron/hair_paths.ron")
-        .await
-        .map_err(|e| e.to_string())?;
+        let session = prepare_remote_with_progress(backend, release, report)
+            .await
+            .map_err(|e| e.to_string())?;
+        let hair = validate_bootstrap(&session)
+            .await
+            .map_err(|e| e.to_string())?;
+        (session, hair)
+    };
     Ok(Prepared {
         session,
         login,
         hair,
     })
+}
+
+/// Both modes require the same login closure and a usable catalog.
+async fn validate_bootstrap(session: &Session) -> Result<HairCatalog, DistributionError> {
+    for path in include_str!("distribution/login.txt").lines() {
+        if !session.bootstrap_paths().iter().any(|p| p == path) {
+            return Err(DistributionError::Delivery(format!(
+                "Missing bootstrap path: {path}"
+            )));
+        }
+    }
+    let hair = session.read("ron/hair_paths.ron").await?;
+    HairCatalog::from_bootstrap(&hair).map_err(DistributionError::Delivery)
 }
 
 /// Commit to the world in one exclusive system, after validation has finished.
@@ -264,7 +282,7 @@ fn poll(world: &mut World) {
     launch.job = None;
     let gate = launch.gate.clone();
     let outcome = result.and_then(|prepared| {
-        lifthrasir_client_ui::install_hair_catalog(world, &prepared.hair)?;
+        world.insert_resource(prepared.hair);
         gate.ready(prepared.session).map_err(|e| e.to_string())?;
         world.insert_resource(prepared.login);
         Ok(())

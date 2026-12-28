@@ -40,6 +40,7 @@ serde.workspace = true
 lifthrasir-distribution = { path = "../../crates/lifthrasir-distribution", features = ["native"] }
 
 [dev-dependencies]
+lifthrasir-tooling = { path = "../../crates/lifthrasir-tooling" }
 gltf.workspace = true
 ron.workspace = true
 lifthrasir-distribution = { path = "../../crates/lifthrasir-distribution", features = ["publisher"] }

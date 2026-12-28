@@ -24,7 +24,7 @@ use lifthrasir_data::hair::{HEAD_DIR, hair_palette, head_sprite};
 
 /// The hair styles per sex and the palette colours per style found in the content.
 #[derive(Resource, Default, Debug, PartialEq)]
-pub(super) struct HairCatalog {
+pub struct HairCatalog {
     styles: HashMap<Gender, Vec<u16>>,
     palettes: HashMap<(u16, Gender), Vec<u16>>,
 }
@@ -214,20 +214,27 @@ pub(super) struct HeadAssets<'w> {
 
 /// Install verified bootstrap data before login. Never replace the catalog on validation failure.
 pub fn install_hair_catalog(world: &mut World, bytes: &[u8]) -> Result<(), String> {
-    const PATH: &str = "ro://ron/hair_paths.ron";
-    let files: Vec<String> = ron::de::from_bytes(bytes).map_err(|e| format!("{PATH}: {e}"))?;
-    if lifthrasir_data::hair::hair_paths(&files) != files {
-        return Err(format!("{PATH}: invalid or unordered hair paths"));
-    }
-    let catalog = HairCatalog::scan(files.iter().map(String::as_str));
-    if [Gender::Male, Gender::Female]
-        .into_iter()
-        .any(|sex| catalog.styles(sex).is_empty())
-    {
-        return Err(format!("{PATH}: missing required head styles"));
-    }
-    world.insert_resource(catalog);
+    world.insert_resource(HairCatalog::from_bootstrap(bytes)?);
     Ok(())
+}
+
+impl HairCatalog {
+    /// Validate the complete catalog before committing a desktop installation.
+    pub fn from_bootstrap(bytes: &[u8]) -> Result<Self, String> {
+        const PATH: &str = "ro://ron/hair_paths.ron";
+        let files: Vec<String> = ron::de::from_bytes(bytes).map_err(|e| format!("{PATH}: {e}"))?;
+        if lifthrasir_data::hair::hair_paths(&files) != files {
+            return Err(format!("{PATH}: invalid or unordered hair paths"));
+        }
+        let catalog = HairCatalog::scan(files.iter().map(String::as_str));
+        if [Gender::Male, Gender::Female]
+            .into_iter()
+            .any(|sex| catalog.styles(sex).is_empty())
+        {
+            return Err(format!("{PATH}: missing required head styles"));
+        }
+        Ok(catalog)
+    }
 }
 
 /// Scans the content for hair styles and colours, once per run.

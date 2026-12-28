@@ -13,6 +13,7 @@ use std::{
 };
 
 const CHUNK: u64 = 4 << 20;
+const CONCURRENT_TRANSFERS: usize = 4;
 
 /// Encoded payload received during this attempt, excluding metadata.
 #[derive(Debug)]
@@ -136,19 +137,34 @@ impl Transfers<'_> {
     }
 }
 
+/// Estimate the disk space occupied by encoded download prefixes.
+fn staging_bytes(sizes: impl Iterator<Item = u64>) -> u64 {
+    let mut largest = [0; CONCURRENT_TRANSFERS];
+    for size in sizes {
+        // Only complete chunks before the final response are written to disk.
+        let prefix = size.saturating_sub(1) / CHUNK * CHUNK;
+        if prefix > largest[0] {
+            largest[0] = prefix;
+            largest.sort_unstable();
+        }
+    }
+    largest.into_iter().sum()
+}
+
 /// Reserve space for new decoded objects, partial transfers and the inventory, never old files.
-fn preflight(root: &Path, missing: &[(String, Entry)], count: usize) -> Result<(), Error> {
+fn preflight(
+    root: &Path,
+    missing: &[(String, Entry)],
+    count: usize,
+    staging: u64,
+) -> Result<(), Error> {
     let available = fs4::available_space(root).map_err(|e| storage(root, e))?;
     let required = missing
         .iter()
         .fold((1 << 20) + count as u64 * 128, |sum, (_, e)| {
             sum.saturating_add(e.size.next_multiple_of(4096))
-                .saturating_add(if e.transfer_size > CHUNK {
-                    e.transfer_size
-                } else {
-                    0
-                })
-        });
+        })
+        .saturating_add(staging);
     if required > available {
         return Err(storage(
             root,
@@ -189,7 +205,10 @@ pub async fn stage_hybrid(
         .into_values()
         .filter(|(_, entry)| verified(&object(root, entry.id), *entry).is_err())
         .collect();
-    preflight(root, &missing, objects.len())?;
+    // Seed copies need decoded space but never a partial download.
+    if !seeds.is_empty() {
+        preflight(root, &missing, objects.len(), 0)?;
+    }
     let mut pending = Vec::new();
     let mut total = 0;
     for (path, entry) in missing {
@@ -204,6 +223,8 @@ pub async fn stage_hybrid(
             pending.push((path, entry));
         }
     }
+    let staging = staging_bytes(pending.iter().map(|(_, entry)| entry.transfer_size));
+    preflight(root, &pending, objects.len(), staging)?;
     let transfers = Transfers {
         backend,
         dir,
@@ -219,11 +240,25 @@ pub async fn stage_hybrid(
                 .map_err(|e| Error::Storage(format!("{path}: {e}")))?;
             progress.report(&path, work.done.load(Ordering::Relaxed), work.total)
         })
-        .buffer_unordered(4)
+        .buffer_unordered(CONCURRENT_TRANSFERS)
         .try_collect::<Vec<_>>()
         .await?;
     Ok(StagedInstall {
         transfer_bytes: transfers.done.into_inner(),
         objects,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn staging_space_counts_only_concurrent_prefixes() {
+        // Four transfers at once. The last chunk stays in memory, even for an exact multiple.
+        let sizes = [CHUNK, 2 * CHUNK, 3 * CHUNK, 4 * CHUNK, 5 * CHUNK, 6 * CHUNK];
+        assert_eq!(staging_bytes(sizes.into_iter()), 14 * CHUNK);
+        assert_eq!(staging_bytes([CHUNK + 1].into_iter()), CHUNK);
+        assert_eq!(staging_bytes([CHUNK].into_iter()), 0);
+    }
 }

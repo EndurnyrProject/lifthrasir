@@ -19,7 +19,7 @@ pub struct Session {
     bootstrap: HashMap<ContentId, Vec<u8>>,
     pending: Pending,
     #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
-    installed: Option<(std::path::PathBuf, std::fs::File)>,
+    installed: Option<(std::path::PathBuf, Arc<std::fs::File>)>,
 }
 
 /// Last waiter removes the shared result even when a caller drops its future.
@@ -81,7 +81,7 @@ impl Session {
         backend: Backend,
         release: Release,
         root: std::path::PathBuf,
-        lease: std::fs::File,
+        lease: Arc<std::fs::File>,
     ) -> Self {
         Self {
             backend,
