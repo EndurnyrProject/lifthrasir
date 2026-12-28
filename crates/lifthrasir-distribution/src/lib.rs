@@ -10,6 +10,8 @@ mod native;
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
 pub use native::{NativeOptions, native_backend};
 mod release;
+mod resolver;
+pub use resolver::{Session, prepare_remote};
 mod storage;
 
 pub use release::{Release, pin};
@@ -34,6 +36,8 @@ pub use content::{ContentId, identify, normalize};
 pub enum DistributionError {
     #[error("invalid logical asset path: {0:?}")]
     InvalidPath(String),
+    #[error("asset not found in pinned release: {0}")]
+    NotFound(String),
     #[error("invalid distribution data: {0}")]
     InvalidData(&'static str),
     #[error("transient delivery failure: {0}")]
