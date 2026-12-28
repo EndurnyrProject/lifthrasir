@@ -1,0 +1,52 @@
+// EF_BOTTOM_EVILLAND (674): hovering curse spirits, one loop per live field.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 286.0), quad: (225.0, 75.0), color: (117, 54, 151, 136)),
+                (at: 24, offset: (319.0, 286.0), quad: (272.0, 81.0), color: (117, 54, 151, 204)),
+                (at: 48, offset: (319.0, 286.0), quad: (225.0, 75.0), color: (117, 54, 151, 136)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 286.0), quad: (253.0, 69.0), color: (216, 79, 158, 166)),
+                (at: 24, offset: (319.0, 286.0), quad: (260.0, 71.0), color: (216, 79, 158, 203)),
+                (at: 48, offset: (319.0, 286.0), quad: (253.0, 69.0), color: (216, 79, 158, 166)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/curse.bmp"],
+            blend: Blend,
+            keys: [
+                (at: 0, offset: (243.0, 234.0), quad: (82.0, 82.0), color: (239, 178, 255, 192)),
+                (at: 24, offset: (246.0, 248.0), quad: (82.0, 82.0), color: (239, 178, 255, 231)),
+                (at: 48, offset: (243.0, 234.0), quad: (82.0, 82.0), color: (239, 178, 255, 192)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/curse.bmp"],
+            blend: Blend,
+            keys: [
+                (at: 0, offset: (395.0, 248.0), quad: (82.0, 82.0), color: (239, 178, 255, 192)),
+                (at: 24, offset: (392.0, 234.0), quad: (82.0, 82.0), color: (239, 178, 255, 231)),
+                (at: 48, offset: (395.0, 248.0), quad: (82.0, 82.0), color: (239, 178, 255, 192)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/fire_smoke_a.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 271.0), quad: (189.0, 49.0), color: (161, 81, 255, 135)),
+                (at: 12, offset: (336.0, 260.0), quad: (176.0, 77.0), color: (161, 81, 255, 164)),
+                (at: 32, offset: (299.0, 265.0), quad: (186.0, 63.0), color: (161, 81, 255, 120)),
+                (at: 48, offset: (319.0, 271.0), quad: (189.0, 49.0), color: (161, 81, 255, 135)),
+            ],
+        ),
+    ],
+)

@@ -1,0 +1,61 @@
+// NPC_HELLJUDGEMENT has no mapped animation. The caster burst is independent of Curse.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 284.0), quad: (46.0, 19.0), color: (255, 45, 65, 0)),
+                (at: 5, offset: (319.0, 284.0), quad: (186.0, 51.0), color: (255, 45, 65, 214)),
+                (at: 18, offset: (319.0, 284.0), quad: (365.0, 94.0), color: (255, 45, 65, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/fire_smoke_a.bmp"],
+            blend: Add,
+            keys: [
+                (at: 1, offset: (294.0, 281.0), quad: (24.0, 20.0), color: (255, 45, 65, 0)),
+                (at: 7, offset: (254.0, 248.0), quad: (125.0, 100.0), color: (255, 45, 65, 214)),
+                (at: 19, offset: (198.0, 203.0), quad: (103.0, 162.0), color: (255, 45, 65, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 4, offset: (233.0, 131.0), quad: (12.0, 43.0), color: (255, 45, 65, 0)),
+                (at: 8, offset: (233.0, 212.0), quad: (41.0, 201.0), color: (255, 45, 65, 245)),
+                (at: 14, offset: (233.0, 276.0), quad: (12.0, 16.0), color: (255, 45, 65, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/fire_smoke_a.bmp"],
+            blend: Add,
+            keys: [
+                (at: 1, offset: (344.0, 281.0), quad: (24.0, 20.0), color: (255, 45, 65, 0)),
+                (at: 7, offset: (384.0, 248.0), quad: (125.0, 100.0), color: (255, 45, 65, 214)),
+                (at: 19, offset: (440.0, 203.0), quad: (103.0, 162.0), color: (255, 45, 65, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 4, offset: (405.0, 131.0), quad: (12.0, 43.0), color: (255, 45, 65, 0)),
+                (at: 8, offset: (405.0, 212.0), quad: (41.0, 201.0), color: (255, 45, 65, 245)),
+                (at: 14, offset: (405.0, 276.0), quad: (12.0, 16.0), color: (255, 45, 65, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/devil.bmp"],
+            blend: Blend,
+            keys: [
+                (at: 0, offset: (319.0, 160.0), quad: (8.0, 16.0), color: (255, 141, 148, 0)),
+                (at: 5, offset: (319.0, 145.0), quad: (67.0, 113.0), color: (255, 141, 148, 254)),
+                (at: 12, offset: (319.0, 136.0), quad: (79.0, 128.0), color: (255, 141, 148, 222)),
+                (at: 19, offset: (319.0, 121.0), quad: (96.0, 129.0), color: (255, 141, 148, 0)),
+            ],
+        ),
+    ],
+)

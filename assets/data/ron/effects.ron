@@ -138,9 +138,12 @@
         532: (success_only: true), // NJ_BUNSINJYUTSU: Aesir reports whether the status started.
         // These monster skills report the status start result, not just a cast attempt.
         201: (success_only: true), // NPC_KEEPING
+        203: (success_only: true), // NPC_DARKBLESSING
         204: (success_only: true), // NPC_BARRIER
         205: (success_only: true), // NPC_DEFENDER
         207: (success_only: true), // NPC_HALLUCINATION
+        342: (success_only: true), // NPC_STOP
+        343: (success_only: true), // NPC_WEAPONBRAKER
         349: (success_only: true), // NPC_POWERUP
         671: (success_only: true), // NPC_MAGICMIRROR
         675: (success_only: true), // NPC_STONESKIN
@@ -2598,14 +2601,25 @@
         187: (visuals: [Str("windhit1.str")], sound: Some("_hit_fist1.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_WINDATTACK
         188: (visuals: [Sprite("이팩트/poisonhit")], sound: Some("effect/ef_poisonattack.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_POISONATTACK
         189: (visuals: [Str("holyhit.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_HOLYATTACK
-        // Native EF_KEEPING (214) and EF_DEFFENDER (213). Barrier has no mapped cast art.
+        192: (visuals: [Str("magical.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_MAGICALATTACK (EF_MAGICALATTHIT 182)
+        199: (visuals: [Str("npc_blood_drain.strfx.ron")], sound: None, placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_BLOODDRAIN (216)
+        // Native EF_KEEPING (214) and EF_DEFFENDER (213). Dark Blessing and Barrier have no mapped cast art.
         201: (visuals: [Str("keeping.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_KEEPING
+        203: (visuals: [Str("npc_dark_blessing.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_DARKBLESSING
         204: (visuals: [Str("npc_barrier.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_BARRIER
         205: (visuals: [Str("deffender.str")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_DEFENDER
         // No mapped art for Lick or Hallucination. Lick drains SP even when its stun fails.
         206: (visuals: [Str("npc_lick.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_LICK
         207: (visuals: [Str("npc_hallucination.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_HALLUCINATION
+        338: (visuals: [Str("npc_dark_cross.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_DARKCROSS (450)
+        // Dummy cells: play once on ground placement, never on individual hits.
+        339: (visuals: [Str("npc_grand_darkness.strfx.ron")], sound: None, placement: Ground, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_GRANDDARKNESS
         340: (visuals: [Shader("soul_strike")], sound: Some("effect/ef_soulstrike.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_DARKSTRIKE, reuses MG_SOULSTRIKE (13)
+        342: (visuals: [Sprite("이팩트/스톱")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_STOP (453)
+        // Weapon Breaker grants a buff. Armor Break and Change Undead report hits, not status results.
+        343: (visuals: [Str("npc_weapon_breaker.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_WEAPONBRAKER
+        344: (visuals: [Str("npc_armor_break.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_ARMORBRAKE
+        348: (visuals: [Str("npc_change_undead.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_CHANGEUNDEAD
         // EF_AGIUP (456) has Power Up's sound but no animation.
         349: (visuals: [Str("npc_powerup.strfx.ron")], sound: Some("effect/mon_폭기.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_POWERUP
         350: (visuals: [Str("inc_agi.strfx.ron")], sound: Some("effect/ef_incagility.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_AGIUP, reuses AL_INCAGI (29)
@@ -2617,6 +2631,10 @@
             repeating: false,
             shake: Some((amplitude: 4.0, duration_secs: 0.5)),
         ),
+        657: (visuals: [Str("npc_acid_breath.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_ACIDBREATH
+        // Pulse Strike shares EF_SOULBREAKER2 (409) with Meteor Assault. Both blasts play once per caster.
+        661: (visuals: [Str("meteor_assault.strfx.ron")], sound: Some("effect/메테오 어썰트.wav"), placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_PULSESTRIKE
+        662: (visuals: [Str("npc_hell_judgement.strfx.ron")], sound: None, placement: Caster, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_HELLJUDGEMENT
         // WideAilment reports one cast at the selected unit before individual resistance rolls.
         // Wide Freeze uses EF_STORMGUST (89) once, not the wizard's repeating field.
         664: (visuals: [Str("stormgust.str")], sound: Some("effect/wizard_stormgust.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_WIDEFREEZE
@@ -2624,6 +2642,8 @@
         // No mapped cast art for the other five area ailments. Wide Sleep has a native sound.
         666: (visuals: [Str("npc_wide_stone.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_WIDESTONE
         668: (visuals: [Str("npc_wide_sleep.strfx.ron")], sound: Some("effect/widesleep.wav"), placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_WIDESLEEP
+        // Like Sanctuary, the skill-unit group owns the loop, not its periodic hits.
+        670: (visuals: [Str("npc_evil_land.strfx.ron")], sound: None, placement: Ground, color: (1.0, 1.0, 1.0, 1.0), repeating: true), // NPC_EVILLAND (674)
         // No native cast mapping for Magic Mirror, Stone Skin, Anti Magic or Invincible.
         671: (visuals: [Str("npc_magic_mirror.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_MAGICMIRROR
         672: (visuals: [Str("npc_slow_cast.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_SLOWCAST

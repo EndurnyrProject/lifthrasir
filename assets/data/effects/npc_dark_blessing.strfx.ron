@@ -1,0 +1,34 @@
+// NPC_DARKBLESSING has no mapped animation. A reaper descends on successful Coma.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/ring_b.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (319.0, 284.0), quad: (60.0, 21.0), color: (255, 45, 65, 0)),
+                (at: 4, offset: (319.0, 284.0), quad: (164.0, 50.0), color: (255, 45, 65, 225)),
+                (at: 17, offset: (319.0, 284.0), quad: (10.0, 5.0), color: (255, 45, 65, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 1, offset: (319.0, 250.0), quad: (57.0, 9.0), color: (255, 45, 65, 0)),
+                (at: 7, offset: (319.0, 215.0), quad: (132.0, 163.0), color: (255, 45, 65, 197)),
+                (at: 17, offset: (319.0, 252.0), quad: (4.0, 36.0), color: (255, 45, 65, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/curse.bmp"],
+            blend: Blend,
+            keys: [
+                (at: 0, offset: (319.0, 162.0), quad: (20.0, 20.0), color: (255, 181, 201, 0)),
+                (at: 5, offset: (319.0, 162.0), quad: (116.0, 116.0), color: (255, 181, 201, 255)),
+                (at: 11, offset: (319.0, 161.0), quad: (118.0, 118.0), color: (255, 181, 201, 220)),
+                (at: 16, offset: (319.0, 230.0), quad: (41.0, 112.0), color: (255, 181, 201, 0)),
+            ],
+        ),
+    ],
+)

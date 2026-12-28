@@ -1,0 +1,73 @@
+// NPC_ACIDBREATH has no mapped animation. Corrosive spray bursts along the struck lane.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/poison_smoke.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (287.0, 238.0), quad: (24.0, 26.0), color: (198, 255, 86, 0)),
+                (at: 4, offset: (295.0, 239.0), quad: (87.0, 68.0), color: (198, 255, 86, 212)),
+                (at: 13, offset: (271.0, 217.0), quad: (109.0, 91.0), color: (198, 255, 86, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/poison_smoke.bmp"],
+            blend: Add,
+            keys: [
+                (at: 2, offset: (333.0, 238.0), quad: (24.0, 26.0), color: (198, 255, 86, 0)),
+                (at: 6, offset: (341.0, 247.0), quad: (87.0, 68.0), color: (198, 255, 86, 212)),
+                (at: 15, offset: (363.0, 225.0), quad: (109.0, 91.0), color: (198, 255, 86, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/poison_smoke.bmp"],
+            blend: Add,
+            keys: [
+                (at: 4, offset: (311.0, 238.0), quad: (24.0, 26.0), color: (198, 255, 86, 0)),
+                (at: 8, offset: (319.0, 217.0), quad: (87.0, 68.0), color: (198, 255, 86, 212)),
+                (at: 17, offset: (319.0, 195.0), quad: (109.0, 91.0), color: (198, 255, 86, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 2, offset: (319.0, 243.0), quad: (9.0, 10.0), color: (198, 255, 29, 0)),
+                (at: 5, offset: (285.0, 192.0), quad: (17.0, 22.0), color: (198, 255, 29, 254)),
+                (at: 9, offset: (251.0, 217.0), quad: (12.0, 19.0), color: (198, 255, 29, 208)),
+                (at: 13, offset: (258.0, 283.0), quad: (6.0, 26.0), color: (198, 255, 29, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 3, offset: (319.0, 243.0), quad: (9.0, 10.0), color: (198, 255, 29, 0)),
+                (at: 6, offset: (347.0, 201.0), quad: (17.0, 22.0), color: (198, 255, 29, 254)),
+                (at: 10, offset: (375.0, 225.0), quad: (12.0, 19.0), color: (198, 255, 29, 208)),
+                (at: 14, offset: (382.0, 283.0), quad: (6.0, 26.0), color: (198, 255, 29, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 4, offset: (319.0, 243.0), quad: (9.0, 10.0), color: (198, 255, 29, 0)),
+                (at: 7, offset: (336.0, 210.0), quad: (17.0, 22.0), color: (198, 255, 29, 254)),
+                (at: 11, offset: (354.0, 233.0), quad: (12.0, 19.0), color: (198, 255, 29, 208)),
+                (at: 15, offset: (361.0, 283.0), quad: (6.0, 26.0), color: (198, 255, 29, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 5, offset: (319.0, 243.0), quad: (9.0, 10.0), color: (198, 255, 29, 0)),
+                (at: 8, offset: (299.0, 219.0), quad: (17.0, 22.0), color: (198, 255, 29, 254)),
+                (at: 12, offset: (280.0, 241.0), quad: (12.0, 19.0), color: (198, 255, 29, 208)),
+                (at: 16, offset: (287.0, 283.0), quad: (6.0, 26.0), color: (198, 255, 29, 0)),
+            ],
+        ),
+    ],
+)

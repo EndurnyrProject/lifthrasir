@@ -64,6 +64,7 @@ const VFX_BODY_HEIGHT: f32 = 9.0;
 /// Beat), so `div` hits read as a sequence rather than one stacked total.
 const HIT_STAGGER_SECS: f32 = 0.15;
 const MG_FROSTDIVER: u32 = 15;
+const NPC_BLOODDRAIN: u32 = 199;
 const TK_SEVENWIND: u32 = 425;
 const EF_BEGINASURA1: u32 = 467;
 const SL_SMA: u32 = 469;
@@ -488,6 +489,11 @@ pub fn on_skill_damage(
                 Some(target),
                 event.src_delay as i32,
             );
+        }
+
+        // Aesir drains only on positive damage; reserve the caster burst for that hit.
+        if event.skill_id == NPC_BLOODDRAIN && (event.missed || event.damage <= 0) {
+            continue;
         }
 
         if event.level_display == SkillLevelDisplay::NoAnimation
@@ -2189,6 +2195,71 @@ mod tests {
         assert_eq!(anchors, vec![Some(caster)], "one cast, one caster burst");
         let sfx = app.world().resource::<Messages<PlaySkillSfx>>();
         assert_eq!(sfx.get_cursor().read(sfx).count(), 1);
+    }
+
+    #[test]
+    fn blood_drain_plays_on_the_caster_only_after_a_positive_hit() {
+        use crate::domain::combat::components::AttackTimer;
+
+        let mut app = test_app();
+        app.add_systems(Update, on_skill_damage)
+            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO))
+            .insert_resource(skill_catalog(
+                199,
+                EffectDescriptor {
+                    visuals: vec![Visual::Str("blood_drain.strfx.ron".to_string())],
+                    placement: EffectPlacement::Caster,
+                    ..Default::default()
+                },
+            ));
+        let caster = spawn_unit(&mut app, 100);
+        let target = spawn_unit(&mut app, 200);
+        let mut numbers = app
+            .world()
+            .resource::<Messages<DisplayDamageNumber>>()
+            .get_cursor();
+
+        for (missed, damage, number, effects) in [
+            (true, 10, Some((DamageDisplayType::Miss, 0)), 0),
+            (false, 0, Some((DamageDisplayType::Normal, 0)), 0),
+            (false, SkillDamageReceived::MOTION_ONLY, None, 0),
+            (false, 10, Some((DamageDisplayType::Normal, 10)), 1),
+        ] {
+            app.world_mut().write_message(SkillDamageReceived {
+                skill_id: 199,
+                missed,
+                level: 1,
+                src_id: 100,
+                target_id: 200,
+                server_tick: 0,
+                damage,
+                div: 1,
+                type_: 0,
+                src_delay: 300,
+                dst_delay: 0,
+                level_display: SkillLevelDisplay::Level,
+            });
+            app.update();
+
+            assert_eq!(
+                active_effects(&mut app),
+                effects,
+                "missed={missed}, damage={damage}"
+            );
+            let mut emitted = numbers
+                .read(app.world().resource::<Messages<DisplayDamageNumber>>())
+                .map(|msg| (msg.entity, msg.damage_type, msg.amount));
+            assert_eq!(
+                emitted.next(),
+                number.map(|(kind, amount)| (target, kind, amount))
+            );
+            assert_eq!(emitted.next(), None);
+            assert!(app.world().get::<AttackTimer>(caster).is_some());
+            app.world_mut().entity_mut(caster).remove::<AttackTimer>();
+        }
+
+        let anchor = app.world_mut().query::<&EffectAnchor>().single(app.world());
+        assert!(matches!(anchor, Ok(EffectAnchor::Entity(entity)) if *entity == caster));
     }
 
     /// Plays `skill_id` as a single hit on a unit at `target_pos` with the real
