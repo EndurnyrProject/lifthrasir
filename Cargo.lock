@@ -5520,7 +5520,9 @@ version = "0.0.1"
 dependencies = [
  "blake3",
  "lifthrasir-pak",
+ "ruzstd",
  "thiserror 2.0.24",
+ "zstd 0.14.6",
 ]
 
 [[package]]

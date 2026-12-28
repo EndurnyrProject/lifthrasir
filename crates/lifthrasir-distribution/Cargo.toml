@@ -3,9 +3,18 @@ name = "lifthrasir-distribution"
 version.workspace = true
 edition.workspace = true
 
+[features]
+publisher = ["dep:zstd"]
+
 [dependencies]
+ruzstd = "0.9.1"
+zstd = { version = "0.14.6", optional = true }
 blake3 = "1.8"
 thiserror.workspace = true
+
+[[test]]
+name = "wire"
+required-features = ["publisher"]
 
 [dev-dependencies]
 lifthrasir-pak = { path = "../lifthrasir-pak" }
