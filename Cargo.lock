@@ -5511,10 +5511,12 @@ version = "0.0.1"
 dependencies = [
  "bevy",
  "bevy_common_assets",
+ "console_error_panic_hook",
  "encoding_rs",
  "event-listener",
  "futures-lite",
  "image",
+ "js-sys",
  "lifthrasir-data",
  "lifthrasir-distribution",
  "lifthrasir-pak",
@@ -5527,6 +5529,8 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.24",
  "toml",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
  "xbrz-rs",
  "zip",
 ]

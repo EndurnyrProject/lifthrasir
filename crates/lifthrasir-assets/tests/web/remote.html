@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Remote ro:// integration fixture</title>
+<pre id="status">Checking release...</pre>
+<script type="module">
+import init, {browser_remote_round_trip} from './remote_web.js';
+const status = document.querySelector('#status');
+try {
+    await init();
+    const bytes = await browser_remote_round_trip(location.hash === '#evict');
+    status.textContent = new TextDecoder().decode(bytes);
+} catch (error) {
+    status.textContent = `Failed: ${error}`;
+}
+status.dataset.done = 'true';
+</script>

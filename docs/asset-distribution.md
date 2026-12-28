@@ -55,3 +55,23 @@ Storage probe on macOS, headless Chromium 147.0.7727.15, temporary profile. Medi
 OPFS read large objects slightly faster, but IndexedDB writes were faster and commit binary values with accounting in one transaction. Use IndexedDB only.
 
 To reproduce the two-tab budget test, build `cargo test --locked -p lifthrasir-distribution --target wasm32-unknown-unknown --test web_store --no-run`, then run matching `wasm-bindgen --target web --out-dir <fixture> --out-name web_store <test.wasm>`. Serve just that directory on localhost. Run `node crates/lifthrasir-distribution/tests/web_store.mjs http://localhost:<port>/` with `playwright-core` available and `BROWSER` pointing to Chromium. The test constrains the backend budget, not the user's browser-wide quota.
+
+## Browser round trip
+
+This test runs the registered Bevy `ro://` reader, not the game or renderer. Use an installed Chromium (`BROWSER` is its executable), Node, OpenSSL, the Rust `wasm32-unknown-unknown` target and `wasm-bindgen-cli` matching Cargo.lock (0.2.131). From the repository root:
+
+```sh
+d=$(mktemp -d)
+cargo run --locked -p lifthrasir-assets --example remote_web -- "$d/release"
+cargo build --locked -p lifthrasir-assets --example remote_web --target wasm32-unknown-unknown
+wasm-bindgen --target web --out-dir "$d/host" target/wasm32-unknown-unknown/debug/examples/remote_web.wasm
+cp crates/lifthrasir-assets/tests/web/remote.html "$d/host/"
+cp crates/lifthrasir-assets/tests/web/remote.mjs "$d/"
+(cd "$d" && npm install --ignore-scripts playwright-core@1.66.1 &&
+ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -keyout key.pem -out cert.pem &&
+ node remote.mjs)
+```
+
+The fixture expires after one hour. Discard the temporary directory after the run. Only the disposable Playwright context accepts the self-signed loopback certificate. The app (18443) and content (18444) use separate HTTPS origins. The fixture key is public test material, never use it for publishing.
+
+Observed in Chromium 147.0.7727.15 with the HTTP cache disabled by response headers: cold launch made four GETs (pointer, manifest, index, object). Evicting the decoded entry produced a conditional pointer 304 and one object GET. Warm reload made just the conditional pointer GET (304). All three returned `signed web fixture`. With the pointer unavailable the host stopped after three 503s, reporting `fixture/latest.json: transient delivery failure: latest.json: HTTP 503`. No stale session was activated.
