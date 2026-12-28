@@ -26,10 +26,20 @@ const TEXTURE_DIR: &str = "data/texture/effect";
 /// HUD textures the GRF ships without a `StateIconImgList` entry. 69 is only the
 /// fallback for a performance whose skill icon is unknown; its texture is the
 /// retail "Bard Song" tile.
-const UNLISTED_ARCHIVE_ICONS: &[(u32, &str)] = &[(69, "바드노래.tga"), (87, "steelbody.tga")];
+const UNLISTED_ARCHIVE_ICONS: &[(u32, &str)] = &[
+    (69, "바드노래.tga"),
+    (87, "steelbody.tga"),
+    (485, "aspdcash.tga"),
+    (486, "add_atk_potion.tga"),
+    (487, "add_matk_potion.tga"),
+    (488, "hp_increase_potion.tga"),
+    (489, "sp_increase_potion.tga"),
+];
 
 /// English labels for statuses missing a name in `stateiconinfo.lub`.
 const NAME_FALLBACKS: &[(u32, &str)] = &[
+    (40, "Poison Bottle"),
+    (41, "Speed Potion"),
     (44, "Venom Splasher"),
     (45, "Ankle Snare"),
     (60, "Devotion"),
@@ -56,7 +66,15 @@ const NAME_FALLBACKS: &[(u32, &str)] = &[
     (190, "Hermode's Rod"),
     (199, "Charming Wink"),
     (211, "Watery Evasion"),
+    (247, "Flee Food"),
+    (248, "Hit Food"),
+    (289, "Movement Speed Boost"),
     (395, "Raid"),
+    (485, "Boost500"),
+    (486, "Full Swing K"),
+    (487, "Mana Plus"),
+    (488, "Stamina Up M"),
+    (489, "Falmons F"),
     (673, "Cart"),
     (1114, "Blade Stop Ready"),
 ];
@@ -151,7 +169,7 @@ fn extract_status_icons(lua: &mlua::Lua) -> anyhow::Result<StatusIconData> {
     }
     for &(id, name) in NAME_FALLBACKS {
         let entry = data.icons.entry(id).or_default();
-        if entry.name.is_empty() {
+        if entry.name.is_empty() || entry.name == "%s" {
             entry.name = name.into();
         }
     }
@@ -408,6 +426,33 @@ mod tests {
             assert!(!icon.name.is_empty(), "EFST {id}: name");
         }
         assert_ne!(data.icons[&133].image, data.icons[&145].image);
+        Ok(())
+    }
+
+    #[test]
+    fn consumables_fill_name_slots_without_overwriting_localized_labels() -> anyhow::Result<()> {
+        let lua = lua::new_vm_unbounded().map_err(lua_err)?;
+        lua::exec_chunk(
+            &lua,
+            br#"
+            StateIconImgList = {}
+            StateIconList = {
+                [41] = { descript = { { "%s" } } },
+                [247] = { descript = { { "Honey Pastry" } } },
+            }
+            "#,
+        )
+        .map_err(lua_err)?;
+
+        let mut data = extract_status_icons(&lua)?;
+        apply_unlisted_archive_icons(&mut data, |_| true);
+        apply_bundled_icons(&mut data);
+        assert_eq!(data.icons[&41].name, "Speed Potion");
+        assert_eq!(data.icons[&247].name, "Honey Pastry");
+        for id in [40, 41, 247, 248, 289, 485, 486, 487, 488, 489] {
+            let icon = &data.icons[&id];
+            assert!(!icon.name.is_empty() && !icon.image.is_empty(), "EFST {id}");
+        }
         Ok(())
     }
 

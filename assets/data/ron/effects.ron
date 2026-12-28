@@ -2589,6 +2589,9 @@
         // 184/180), 191 telekinesis (EF 198), 196/352 summon and call slaves,
         // 331 randommove, 332 speedup, 347 undead, 660 bleeding, 663/667/677
         // wide silence/confuse/curse, 687 allheal.
+        // No separate cast: Emotion (197/474) sends an emote, Invisible (353)
+        // toggles cloaking, and Rebirth (208) announces resurrection on revival.
+        // Revenge (333) only changes the monster's AI target.
         // EF_CHANGE* (172–179) have no mapped animation. Use the four native
         // endows where available. Attribute Change does not reveal the rolled element.
         161: (visuals: [Str("npc_change_attribute.strfx.ron")], sound: None, placement: Target, color: (1.0, 1.0, 1.0, 1.0), repeating: false), // NPC_ATTRICHANGE
