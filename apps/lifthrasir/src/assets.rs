@@ -1,21 +1,16 @@
+//! Local installations retain the loose-folder and prioritized archive overlay.
+use bevy::prelude::App;
 use lifthrasir_assets::source::{
-    AssetConfig, CompositeAssetSource, setup_composite_source_from_config,
+    AssetConfig, AssetsSection, register_ro_asset_source, setup_composite_source_from_config,
 };
 use std::sync::{Arc, RwLock};
 
-pub fn load_composite_source() -> Arc<RwLock<CompositeAssetSource>> {
-    let config = load_asset_config();
-    let composite_source = setup_composite_source_from_config(&config)
-        .expect("Failed to create composite asset source");
-
-    Arc::new(RwLock::new(composite_source))
-}
-
-fn load_asset_config() -> AssetConfig {
-    let config_path = "assets/loader.toml";
-    let content = std::fs::read_to_string(config_path)
-        .unwrap_or_else(|e| panic!("Failed to read config '{}': {}", config_path, e));
-
-    toml::from_str(&content)
-        .unwrap_or_else(|e| panic!("Failed to parse config '{}': {}", config_path, e))
+/// Register the offline source before Bevy installs AssetPlugin.
+pub fn configure_local(app: &mut App, assets: Option<AssetsSection>) -> Result<(), String> {
+    let config = AssetConfig {
+        assets: assets.ok_or("Local mode requires [assets]")?,
+    };
+    let source = setup_composite_source_from_config(&config).map_err(|e| e.to_string())?;
+    register_ro_asset_source(app, Arc::new(RwLock::new(source)));
+    Ok(())
 }

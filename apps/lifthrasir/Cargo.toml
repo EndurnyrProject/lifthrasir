@@ -36,6 +36,10 @@ lifthrasir-client-ui = { path = "../../crates/lifthrasir-client-ui" }
 lifthrasir-ui = { path = "../../crates/lifthrasir-ui" }
 net-aesir = { path = "../../crates/net-aesir", optional = true }
 toml = { workspace = true }
+serde.workspace = true
+lifthrasir-distribution = { path = "../../crates/lifthrasir-distribution", features = ["native"] }
 
 [dev-dependencies]
+lifthrasir-distribution = { path = "../../crates/lifthrasir-distribution", features = ["publisher"] }
+lifthrasir-pak = { path = "../../crates/lifthrasir-pak" }
 tempfile = { workspace = true }

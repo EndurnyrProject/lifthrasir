@@ -1,0 +1,237 @@
+//! Select one source before plugins; only the host may publish a verified session.
+use bevy::{
+    prelude::*,
+    tasks::{IoTaskPool, Task, futures::check_ready},
+};
+use lifthrasir_assets::source::{AssetsSection, SessionGate, register_distribution_source};
+use lifthrasir_client::{
+    core::{RetryDistribution, StartupStatus},
+    infrastructure::config::{ClientConfig, Security, TrustedLogin, trusted_login},
+};
+use lifthrasir_distribution::{
+    Backend, DistributionError, NativeOptions, Session, Trust, VerifyingKey, native_backend, pin,
+    prepare_remote_with_progress,
+};
+use serde::Deserialize;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+    time::{Instant, SystemTime, UNIX_EPOCH},
+};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Loader {
+    assets: Option<AssetsSection>,
+    #[serde(default)]
+    distribution: Mode,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(tag = "mode", rename_all = "lowercase", deny_unknown_fields)]
+enum Mode {
+    #[default]
+    Local,
+    Remote(Online),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Online {
+    base_url: String,
+    channel: String,
+    public_key: PathBuf,
+    login: PathBuf,
+    cache_dir: PathBuf,
+    budget: u64,
+}
+
+/// Desktop trust paths are installation-owned, never resolved through ro://.
+pub fn configure_assets(app: &mut App, loader: &Path) -> Result<(), String> {
+    configure_with(app, loader, native_backend)
+}
+
+type Open = dyn Fn(NativeOptions) -> Result<Backend, DistributionError> + Send + Sync;
+
+/// Keep backend construction off the main thread, including database recovery.
+fn configure_with(
+    app: &mut App,
+    loader: &Path,
+    open: impl Fn(NativeOptions) -> Result<Backend, DistributionError> + Send + Sync + 'static,
+) -> Result<(), String> {
+    let config: Loader = read_config(loader)?;
+    let Mode::Remote(mut settings) = config.distribution else {
+        return crate::assets::configure_local(app, config.assets);
+    };
+    let root = loader.parent().ok_or("missing loader directory")?;
+    settings.public_key = root.join(settings.public_key);
+    settings.login = root.join(settings.login);
+    settings.cache_dir = root.join(settings.cache_dir);
+    let gate = register_distribution_source(app);
+    app.insert_resource(Launch {
+        gate,
+        settings: Arc::new(settings),
+        open: Arc::new(open),
+        job: None,
+    })
+    .insert_resource(StartupStatus::Checking)
+    .add_message::<RetryDistribution>()
+    .add_systems(
+        Update,
+        (start, poll).chain().run_if(resource_exists::<Launch>),
+    );
+    Ok(())
+}
+
+/// Include the installation path on all local configuration failures.
+fn read_config<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn read_bytes(path: &Path) -> Result<Vec<u8>, String> {
+    fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+#[derive(Resource)]
+struct Launch {
+    gate: SessionGate,
+    settings: Arc<Online>,
+    open: Arc<Open>,
+    job: Option<Job>,
+}
+impl Drop for Launch {
+    fn drop(&mut self) {
+        self.gate.cancel();
+    }
+}
+
+struct Job {
+    task: Task<Result<Prepared, String>>,
+    progress: Arc<Mutex<Option<StartupStatus>>>,
+}
+struct Prepared {
+    session: Session,
+    login: TrustedLogin,
+    hair: Vec<u8>,
+}
+
+/// Only one live attempt. Retry requests during a job or after activation are discarded.
+fn start(
+    mut launch: ResMut<Launch>,
+    mut status: ResMut<StartupStatus>,
+    mut retries: MessageReader<RetryDistribution>,
+) {
+    let retry = retries.read().count() > 0;
+    let requested = matches!(*status, StartupStatus::Checking)
+        || (retry && matches!(*status, StartupStatus::Blocked(_)));
+    if launch.job.is_some() || !requested {
+        return;
+    }
+    *status = StartupStatus::Checking;
+    let settings = launch.settings.clone();
+    let open = launch.open.clone();
+    let progress = Arc::new(Mutex::new(None));
+    let report = progress.clone();
+    let task = IoTaskPool::get().spawn(async move {
+        let started = Instant::now();
+        prepare(&settings, &*open, |path, done, total| {
+            *report.lock().unwrap() = Some(StartupStatus::Downloading {
+                path: path.to_owned(),
+                done,
+                total,
+                bytes_per_sec: (done as f64 / started.elapsed().as_secs_f64()) as u64,
+            });
+        })
+        .await
+    });
+    launch.job = Some(Job { task, progress });
+}
+
+/// Bootstrap directly, without awaiting the pending Bevy reader.
+async fn prepare(
+    settings: &Online,
+    open: &Open,
+    report: impl FnMut(&str, u64, u64),
+) -> Result<Prepared, String> {
+    let config: ClientConfig = read_config(&settings.login)?;
+    let ca = match &config.server.security {
+        Some(Security::PrivateCa { ca_certificate, .. }) => {
+            Some(read_bytes(&settings.login.with_file_name(ca_certificate))?)
+        }
+        _ => None,
+    };
+    let login =
+        trusted_login(config, ca).map_err(|e| format!("{}: {e}", settings.login.display()))?;
+    let key = VerifyingKey::try_from(read_bytes(&settings.public_key)?.as_slice())
+        .map_err(|e| format!("{}: {e}", settings.public_key.display()))?;
+    let trust = Trust {
+        channel: settings.channel.clone(),
+        key,
+    };
+    let backend = open(NativeOptions {
+        root: settings.base_url.clone(),
+        directory: settings.cache_dir.clone(),
+        scope: trust.scope(),
+        budget: settings.budget,
+    })
+    .map_err(|e| e.to_string())?;
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_secs();
+    let release = pin(&backend, &trust, now)
+        .await
+        .map_err(|e| format!("latest.json: {e}"))?;
+    for path in include_str!("distribution/login.txt").lines() {
+        if !release.manifest().bootstrap.iter().any(|p| p == path) {
+            return Err(format!("Missing bootstrap path: {path}"));
+        }
+    }
+    let session = prepare_remote_with_progress(backend, release, report)
+        .await
+        .map_err(|e| e.to_string())?;
+    let hair = session
+        .read("ron/hair_paths.ron")
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(Prepared {
+        session,
+        login,
+        hair,
+    })
+}
+
+/// Commit to the world in one exclusive system, after validation has finished.
+fn poll(world: &mut World) {
+    let mut launch = world.resource_mut::<Launch>();
+    let Some(job) = launch.job.as_mut() else {
+        return;
+    };
+    let progress = job.progress.lock().unwrap().take();
+    let Some(result) = check_ready(&mut job.task) else {
+        if let Some(status) = progress {
+            world.insert_resource(status);
+        }
+        return;
+    };
+    launch.job = None;
+    let gate = launch.gate.clone();
+    let outcome = result.and_then(|prepared| {
+        lifthrasir_client_ui::install_hair_catalog(world, &prepared.hair)?;
+        gate.ready(prepared.session).map_err(|e| e.to_string())?;
+        world.insert_resource(prepared.login);
+        Ok(())
+    });
+    match outcome {
+        Ok(()) => {
+            world.insert_resource(StartupStatus::Ready);
+            world.remove_resource::<Launch>();
+        }
+        Err(reason) => world.insert_resource(StartupStatus::Blocked(reason)),
+    }
+}
+
+#[cfg(test)]
+mod tests;

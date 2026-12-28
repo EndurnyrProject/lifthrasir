@@ -5497,10 +5497,13 @@ dependencies = [
  "lifthrasir-assets",
  "lifthrasir-client",
  "lifthrasir-client-ui",
+ "lifthrasir-distribution",
+ "lifthrasir-pak",
  "lifthrasir-runtime",
  "lifthrasir-ui",
  "net-aesir",
  "net-contract",
+ "serde",
  "tempfile",
  "toml",
 ]

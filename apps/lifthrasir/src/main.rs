@@ -1,4 +1,5 @@
 mod assets;
+mod distribution;
 
 use bevy::gltf::GltfPlugin;
 use bevy::image::ImageSamplerDescriptor;
@@ -10,11 +11,9 @@ use bevy::window::{Window, WindowPlugin, WindowResolution};
 pub const VERSION: &str = env!("LIFTHRASIR_VERSION");
 
 fn main() {
-    let composite_source = assets::load_composite_source();
-
     let mut app = App::new();
-
-    lifthrasir_assets::source::register_ro_asset_source(&mut app, composite_source);
+    distribution::configure_assets(&mut app, std::path::Path::new("assets/loader.toml"))
+        .unwrap_or_else(|e| panic!("Invalid assets/loader.toml: {e}"));
 
     // Required by Bevy's DlssInitPlugin (inside DefaultPlugins) to identify this application.
     #[cfg(feature = "dlss")]

@@ -11,7 +11,7 @@ mod native;
 pub use native::{NativeOptions, native_backend};
 mod release;
 mod resolver;
-pub use resolver::{Session, prepare_remote};
+pub use resolver::{Session, prepare_remote, prepare_remote_with_progress};
 mod storage;
 #[cfg(target_arch = "wasm32")]
 mod web;

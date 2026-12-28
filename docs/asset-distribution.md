@@ -38,6 +38,25 @@ Lifetime is in seconds from the publisher's clock. Synchronize clocks. Publishin
 3. Replace `latest.json` last. Require online revalidation on every launch (`Cache-Control: no-cache` with an ETag). Never serve a stale offline pointer from a service worker.
 4. Renew before expiration using the same inputs and a higher sequence. For intentional rollback republish the earlier prepared inputs with a new, higher sequence. Keep every immutable artifact reachable by supported pinned sessions until explicitly retired. Never rewind or delete the sequence history. Replace publisher keys only through an independently trusted installation update.
 
+## Desktop startup
+
+Leave `assets/loader.toml` unchanged for Local mode (loose files before archives, no asset HTTP). To stream content without any pak, replace it with:
+
+```toml
+[distribution]
+mode = "remote"
+base_url = "https://cdn.example.org/stable/"
+channel = "stable"
+public_key = "trusted/publisher.pub"
+login = "trusted/login.toml"
+cache_dir = "../cache"
+budget = 2147483648
+```
+
+Distribution paths are relative to the loader. Install the raw public key and `[server]` login configuration separately from published content. Use the existing clientinfo schema. Private CA paths are relative to the login file. Keep these files outside the cache. `budget` limits cached blob bytes. Each launch checks the signed pointer online. Retry repeats preparation without reopening the game. Progress counts encoded bootstrap bytes processed, including cached objects, not network usage.
+
+Use the [cold desktop login list](../apps/lifthrasir/src/distribution/login.txt) for the policy's bootstrap array, omitting the automatically generated hair catalog. The headless `cold_login_paths_are_bootstrapped` test checks catalog and cursor handles plus the initial scene's images and fonts. The desktop host refuses a release missing any listed dependency. On-demand assets such as hover variants and maps need publication but not inclusion in that initial list.
+
 ## Browser storage and hosting
 
 Use a trusted HTTPS app build with a fixed key, channel and HTTPS publication root. Allow CORS preflight for `If-None-Match` and expose `ETag` and `Content-Encoding` on the distribution origin, including on 304. Do not redirect or apply transport compression. Exclude `latest.json` from service-worker interception: Fetch `no-store` bypasses the HTTP cache, not a controlling worker. Immutable resources can use normal browser caching.

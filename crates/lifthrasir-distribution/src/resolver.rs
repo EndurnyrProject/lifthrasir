@@ -37,15 +37,35 @@ impl Drop for Waiter<'_> {
 
 /// Do not expose a session before every declared path has resolved and verified.
 pub async fn prepare_remote(backend: Backend, release: Release) -> Result<Session, Error> {
+    prepare_remote_with_progress(backend, release, |_, _, _| {}).await
+}
+
+/// Report verified bootstrap work in encoded bytes, including cache hits.
+pub async fn prepare_remote_with_progress(
+    backend: Backend,
+    release: Release,
+    mut progress: impl FnMut(&str, u64, u64),
+) -> Result<Session, Error> {
     let mut session = Session {
         backend,
         release,
         bootstrap: HashMap::new(),
         pending: Pending::default(),
     };
+    let mut entries = Vec::new();
+    let mut total = 0u64;
     for path in &session.release.manifest().bootstrap {
         let entry = session.member(path).await?;
+        total = total
+            .checked_add(entry.transfer_size)
+            .ok_or(Error::InvalidData("bootstrap size overflow"))?;
+        entries.push((path, entry));
+    }
+    let mut done = 0;
+    for (path, entry) in entries {
+        progress(path, done, total);
         let bytes = session.resolve(path, entry).await?;
+        done += entry.transfer_size;
         session.bootstrap.insert(entry.id, bytes);
     }
     Ok(session)
