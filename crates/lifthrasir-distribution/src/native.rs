@@ -57,7 +57,8 @@ pub fn native_backend(options: NativeOptions) -> Result<Backend, Error> {
             db: Arc::new(Mutex::new(db)),
             budget: options.budget,
         },
-    ))
+    )
+    .with_install_root(dir))
 }
 
 #[derive(Clone)]
@@ -80,11 +81,18 @@ impl Http {
         }
     }
     /// Read one byte past the ceiling to catch chunked transfers without a length.
-    fn attempt(&self, request: Request) -> Result<Response, Error> {
+    fn attempt(
+        &self,
+        request: Request,
+        range: Option<(u64, u64)>,
+    ) -> Result<(Response, Option<String>), Error> {
         let mut get = self
             .agent
             .get(format!("{}{}", self.root, request.path))
             .header("Accept-Encoding", "identity");
+        if let Some((start, end)) = range {
+            get = get.header("Range", format!("bytes={start}-{end}"));
+        }
         if request.path == "latest.json" {
             get = get.header("Cache-Control", "no-cache");
         }
@@ -105,7 +113,12 @@ impl Http {
             .and_then(|v| v.to_str().ok())
             .map(str::to_owned);
         let mut bytes = Vec::new();
-        if status == 200 {
+        let content_range = r
+            .headers()
+            .get("content-range")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned);
+        if status == 200 || status == 206 && range.is_some() {
             if r.headers()
                 .get_all("content-encoding")
                 .iter()
@@ -122,11 +135,14 @@ impl Http {
                 .read_to_end(&mut bytes)
                 .map_err(|e| Error::Transient(e.to_string()))?;
         }
-        Ok(Response {
-            status,
-            bytes,
-            etag,
-        })
+        Ok((
+            Response {
+                status,
+                bytes,
+                etag,
+            },
+            content_range,
+        ))
     }
 }
 impl Fetch for Http {
@@ -135,7 +151,20 @@ impl Fetch for Http {
     }
     fn get(&self, request: Request) -> IoFuture<'_, Result<Response, Error>> {
         let http = self.clone();
-        Box::pin(blocking::unblock(move || http.attempt(request)))
+        Box::pin(blocking::unblock(move || {
+            http.attempt(request, None).map(|p| p.0)
+        }))
+    }
+    fn range(
+        &self,
+        request: Request,
+        start: u64,
+        end: u64,
+    ) -> IoFuture<'_, Result<(Response, Option<String>), Error>> {
+        let http = self.clone();
+        Box::pin(blocking::unblock(move || {
+            http.attempt(request, Some((start, end)))
+        }))
     }
     fn sleep(&self, delay: Duration) -> IoFuture<'_, ()> {
         Box::pin(blocking::unblock(move || std::thread::sleep(delay)))

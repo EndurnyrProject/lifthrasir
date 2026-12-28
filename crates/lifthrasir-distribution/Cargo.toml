@@ -5,11 +5,13 @@ edition.workspace = true
 
 [features]
 publisher = ["dep:zstd"]
-native = ["dep:lifthrasir-pak", "dep:tempfile", "dep:blocking", "dep:rusqlite", "dep:ureq", "dep:url"]
+native = ["dep:fs4", "dep:futures-util", "dep:lifthrasir-pak", "dep:tempfile", "dep:blocking", "dep:rusqlite", "dep:ureq", "dep:url"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 lifthrasir-pak = { path = "../lifthrasir-pak", optional = true }
 tempfile = { workspace = true, optional = true }
+fs4 = { version = "1.1", optional = true }
+futures-util = { version = "0.3", optional = true }
 blocking = { version = "1.7", optional = true }
 rusqlite = { version = "0.44", default-features = false, features = ["bundled"], optional = true }
 ureq = { version = "3.6", default-features = false, features = ["rustls"], optional = true }

@@ -56,6 +56,15 @@ pub trait Fetch: Send + Sync {
         "memory:"
     }
     fn get(&self, request: Request) -> IoFuture<'_, Result<Response, Error>>;
+    /// Optional inclusive byte range. Hosts without range support return a full 200.
+    fn range(
+        &self,
+        request: Request,
+        _start: u64,
+        _end: u64,
+    ) -> IoFuture<'_, Result<(Response, Option<String>), Error>> {
+        Box::pin(async move { Ok((self.get(request).await?, None)) })
+    }
     fn sleep(&self, delay: Duration) -> IoFuture<'_, ()>;
 }
 
@@ -64,6 +73,8 @@ pub trait Fetch: Send + Sync {
 pub struct Backend {
     pub(crate) fetch: Arc<dyn Fetch>,
     store: Arc<dyn Store>,
+    #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+    pub(crate) install: Option<std::path::PathBuf>,
     slots: Arc<async_lock::Semaphore>,
 }
 impl Backend {
@@ -72,18 +83,54 @@ impl Backend {
         Self {
             fetch: Arc::new(fetch),
             store: Arc::new(store),
+            #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+            install: None,
             slots: Arc::new(async_lock::Semaphore::new(4)),
         }
     }
 
+    /// Associate a publisher-scoped installation separate from the Remote cache.
+    #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+    pub fn with_install_root(mut self, root: impl Into<std::path::PathBuf>) -> Self {
+        self.install = Some(root.into());
+        self
+    }
+
     /// Retry temporary failures twice. Only pointer revalidation may interpret 304.
     pub async fn get(&self, request: Request) -> Result<Response, Error> {
+        self.transfer(request, None).await
+    }
+
+    /// Validate the exact immutable representation and inclusive offsets before appending.
+    pub(crate) async fn transfer(
+        &self,
+        request: Request,
+        range: Option<(u64, u64)>,
+    ) -> Result<Response, Error> {
         request.validate()?;
         let mut delays = [100, 200].into_iter();
         loop {
             let response = {
                 let _permit = self.slots.acquire().await;
-                self.fetch.get(request.clone()).await
+                if let Some((start, end)) = range {
+                    match self.fetch.range(request.clone(), start, end).await {
+                        Ok((r, header)) if r.status == 206 => {
+                            let expected = format!("bytes {start}-{end}/{}", request.limit);
+                            if header.as_ref() != Some(&expected)
+                                || r.bytes.len() as u64 != end - start + 1
+                            {
+                                return Err(Error::Delivery(format!(
+                                    "{}: mismatched Content-Range",
+                                    request.path
+                                )));
+                            }
+                            return Ok(r);
+                        }
+                        result => result.map(|(r, _)| r),
+                    }
+                } else {
+                    self.fetch.get(request.clone()).await
+                }
             };
             let reason = match response {
                 Ok(r) if r.bytes.len() as u64 > request.limit => {

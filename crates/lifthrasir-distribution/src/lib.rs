@@ -17,6 +17,10 @@ mod seed;
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
 pub use seed::{SeedInventory, discover_seed, index_seed};
 mod storage;
+#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+mod sync;
+#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+pub use sync::{ProgressSink, StagedInstall, stage_hybrid};
 #[cfg(target_arch = "wasm32")]
 mod web;
 #[cfg(target_arch = "wasm32")]
