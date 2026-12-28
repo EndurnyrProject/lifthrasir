@@ -3,6 +3,7 @@
 mod config;
 pub mod converters;
 mod decompile;
+pub mod distribution;
 mod encoding;
 mod grf_vfs;
 mod lua;

@@ -6,6 +6,9 @@ edition.workspace = true
 [dependencies]
 ro-formats = { path = "../ro-formats", features = ["gr2"] }
 glam = { workspace = true }
+lifthrasir-distribution = { path = "../lifthrasir-distribution", features = ["publisher"] }
+zip.workspace = true
+zeroize = "1"
 lifthrasir-data = { path = "../lifthrasir-data" }
 lifthrasir-pak = { path = "../lifthrasir-pak" }
 anyhow = { workspace = true }

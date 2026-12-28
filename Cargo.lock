@@ -5662,6 +5662,7 @@ dependencies = [
  "image",
  "ktx2",
  "lifthrasir-data",
+ "lifthrasir-distribution",
  "lifthrasir-pak",
  "log",
  "luadec",
@@ -5674,6 +5675,8 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
+ "zeroize",
+ "zip",
  "zstd 0.14.6",
 ]
 
