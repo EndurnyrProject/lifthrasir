@@ -42,6 +42,7 @@ const NAME_FALLBACKS: &[(u32, &str)] = &[
     (41, "Speed Potion"),
     (44, "Venom Splasher"),
     (45, "Ankle Snare"),
+    (47, "No Action"),
     (60, "Devotion"),
     (63, "Magic Rod"),
     (69, "Performing"),
@@ -68,14 +69,25 @@ const NAME_FALLBACKS: &[(u32, &str)] = &[
     (211, "Watery Evasion"),
     (247, "Flee Food"),
     (248, "Hit Food"),
+    (249, "Critical Food"),
     (289, "Movement Speed Boost"),
+    (298, "Mental Potion"),
+    (305, "Spark Candy"),
+    (313, "Party Flee"),
+    (388, "STR Scroll"),
+    (389, "INT Scroll"),
     (395, "Raid"),
+    (479, "Banana Bomb: Forced Sit"),
     (485, "Boost500"),
     (486, "Full Swing K"),
     (487, "Mana Plus"),
     (488, "Stamina Up M"),
     (489, "Falmons F"),
+    (632, "Eden Cast Speed Food"),
+    (633, "Eden Attack Speed Food"),
     (673, "Cart"),
+    (1034, "Ultimate Cook"),
+    (1064, "Infinity Drink"),
     (1114, "Blade Stop Ready"),
 ];
 
@@ -453,6 +465,46 @@ mod tests {
             let icon = &data.icons[&id];
             assert!(!icon.name.is_empty() && !icon.image.is_empty(), "EFST {id}");
         }
+        Ok(())
+    }
+
+    #[test]
+    fn infinity_drink_uses_the_server_id_without_moving_the_archive_entry() -> anyhow::Result<()> {
+        let lua = lua::new_vm_unbounded().map_err(lua_err)?;
+        lua::exec_chunk(
+            &lua,
+            br#"
+            StateIconImgList = { [0] = { [1065] = "HANDICAPTOLERANCE_LEVELGAP.tga" } }
+            StateIconList = { [1065] = { descript = { { "Infinity Drink" } } } }
+            "#,
+        )
+        .map_err(lua_err)?;
+        let mut data = extract_status_icons(&lua)?;
+        apply_bundled_icons(&mut data);
+        assert_eq!(data.icons[&1064].name, "Infinity Drink");
+        assert_eq!(
+            data.icons[&1064].image,
+            "textures/status_icons/infinity_drink.png"
+        );
+        assert_eq!(data.icons[&1065].image, "HANDICAPTOLERANCE_LEVELGAP.tga");
+        Ok(())
+    }
+
+    #[test]
+    fn eden_foods_replace_the_archive_placeholders_with_distinct_labels() -> anyhow::Result<()> {
+        let lua = lua::new_vm_unbounded().map_err(lua_err)?;
+        lua::exec_chunk(
+            &lua,
+            br#"
+            StateIconImgList = {}
+            local placeholder = { descript = { { "%s" } } }
+            StateIconList = { [632] = placeholder, [633] = placeholder }
+            "#,
+        )
+        .map_err(lua_err)?;
+        let data = extract_status_icons(&lua)?;
+        assert_eq!(data.icons[&632].name, "Eden Cast Speed Food");
+        assert_eq!(data.icons[&633].name, "Eden Attack Speed Food");
         Ok(())
     }
 
