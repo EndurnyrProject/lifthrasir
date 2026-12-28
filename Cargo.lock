@@ -4566,6 +4566,7 @@ dependencies = [
  "clap",
  "indicatif",
  "lifthrasir-distribution",
+ "lifthrasir-login-bootstrap",
  "lifthrasir-pak",
  "lifthrasir-tooling",
  "ro-formats",
@@ -5509,6 +5510,7 @@ dependencies = [
  "lifthrasir-client",
  "lifthrasir-client-ui",
  "lifthrasir-distribution",
+ "lifthrasir-login-bootstrap",
  "lifthrasir-pak",
  "lifthrasir-runtime",
  "lifthrasir-tooling",
@@ -5670,6 +5672,17 @@ dependencies = [
  "tokio",
  "toml",
  "transform-gizmo",
+]
+
+[[package]]
+name = "lifthrasir-login-bootstrap"
+version = "0.0.1"
+dependencies = [
+ "bevy",
+ "lifthrasir-assets",
+ "lifthrasir-client",
+ "lifthrasir-client-ui",
+ "lifthrasir-distribution",
 ]
 
 [[package]]

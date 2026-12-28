@@ -16,6 +16,8 @@ use std::{
 #[serde(deny_unknown_fields)]
 pub struct Policy {
     pub allow: Vec<String>,
+    /// The publishing host supplies its startup dependencies when omitted.
+    #[serde(default)]
     pub bootstrap: Vec<String>,
     pub trust_paths: Vec<String>,
 }

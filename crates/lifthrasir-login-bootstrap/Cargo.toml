@@ -1,0 +1,11 @@
+[package]
+name = "lifthrasir-login-bootstrap"
+version.workspace = true
+edition.workspace = true
+
+[build-dependencies]
+bevy.workspace = true
+lifthrasir-assets = { path = "../lifthrasir-assets" }
+lifthrasir-client = { path = "../lifthrasir-client" }
+lifthrasir-client-ui = { path = "../lifthrasir-client-ui" }
+lifthrasir-distribution = { path = "../lifthrasir-distribution" }

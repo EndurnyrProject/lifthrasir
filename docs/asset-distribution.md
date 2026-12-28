@@ -6,19 +6,20 @@ Only distribute files you have permission to publish. Work from a prepared pak, 
 
 Use a dedicated Ed25519 signing key. Keep the 32-byte raw private seed outside the pak, repository and output tree, readable only by the publishing account. Provision the matching 32-byte raw public key and channel independently with the client. Never use either file as game-server trust material.
 
-Example `policy.toml` for a small test archive:
+Example `policy.toml` for desktop login assets. Review these prefixes and add the other assets you have permission to publish, including character sprites and maps.
 
 ```toml
-allow = ["ui/login", "fonts/main"]
-bootstrap = ["ui/login", "fonts/main"]
+allow = ["main_bg.jpg", "fonts/", "ui/", "textures/ui/cursors/", "ron/", "maps/aliases.ron"]
 trust_paths = ["data/private/anchor"]
 ```
 
-Use normalized file paths. A trailing slash authorizes an entire directory. List every private trust path even when outside `config/`. Configuration, trust material, internal metadata and raw conversion inputs are excluded. List the exact login dependencies from a cold login trace, including catalogs, UI and fonts. Do not bootstrap an entire retail subtree. The publisher adds `ron/hair_paths.ron` automatically. Do not put that file in the source pak.
+Use normalized file paths. A trailing slash authorizes an entire directory. List every private trust path even when outside `config/`. Configuration, trust material, internal metadata and raw conversion inputs are excluded. The publisher adds `ron/hair_paths.ron` automatically. Do not put that file in the source pak.
+
+For desktop releases, omit `bootstrap`. `grf-utils publish` uses the login dependencies traced at build time. It fails if any required file is absent from the pak or denied by policy. A nonempty `bootstrap` array still overrides discovery for custom archives. Remove the old array to pick up login changes automatically.
 
 ## Stage and verify locally
 
-With that policy and a pak containing the two named files, run from the workspace root:
+With your policy and prepared pak, run from the workspace root:
 
 ```sh
 cargo run --locked -p grf-utils -- publish \
@@ -55,7 +56,7 @@ budget = 2147483648
 
 Distribution paths are relative to the loader. Install the raw public key and `[server]` login configuration separately from published content. Use the existing clientinfo schema. Private CA paths are relative to the login file. Keep these files outside the cache. `budget` limits cached blob bytes. Each launch checks the signed pointer online. Retry repeats preparation without reopening the game. Progress counts encoded bootstrap bytes processed, including cached objects, not network usage.
 
-Use the [cold desktop login list](../apps/lifthrasir/src/distribution/login.txt) for the policy's bootstrap array, omitting the automatically generated hair catalog. The headless `cold_login_paths_are_bootstrapped` test checks catalog and cursor handles plus the initial scene's images and fonts. The desktop host refuses a release missing any listed dependency. On-demand assets such as hover variants and maps need publication but not inclusion in that initial list.
+Build the publisher and desktop client from the same revision. The [headless login trace](../crates/lifthrasir-login-bootstrap/build.rs) records `ro://` requests from the startup catalogs, cursors, menu background and login scene. Both Remote and Hybrid reject releases missing a required bootstrap entry. Hover variants and maps still need publication, but load on demand in Remote mode.
 
 ### Complete desktop installation
 

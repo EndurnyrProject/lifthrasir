@@ -134,7 +134,7 @@ fn run() -> Result<()> {
 
     use lifthrasir_distribution::{MAX_POINTER, Trust, VerifyingKey};
     use lifthrasir_tooling::distribution::{
-        PublishOptions, promote, stage_release, verify_release,
+        Policy, PublishOptions, promote, stage_release, verify_release,
     };
     let now = || {
         std::time::SystemTime::now()
@@ -161,6 +161,15 @@ fn run() -> Result<()> {
             policy,
         } => {
             let issued = now()?;
+            let mut policy: Policy = toml::from_str(
+                &fs::read_to_string(&policy).with_context(|| policy.display().to_string())?,
+            )?;
+            if policy.bootstrap.is_empty() {
+                policy.bootstrap = lifthrasir_login_bootstrap::LOGIN_PATHS
+                    .iter()
+                    .map(|&path| path.to_owned())
+                    .collect();
+            }
             let opts = PublishOptions {
                 pak,
                 output: root,
@@ -169,9 +178,7 @@ fn run() -> Result<()> {
                 sequence,
                 issued,
                 expires: issued.checked_add(lifetime).context("invalid lifetime")?,
-                policy: toml::from_str(
-                    &fs::read_to_string(&policy).with_context(|| policy.display().to_string())?,
-                )?,
+                policy,
             };
             let candidate = stage_release(&opts)?;
             promote(&opts.output, &candidate, now()?)?;

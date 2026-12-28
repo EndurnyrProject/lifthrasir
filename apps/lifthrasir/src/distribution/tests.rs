@@ -70,10 +70,8 @@ fn publish(http: &MemoryFetch, key: &SigningKey) {
     };
     let hair = "[\"data/sprite/\u{c778}\u{ac04}\u{c871}/\u{ba38}\u{b9ac}\u{d1b5}/\u{b0a8}/1_\u{b0a8}.spr\",\"data/sprite/\u{c778}\u{ac04}\u{c871}/\u{ba38}\u{b9ac}\u{d1b5}/\u{c5ec}/1_\u{c5ec}.spr\"]";
     let mut rows = vec![];
-    let bootstrap: Vec<_> = include_str!("login.txt")
-        .lines()
-        .map(String::from)
-        .collect();
+    let mut bootstrap: Vec<_> = super::login_paths().map(String::from).collect();
+    bootstrap.sort_unstable();
     for path in &bootstrap {
         let bytes = if path == "ron/hair_paths.ron" {
             hair.as_bytes()
@@ -285,10 +283,7 @@ fn cold_login_paths_are_bootstrapped() {
         }
     }
     let mut expected = std::collections::BTreeSet::new();
-    for path in include_str!("login.txt")
-        .lines()
-        .filter(|p| *p != "ron/hair_paths.ron")
-    {
+    for &path in lifthrasir_login_bootstrap::LOGIN_PATHS {
         let uri = format!("ro://{path}");
         assert!(server.get_path_id(uri.clone()).is_some(), "{uri}");
         if path.starts_with("ron/")
@@ -349,7 +344,7 @@ fn remote_boot_without_pak() {
         .unwrap();
     let reader = source.reader();
     let before = http.requests.lock().unwrap().len();
-    for path in include_str!("login.txt").lines() {
+    for path in super::login_paths() {
         bevy::tasks::block_on(reader.read(path.as_ref())).unwrap();
     }
     assert_eq!(http.requests.lock().unwrap().len(), before);

@@ -253,16 +253,30 @@ async fn prepare(
     })
 }
 
+const HAIR: &str = "ron/hair_paths.ron";
+
+/// The publisher generates the hair catalog separately from the traced pak assets.
+fn login_paths() -> impl Iterator<Item = &'static str> {
+    lifthrasir_login_bootstrap::LOGIN_PATHS
+        .iter()
+        .copied()
+        .chain([HAIR])
+}
+
 /// Both modes require the same login closure and a usable catalog.
 async fn validate_bootstrap(session: &Session) -> Result<HairCatalog, DistributionError> {
-    for path in include_str!("distribution/login.txt").lines() {
-        if !session.bootstrap_paths().iter().any(|p| p == path) {
+    for path in login_paths() {
+        if session
+            .bootstrap_paths()
+            .binary_search_by(|p| p.as_str().cmp(path))
+            .is_err()
+        {
             return Err(DistributionError::Delivery(format!(
                 "Missing bootstrap path: {path}"
             )));
         }
     }
-    let hair = session.read("ron/hair_paths.ron").await?;
+    let hair = session.read(HAIR).await?;
     HairCatalog::from_bootstrap(&hair).map_err(DistributionError::Delivery)
 }
 

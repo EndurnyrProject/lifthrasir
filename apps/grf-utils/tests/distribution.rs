@@ -67,6 +67,71 @@ fn success(out: Output) {
 }
 
 #[test]
+fn automatic_bootstrap_rejects_missing_login_assets() {
+    let tmp = fixture();
+    let dir = tmp.path();
+    fs::write(
+        dir.join("policy"),
+        "allow=['ui/', 'fonts/']\ntrust_paths=[]",
+    )
+    .unwrap();
+    let out = run(dir, Some("1"));
+    assert!(!out.status.success());
+    let why = String::from_utf8_lossy(&out.stderr);
+    assert!(why.contains("bootstrap path missing or denied:"), "{why}");
+    assert!(!dir.join("out/latest.json").exists());
+}
+
+#[test]
+fn automatic_bootstrap_publishes_only_login_assets() {
+    use lifthrasir_distribution::{Trust, verify_manifest, verify_pointer};
+    use lifthrasir_login_bootstrap::LOGIN_PATHS;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    let tmp = fixture();
+    let dir = tmp.path();
+    let mut entries: Vec<_> = LOGIN_PATHS
+        .iter()
+        .map(|&p| (p.to_owned(), vec![1]))
+        .collect();
+    entries.push(("maps/city.glb".into(), vec![2]));
+    lifthrasir_pak::write_pak_parallel(&entries, &dir.join("tiny.pak"), 5, None, 1, |_| {})
+        .unwrap();
+    let allow: Vec<_> = entries.iter().map(|(p, _)| p).collect();
+    fs::write(
+        dir.join("policy"),
+        format!("allow={allow:?}\ntrust_paths=[]"),
+    )
+    .unwrap();
+    success(run(dir, Some("1")));
+
+    let root = dir.join("out");
+    let trust = Trust {
+        channel: "stable".into(),
+        key: SigningKey::from_bytes(&[5; 32]).verifying_key(),
+    };
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let pointer =
+        verify_pointer(&fs::read(root.join("latest.json")).unwrap(), &trust, now).unwrap();
+    let bytes = fs::read(root.join(pointer.manifest_path())).unwrap();
+    let paths = verify_manifest(&bytes, &pointer, &trust).unwrap().bootstrap;
+    for path in [
+        "main_bg.jpg",
+        "fonts/manrope.ttf",
+        "ui/icons/gear.svg",
+        "ron/item_data.ron",
+        "textures/ui/cursors/cursor_default.png",
+        "ron/hair_paths.ron",
+    ] {
+        assert!(paths.iter().any(|p| p == path), "missing {path}");
+    }
+    assert!(!paths.iter().any(|p| p == "maps/city.glb"));
+}
+
+#[test]
 fn cli_round_trip() {
     let tmp = fixture();
     success(run(tmp.path(), Some("1")));

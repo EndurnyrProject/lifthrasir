@@ -27,10 +27,9 @@ fn release(dir: &Path, sequence: u64, heads: bool) {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_secs();
-    let bootstrap: Vec<_> = include_str!("../login.txt")
-        .lines()
-        .filter(|p| *p != "ron/hair_paths.ron")
-        .map(String::from)
+    let bootstrap: Vec<_> = lifthrasir_login_bootstrap::LOGIN_PATHS
+        .iter()
+        .map(|&path| path.to_owned())
         .collect();
     let mut entries: Vec<_> = bootstrap
         .iter()
