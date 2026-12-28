@@ -17,6 +17,35 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Stage and verify an approved pak, then replace the local latest.json.
+    Publish {
+        #[arg(long)]
+        pak: PathBuf,
+        #[arg(long)]
+        policy: PathBuf,
+        #[arg(long)]
+        root: PathBuf,
+        #[arg(long)]
+        channel: String,
+        #[arg(long)]
+        sequence: u64,
+        /// Pointer validity in seconds.
+        #[arg(long)]
+        lifetime: u64,
+        /// External file containing a raw 32-byte Ed25519 seed.
+        #[arg(long)]
+        key: PathBuf,
+    },
+    /// Check every file reachable from the signed latest.json.
+    VerifyDistribution {
+        #[arg(long)]
+        root: PathBuf,
+        #[arg(long)]
+        channel: String,
+        /// Installed raw 32-byte Ed25519 verifying key.
+        #[arg(long)]
+        public_key: PathBuf,
+    },
     /// List all files in the GRF archive
     List {
         /// Path to the GRF file
@@ -98,7 +127,71 @@ fn main() {
 fn run() -> Result<()> {
     let cli = Cli::parse();
 
+    use lifthrasir_distribution::{MAX_POINTER, Trust, VerifyingKey};
+    use lifthrasir_tooling::distribution::{
+        PublishOptions, promote, stage_release, verify_release,
+    };
+    let now = || {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+    };
     match cli.command {
+        Commands::Publish {
+            pak,
+            root,
+            channel,
+            sequence,
+            lifetime,
+            key,
+            policy,
+        } => {
+            let issued = now()?;
+            let opts = PublishOptions {
+                pak,
+                output: root,
+                key_file: key,
+                channel,
+                sequence,
+                issued,
+                expires: issued.checked_add(lifetime).context("invalid lifetime")?,
+                policy: toml::from_str(
+                    &fs::read_to_string(&policy).with_context(|| policy.display().to_string())?,
+                )?,
+            };
+            let candidate = stage_release(&opts)?;
+            promote(&opts.output, &candidate, now()?)?;
+            println!(
+                "Verified and published sequence {sequence}, reusing {} objects",
+                candidate.reused
+            );
+        }
+        Commands::VerifyDistribution {
+            root,
+            channel,
+            public_key,
+        } => {
+            let bytes = fs::read(&public_key).with_context(|| public_key.display().to_string())?;
+            let key = VerifyingKey::from_bytes(
+                bytes
+                    .as_slice()
+                    .try_into()
+                    .context("expected a 32-byte public key")?,
+            )
+            .map_err(|_| anyhow::anyhow!("invalid public key"))?;
+            let path = root.join("latest.json");
+            anyhow::ensure!(
+                fs::metadata(&path).context("latest.json")?.len() <= MAX_POINTER as u64,
+                "latest.json too large"
+            );
+            verify_release(
+                &root,
+                &fs::read(path).context("latest.json")?,
+                &Trust { channel, key },
+                now()?,
+            )?;
+            println!("Verified {}", root.display());
+        }
         Commands::List { grf_file } => {
             let grf = load_grf(&grf_file)?;
             list_files(&grf);

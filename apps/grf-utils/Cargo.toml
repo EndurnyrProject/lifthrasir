@@ -8,6 +8,8 @@ name = "grf-utils"
 path = "src/main.rs"
 
 [dependencies]
+lifthrasir-distribution = { path = "../../crates/lifthrasir-distribution" }
+toml.workspace = true
 lifthrasir-pak = { path = "../../crates/lifthrasir-pak" }
 lifthrasir-tooling = { path = "../../crates/lifthrasir-tooling" }
 ro-formats = { path = "../../crates/ro-formats" }
@@ -18,4 +20,3 @@ indicatif = { workspace = true }
 [dev-dependencies]
 tempfile = { workspace = true }
 zip = { workspace = true }
-toml = { workspace = true }

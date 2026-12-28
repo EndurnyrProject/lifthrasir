@@ -119,6 +119,20 @@ impl Pointer {
 
 /// Validate the pointer at startup. Sequence history belongs to the channel store.
 pub fn verify_pointer(bytes: &[u8], trust: &Trust, now: u64) -> Result<Pointer, Error> {
+    let p = authenticate_pointer(bytes, trust)?;
+    if !(p.issued..p.expires).contains(&now) {
+        return Err(InvalidData("pointer expired or not yet valid"));
+    }
+    Ok(p)
+}
+
+/// Publishers must advance even an expired pointer's sequence.
+#[cfg(feature = "publisher")]
+pub fn published_sequence(bytes: &[u8], trust: &Trust) -> Result<u64, Error> {
+    Ok(authenticate_pointer(bytes, trust)?.sequence)
+}
+
+fn authenticate_pointer(bytes: &[u8], trust: &Trust) -> Result<Pointer, Error> {
     let payload = open(bytes, MAX_POINTER, POINTER, trust)?;
     let mut p: Pointer =
         serde_json::from_slice(&payload).map_err(|_| InvalidData("malformed pointer"))?;
@@ -132,9 +146,6 @@ pub fn verify_pointer(bytes: &[u8], trust: &Trust, now: u64) -> Result<Pointer, 
         return Err(InvalidData(
             "invalid pointer schema, channel, sequence or length",
         ));
-    }
-    if !(p.issued..p.expires).contains(&now) {
-        return Err(InvalidData("pointer expired or not yet valid"));
     }
     p.payload_hash = identify(&payload).0;
     Ok(p)

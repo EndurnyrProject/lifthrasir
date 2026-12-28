@@ -4543,6 +4543,7 @@ dependencies = [
  "anyhow",
  "clap",
  "indicatif",
+ "lifthrasir-distribution",
  "lifthrasir-pak",
  "lifthrasir-tooling",
  "ro-formats",

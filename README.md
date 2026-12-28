@@ -10,6 +10,8 @@ A Ragnarok Online client built with Rust and Bevy. This is a learning project, a
 
 You’ll need Rust and your own legitimate Ragnarok Online GRF files. Game data is proprietary and isn't included here.
 
+For approved assets, see [publishing and verifying signed releases](docs/asset-distribution.md). Local play does not require publishing.
+
 ## Getting started
 
 Clone the repo, put your GRF files in `assets/`, configure `assets/loader.toml`, then follow the [development guide](docs/development.md) to convert the data and build a pak. Once that’s done, run:
