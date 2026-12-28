@@ -13,6 +13,10 @@ mod release;
 mod resolver;
 pub use resolver::{Session, prepare_remote};
 mod storage;
+#[cfg(target_arch = "wasm32")]
+mod web;
+#[cfg(target_arch = "wasm32")]
+pub use web::{WebOptions, web_backend};
 
 pub use release::{Release, pin};
 

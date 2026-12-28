@@ -5603,6 +5603,7 @@ dependencies = [
  "blocking",
  "ed25519-dalek",
  "futures-lite",
+ "js-sys",
  "lifthrasir-pak",
  "rusqlite",
  "ruzstd",
@@ -5612,6 +5613,8 @@ dependencies = [
  "thiserror 2.0.24",
  "ureq",
  "url",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
  "zstd 0.14.6",
 ]
 

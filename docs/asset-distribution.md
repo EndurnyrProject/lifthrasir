@@ -37,3 +37,21 @@ Lifetime is in seconds from the publisher's clock. Synchronize clocks. Publishin
 2. Check availability from the serving origin. Allow browser CORS for the client origin, GET and conditional requests, including `If-None-Match`. Expose `ETag` and return appropriate validators on 304 responses.
 3. Replace `latest.json` last. Require online revalidation on every launch (`Cache-Control: no-cache` with an ETag). Never serve a stale offline pointer from a service worker.
 4. Renew before expiration using the same inputs and a higher sequence. For intentional rollback republish the earlier prepared inputs with a new, higher sequence. Keep every immutable artifact reachable by supported pinned sessions until explicitly retired. Never rewind or delete the sequence history. Replace publisher keys only through an independently trusted installation update.
+
+## Browser storage and hosting
+
+Use a trusted HTTPS app build with a fixed key, channel and HTTPS publication root. Allow CORS preflight for `If-None-Match` and expose `ETag` and `Content-Encoding` on the distribution origin, including on 304. Do not redirect or apply transport compression. Exclude `latest.json` from service-worker interception: Fetch `no-store` bypasses the HTTP cache, not a controlling worker. Immutable resources can use normal browser caching.
+
+The web backend requires IndexedDB and Web Locks. Each publisher/channel has separate durable history and an LRU byte budget. Application pins last until released or the tab closes. Browser eviction or clearing site data can erase even history. If quota prevents promotion after evicting unpinned entries, a bounded per-backend memory reserve can retain verified bytes. History cannot fall back to memory.
+
+Storage probe on macOS, headless Chromium 147.0.7727.15, temporary profile. Median milliseconds for five sequential replacements and full reads after one warm-up, random `Uint8Array`, strict IndexedDB transaction completion vs OPFS writable stream close and `getFile().arrayBuffer()`. No network, hashing or WASM copies. These are local timings, not browser-wide guarantees.
+
+| MiB | IndexedDB write / read | OPFS write / read |
+| --- | --- | --- |
+| 1 | 0.4 / 0.5 | 1.0 / 0.5 |
+| 16 | 3.5 / 6.4 | 14.0 / 4.9 |
+| 64 | 14.1 / 23.1 | 54.2 / 20.4 |
+
+OPFS read large objects slightly faster, but IndexedDB writes were faster and commit binary values with accounting in one transaction. Use IndexedDB only.
+
+To reproduce the two-tab budget test, build `cargo test --locked -p lifthrasir-distribution --target wasm32-unknown-unknown --test web_store --no-run`, then run matching `wasm-bindgen --target web --out-dir <fixture> --out-name web_store <test.wasm>`. Serve just that directory on localhost. Run `node crates/lifthrasir-distribution/tests/web_store.mjs http://localhost:<port>/` with `playwright-core` available and `BROWSER` pointing to Chromium. The test constrains the backend budget, not the user's browser-wide quota.

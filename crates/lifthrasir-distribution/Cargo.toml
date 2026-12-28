@@ -36,7 +36,18 @@ required-features = ["publisher"]
 name = "native_cache"
 required-features = ["native"]
 
+[[test]]
+name = "web_store"
+harness = false
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2.131"
+wasm-bindgen-futures = "0.4.81"
+js-sys = "0.3.108"
+
 [dev-dependencies]
-tempfile.workspace = true
 futures-lite = "2.7"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+tempfile.workspace = true
 lifthrasir-pak = { path = "../lifthrasir-pak" }
