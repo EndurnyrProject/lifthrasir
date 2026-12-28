@@ -1,6 +1,7 @@
 pub mod catalogs;
 pub mod effects;
 pub mod gr2;
+pub mod hair;
 pub mod lif;
 
 pub use catalogs::*;

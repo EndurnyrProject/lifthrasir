@@ -20,8 +20,7 @@ use lifthrasir_client::domain::settings::GraphicsSettings;
 
 use super::*;
 
-const HEAD_DIR: &str = "data/sprite/인간족/머리통/";
-const PALETTE_PREFIX: &str = "data/palette/머리/머리";
+use lifthrasir_data::hair::{HEAD_DIR, hair_palette, head_sprite};
 
 /// The hair styles per sex and the palette colours per style found in the content.
 #[derive(Resource, Default, Debug, PartialEq)]
@@ -36,9 +35,13 @@ impl HairCatalog {
     pub(super) fn scan<'a>(files: impl IntoIterator<Item = &'a str>) -> Self {
         let mut catalog = Self::default();
         for file in files {
-            if let Some((style, sex)) = head_sprite(file) {
+            if let Some((style, sex)) = head_sprite(file)
+                && let Some(sex) = sex_named(sex)
+            {
                 catalog.styles.entry(sex).or_default().push(style);
-            } else if let Some((style, sex, color)) = hair_palette(file) {
+            } else if let Some((style, sex, color)) = hair_palette(file)
+                && let Some(sex) = sex_named(sex)
+            {
                 catalog
                     .palettes
                     .entry((style, sex))
@@ -86,26 +89,6 @@ fn sex_named(name: &str) -> Option<Gender> {
     [Gender::Male, Gender::Female]
         .into_iter()
         .find(|sex| sex.as_korean() == name)
-}
-
-/// `data/sprite/인간족/머리통/남/7_남.spr` is style 7 for a male.
-fn head_sprite(path: &str) -> Option<(u16, Gender)> {
-    let (folder, file) = path.strip_prefix(HEAD_DIR)?.split_once('/')?;
-    let (style, sex) = file.strip_suffix(".spr")?.split_once('_')?;
-    if folder != sex {
-        return None;
-    }
-    Some((style.parse().ok()?, sex_named(sex)?))
-}
-
-/// `data/palette/머리/머리7_남_3.pal` is colour 3 of style 7 for a male.
-fn hair_palette(path: &str) -> Option<(u16, Gender, u16)> {
-    let name = path.strip_prefix(PALETTE_PREFIX)?.strip_suffix(".pal")?;
-    let mut parts = name.split('_');
-    let style = parts.next()?.parse().ok()?;
-    let sex = sex_named(parts.next()?)?;
-    let color = parts.next()?.parse().ok()?;
-    parts.next().is_none().then_some((style, sex, color))
 }
 
 /// Holds the hair style grid. `.0` is the list it currently shows.
@@ -386,6 +369,30 @@ pub(super) fn tint_hair_swatches(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hair_paths_preserve_catalog() {
+        let files = [
+            "data/sprite/인간족/머리통/여/9_여.spr",
+            "data/sprite/인간족/머리통/남/2_남.spr",
+            "data/sprite/인간족/머리통/남/7_남.spr",
+            "data/sprite/인간족/머리통/남/7_남.spr",
+            "data/palette/머리/머리7_남_3.pal",
+            "data/palette/머리/머리7_남_0.pal",
+            "data/sprite/인간족/머리통/남/2_여.spr",
+            "data/palette/머리/머리7_남_2_1.pal",
+            "maps/prontera/prontera.glb",
+        ]
+        .map(String::from);
+        let local = HairCatalog::scan(files.iter().map(String::as_str));
+        let paths = lifthrasir_data::hair::hair_paths(&files);
+        assert_eq!(paths.len(), 5);
+        assert!(paths.is_sorted());
+        assert_eq!(HairCatalog::scan(paths.iter().map(String::as_str)), local);
+        assert_eq!(local.styles(Gender::Male), &[2, 7]);
+        assert_eq!(local.styles(Gender::Female), &[9]);
+        assert_eq!(local.colors(7, Gender::Male), [0, 3]);
+    }
 
     #[test]
     fn hair_tone_averages_the_entries_the_palettes_disagree_on() {

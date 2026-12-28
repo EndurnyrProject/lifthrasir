@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+lifthrasir-data = { path = "../lifthrasir-data" }
 lifthrasir-ui = { path = "../lifthrasir-ui" }
 lifthrasir-assets = { path = "../lifthrasir-assets" }
 lifthrasir-runtime = { path = "../lifthrasir-runtime" }
@@ -22,6 +23,3 @@ dlss = ["bevy/dlss"]
 # Dev-only overlays (map light/effect gizmos). Enabled by the binary's `dev`
 # feature; absent from release builds.
 dev = []
-
-[dev-dependencies]
-lifthrasir-data = { path = "../lifthrasir-data" }
