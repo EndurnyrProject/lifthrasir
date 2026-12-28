@@ -4,6 +4,7 @@ use bevy::prelude::*;
 use bevy::ui::IsDefaultUiCamera;
 
 pub mod cursor;
+mod distribution;
 pub mod focus;
 pub mod screens;
 pub use screens::character_create::install_hair_catalog;
@@ -21,6 +22,7 @@ impl Plugin for ClientUiPlugin {
         app.add_systems(Startup, spawn_ui_camera);
         app.add_plugins((
             cursor::NativeCursorPlugin,
+            distribution::UpdaterPlugin,
             focus::UiFocusMirrorPlugin,
             screens::fade::FadeTransitionPlugin,
             screens::menu_background::MenuBackgroundPlugin,
