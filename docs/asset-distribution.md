@@ -71,6 +71,12 @@ Paths are relative to the loader. A missing required seed blocks startup. `grf-u
 
 Every launch requires online validation. Hybrid verifies the entire release, including new maps, before login. The cache budget does not limit installed files. Allow space for the prior installation, new objects, partial transfers and metadata. If installation fails, restore connectivity or free space and select Retry. Verified downloads survive retry; the previous installation is not an offline fallback. After activation all reads are local. A damaged installed file requires repair on the next online launch. Local mode never substitutes for failed validation.
 
+## Map delivery checks
+
+`cargo test --locked -p lifthrasir --test asset_delivery` exercises the shared scene lifecycle, including BC textures, against generated signed releases. It needs no game data, window or audio device. This CPU test does not check rendering or gameplay. The separate browser round trip below checks the portable reader, not the map renderer.
+
+For the opt-in native check, first verify an authorized prepared release containing the bootstrap, `maps/aliases.ron`, Prontera GLB and external dependencies. Set `LIFTHRASIR_TEST_ROOT` to its HTTPS publication root, `LIFTHRASIR_TEST_CHANNEL` to its channel and `LIFTHRASIR_TEST_KEY` to the trusted raw public key file. Run `cargo test --locked -p lifthrasir --test asset_delivery prontera_from_prepared_origin -- --ignored --exact`. This uses a temporary cold store and rejects archive requests. It does not publish or convert anything.
+
 ## Browser storage and hosting
 
 Use a trusted HTTPS app build with a fixed key, channel and HTTPS publication root. Allow CORS preflight for `If-None-Match` and expose `ETag` and `Content-Encoding` on the distribution origin, including on 304. Do not redirect or apply transport compression. Exclude `latest.json` from service-worker interception: Fetch `no-store` bypasses the HTTP cache, not a controlling worker. Immutable resources can use normal browser caching.
