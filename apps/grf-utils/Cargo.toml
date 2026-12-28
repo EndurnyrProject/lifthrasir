@@ -8,7 +8,7 @@ name = "grf-utils"
 path = "src/main.rs"
 
 [dependencies]
-lifthrasir-distribution = { path = "../../crates/lifthrasir-distribution" }
+lifthrasir-distribution = { path = "../../crates/lifthrasir-distribution", features = ["native"] }
 toml.workspace = true
 lifthrasir-pak = { path = "../../crates/lifthrasir-pak" }
 lifthrasir-tooling = { path = "../../crates/lifthrasir-tooling" }

@@ -17,6 +17,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Write an optional .pak.idx companion without modifying the archive.
+    IndexSeed {
+        #[arg(long)]
+        pak: PathBuf,
+    },
     /// Stage and verify an approved pak, then replace the local latest.json.
     Publish {
         #[arg(long)]
@@ -137,6 +142,15 @@ fn run() -> Result<()> {
             .map(|d| d.as_secs())
     };
     match cli.command {
+        Commands::IndexSeed { pak } => {
+            let sidecar = pak.with_added_extension("idx");
+            let inventory = lifthrasir_distribution::index_seed(&pak, &sidecar)?;
+            println!(
+                "Indexed {} entries in {}",
+                inventory.scanned(),
+                sidecar.display()
+            );
+        }
         Commands::Publish {
             pak,
             root,

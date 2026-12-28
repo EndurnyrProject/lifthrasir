@@ -12,6 +12,10 @@ pub use native::{NativeOptions, native_backend};
 mod release;
 mod resolver;
 pub use resolver::{Session, prepare_remote, prepare_remote_with_progress};
+#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+mod seed;
+#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+pub use seed::{SeedInventory, discover_seed, index_seed};
 mod storage;
 #[cfg(target_arch = "wasm32")]
 mod web;
