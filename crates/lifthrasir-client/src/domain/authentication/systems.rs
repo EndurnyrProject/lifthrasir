@@ -7,7 +7,7 @@ use crate::domain::authentication::{events::*, models::*};
 use crate::{
     core::state::GameState,
     domain::system_sets::AuthenticationSystems,
-    infrastructure::config::ClientConfig,
+    infrastructure::config::{ClientConfig, TrustedLogin},
     presentation::ui::events::{LoginAttemptEvent, ServerSelectedEvent},
 };
 use net_contract::dto::NetworkError;
@@ -169,10 +169,11 @@ struct ConfigLoaded(bool);
 )]
 fn load_client_config(
     mut commands: Commands,
+    trusted: Option<Res<TrustedLogin>>,
     asset_server: Res<AssetServer>,
     config_handle: Option<Res<ClientConfigHandle>>,
 ) {
-    if config_handle.is_none() {
+    if trusted.is_none() && config_handle.is_none() {
         let handle = asset_server.load::<ClientConfig>("ro://config/clientinfo.toml");
         commands.insert_resource(ClientConfigHandle(handle));
         debug!("Loading client configuration from config/clientinfo.toml");
@@ -192,43 +193,53 @@ fn check_client_config_loaded(
     config_handle: Option<Res<ClientConfigHandle>>,
     client_configs: Res<Assets<ClientConfig>>,
     asset_server: Res<AssetServer>,
-    source: Res<lifthrasir_assets::source::SharedCompositeAssetSource>,
+    source: Option<Res<lifthrasir_assets::source::SharedCompositeAssetSource>>,
+    trusted: Option<Res<TrustedLogin>>,
     mut config_loaded: ResMut<ConfigLoaded>,
     mut auth_context: ResMut<AuthenticationContext>,
     mut next_state: ResMut<NextState<GameState>>,
 ) {
-    if let Some(handle) = config_handle
-        && !config_loaded.0
-    {
+    if config_loaded.0 {
+        return;
+    }
+    let (server, trust) = if let Some(login) = trusted.as_deref() {
+        (&login.server, login.trust.clone())
+    } else {
+        let Some(handle) = config_handle else {
+            return;
+        };
         let Some(config) = client_configs.get(&handle.0) else {
             if let bevy::asset::LoadState::Failed(err) = asset_server.load_state(handle.0.id()) {
                 panic!("Invalid ro://config/clientinfo.toml: {err}");
             }
             return;
         };
-        auth_context.trust = Some(
-            config
-                .server
-                .trust(&source)
-                .unwrap_or_else(|e| panic!("Invalid server security configuration: {e}")),
-        );
-        auth_context.server_config = ServerConfiguration {
-            login_server_address: config.server.to_address(),
-            client_version: config.server.client_version,
-            default_port: config.server.port,
-        };
+        let trust = config
+            .server
+            .trust(
+                source
+                    .as_deref()
+                    .expect("Local login requires the ro:// source"),
+            )
+            .unwrap_or_else(|e| panic!("Invalid server security configuration: {e}"));
+        (&config.server, trust)
+    };
+    auth_context.trust = Some(trust);
+    auth_context.server_config = ServerConfiguration {
+        login_server_address: server.to_address(),
+        client_version: server.client_version,
+        default_port: server.port,
+    };
 
-        info!(
-            "Client configured - Server: {}, Version: {}",
-            auth_context.server_config.login_server_address,
-            auth_context.server_config.client_version
-        );
+    info!(
+        "Client configured - Server: {}, Version: {}",
+        auth_context.server_config.login_server_address, auth_context.server_config.client_version
+    );
 
-        // Mark as loaded to prevent repeated execution
-        config_loaded.0 = true;
+    // Mark as loaded to prevent repeated execution
+    config_loaded.0 = true;
 
-        next_state.set(GameState::Login);
-    }
+    next_state.set(GameState::Login);
 }
 
 // ============================================================================
@@ -282,6 +293,97 @@ pub fn handle_server_selection(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use crate::infrastructure::config::{Security, trusted_login};
+    use net_contract::commands::ServerTrust;
+
+    #[test]
+    fn online_login_ignores_asset_trust() {
+        use lifthrasir_assets::source::{
+            CompositeAssetSource, SharedCompositeAssetSource, data_folder::DataFolderSource,
+        };
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("ca.pem"), b"content").unwrap();
+        let mut composite = CompositeAssetSource::new();
+        composite.add_source(Box::new(DataFolderSource::new(dir.path())));
+        let source =
+            SharedCompositeAssetSource(std::sync::Arc::new(std::sync::RwLock::new(composite)));
+        let mut config = ClientConfig::default();
+        config.server.ip = "game.example".into();
+        config.server.security = Some(Security::PrivateCa {
+            server_name: "game.example".into(),
+            ca_certificate: "ca.pem".into(),
+        });
+        assert!(
+            matches!(config.server.trust(&source).unwrap(),ServerTrust::PrivateCa{ca_pem,..} if ca_pem == b"content")
+        );
+        assert!(trusted_login(config.clone(), None).is_err());
+        let login = trusted_login(config.clone(), Some(b"installed".to_vec())).unwrap();
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<ClientConfig>()
+            .init_resource::<AuthenticationContext>()
+            .init_resource::<ConfigLoaded>()
+            .init_resource::<NextState<GameState>>()
+            .insert_resource(login)
+            .add_systems(
+                Update,
+                (load_client_config, check_client_config_loaded).chain(),
+            );
+        app.update();
+        assert!(!app.world().contains_resource::<ClientConfigHandle>());
+        let auth = app.world().resource::<AuthenticationContext>();
+        assert_eq!(auth.server_config.login_server_address, "game.example:6900");
+        assert!(
+            matches!(&auth.trust,Some(ServerTrust::PrivateCa{ca_pem,..}) if ca_pem == b"installed")
+        );
+        assert!(matches!(
+            app.world().resource::<NextState<GameState>>(),
+            NextState::Pending(GameState::Login)
+        ));
+
+        let mut local = App::new();
+        local
+            .add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<ClientConfig>()
+            .init_resource::<AuthenticationContext>()
+            .init_resource::<ConfigLoaded>()
+            .init_resource::<NextState<GameState>>()
+            .insert_resource(source)
+            .add_systems(Update, check_client_config_loaded);
+        let handle = local
+            .world_mut()
+            .resource_mut::<Assets<ClientConfig>>()
+            .add(config);
+        local.insert_resource(ClientConfigHandle(handle)).update();
+        assert!(matches!(
+            local.world().resource::<NextState<GameState>>(),
+            NextState::Pending(GameState::Login)
+        ));
+        assert!(
+            matches!(&local.world().resource::<AuthenticationContext>().trust,Some(ServerTrust::PrivateCa{ca_pem,..}) if ca_pem == b"content")
+        );
+    }
+
+    #[test]
+    fn online_development_is_explicit() {
+        let mut config = ClientConfig::default();
+        assert!(matches!(
+            trusted_login(config.clone(), None).unwrap().trust,
+            ServerTrust::PublicCa { .. }
+        ));
+        config.server.security = Some(Security::PublicCa {
+            server_name: "login.example".into(),
+        });
+        assert!(
+            matches!(trusted_login(config.clone(),None).unwrap().trust,ServerTrust::PublicCa{server_name} if server_name=="login.example")
+        );
+        config.server.security = Some(Security::Development);
+        assert!(matches!(
+            trusted_login(config, None).unwrap().trust,
+            ServerTrust::Development
+        ));
+    }
 
     #[test]
     fn end_session_drops_the_session_and_requests_logout() {

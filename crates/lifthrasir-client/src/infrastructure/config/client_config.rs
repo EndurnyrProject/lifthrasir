@@ -71,6 +71,53 @@ impl ServerConfig {
     }
 }
 
+/// Installation-owned login settings for online asset modes.
+#[derive(Resource)]
+pub struct TrustedLogin {
+    pub(crate) server: ServerConfig,
+    pub(crate) trust: ServerTrust,
+}
+
+/// Resolve online trust without access to any content source.
+pub fn trusted_login(
+    config: ClientConfig,
+    ca_pem: Option<Vec<u8>>,
+) -> Result<TrustedLogin, String> {
+    let server = config.server;
+    if server.ip.trim().is_empty() || server.port == 0 {
+        return Err("Missing login server address or port".into());
+    }
+    let trust = match &server.security {
+        Some(Security::Development) => ServerTrust::Development,
+        Some(Security::PrivateCa {
+            server_name,
+            ca_certificate,
+        }) => {
+            if server_name.trim().is_empty() || ca_certificate.trim().is_empty() {
+                return Err("Missing private CA server name or certificate path".into());
+            }
+            ServerTrust::PrivateCa {
+                server_name: server_name.clone(),
+                ca_pem: ca_pem
+                    .filter(|pem| !pem.is_empty())
+                    .ok_or_else(|| format!("Missing installed CA: {ca_certificate}"))?,
+            }
+        }
+        Some(Security::PublicCa { server_name }) => {
+            if server_name.trim().is_empty() {
+                return Err("Missing public CA server name".into());
+            }
+            ServerTrust::PublicCa {
+                server_name: server_name.clone(),
+            }
+        }
+        None => ServerTrust::PublicCa {
+            server_name: server.ip.clone(),
+        },
+    };
+    Ok(TrustedLogin { server, trust })
+}
+
 impl Default for ClientConfig {
     fn default() -> Self {
         Self {
