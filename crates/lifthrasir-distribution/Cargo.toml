@@ -7,6 +7,7 @@ edition.workspace = true
 publisher = ["dep:zstd"]
 
 [dependencies]
+async-lock = "3.5"
 base64 = "0.22.1"
 ed25519-dalek = "3"
 serde.workspace = true
@@ -25,4 +26,5 @@ name = "signatures"
 required-features = ["publisher"]
 
 [dev-dependencies]
+futures-lite = "2.7"
 lifthrasir-pak = { path = "../lifthrasir-pak" }

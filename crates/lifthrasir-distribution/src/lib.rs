@@ -3,7 +3,12 @@
 mod codec;
 mod content;
 mod index;
+mod io;
 mod manifest;
+mod storage;
+
+pub use io::*;
+pub use storage::*;
 
 pub use manifest::*;
 
@@ -18,10 +23,18 @@ pub use {
 pub use content::{ContentId, identify, normalize};
 
 /// Errors validating or retrieving distributed content.
-#[derive(Debug, thiserror::Error)]
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum DistributionError {
     #[error("invalid logical asset path: {0:?}")]
     InvalidPath(String),
     #[error("invalid distribution data: {0}")]
     InvalidData(&'static str),
+    #[error("transient delivery failure: {0}")]
+    Transient(String),
+    #[error("delivery failed: {0}")]
+    Delivery(String),
+    #[error("delivery cancelled")]
+    Cancelled,
+    #[error("storage failure: {0}")]
+    Storage(String),
 }

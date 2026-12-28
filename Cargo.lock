@@ -5574,9 +5574,11 @@ dependencies = [
 name = "lifthrasir-distribution"
 version = "0.0.1"
 dependencies = [
+ "async-lock",
  "base64 0.22.1",
  "blake3",
  "ed25519-dalek",
+ "futures-lite",
  "lifthrasir-pak",
  "ruzstd",
  "serde",
