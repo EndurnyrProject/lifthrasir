@@ -82,6 +82,9 @@ fn publish(http: &MemoryFetch, key: &SigningKey) {
         put(entry.object_path(), data);
         rows.push((path.clone(), entry));
     }
+    let (city, data) = encode_object(b"city", Codec::Stored).unwrap();
+    put(city.object_path(), data);
+    rows.push(("maps/city.glb".into(), city));
     let mut ranges = vec![];
     for index in partition(rows).unwrap() {
         put(index.range.index_path(), index.bytes);
@@ -120,6 +123,110 @@ fn publish(http: &MemoryFetch, key: &SigningKey) {
         signed.manifest,
     );
     put("latest.json".into(), signed.pointer);
+}
+
+#[test]
+fn hybrid_login_requires_entire_release() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let key = SigningKey::from_bytes(&[13; 32]);
+    fs::write(dir.join("publisher.pub"), key.verifying_key().as_bytes()).unwrap();
+    fs::write(
+        dir.join("login.toml"),
+        "[server]\nip='game.example'\nport=6900",
+    )
+    .unwrap();
+    let loader = dir.join("loader.toml");
+    let config = "[distribution]\nmode='hybrid'\nbase_url='https://cdn.example/'\nchannel='stable'\npublic_key='publisher.pub'\nlogin='login.toml'\ncache_dir='cache'\nbudget=65536\n";
+    fs::write(&loader, config).unwrap();
+    let http = MemoryFetch::default();
+    publish(&http, &key);
+    let city = encode_object(b"city", Codec::Stored)
+        .unwrap()
+        .0
+        .object_path();
+    let response = http.responses.lock().unwrap().remove(&city).unwrap();
+    let launch = |name: &str| {
+        let backend =
+            Backend::new(http.clone(), MemoryStore::default()).with_install_root(dir.join(name));
+        let mut app = App::new();
+        configure_with(&mut app, &loader, move |_| Ok(backend.clone())).unwrap();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()));
+        app
+    };
+    let mut app = launch("install");
+    assert!(matches!(settle(&mut app),StartupStatus::Blocked(e) if e.contains("maps/city.glb")));
+    assert!(!app.world().contains_resource::<TrustedLogin>());
+    http.responses
+        .lock()
+        .unwrap()
+        .insert(city.clone(), response);
+    app.world_mut().write_message(RetryDistribution);
+    assert_eq!(settle(&mut app), StartupStatus::Ready);
+    assert!(app.world().contains_resource::<TrustedLogin>());
+    drop(app);
+    http.requests.lock().unwrap().clear();
+    assert_eq!(settle(&mut launch("install")), StartupStatus::Ready);
+    assert!(
+        !http
+            .requests
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|r| r.path.starts_with("objects/"))
+    );
+    fs::write(
+        &loader,
+        format!("{config}[[distribution.seeds]]\npath='old.pak'\nrequired=true"),
+    )
+    .unwrap();
+    let write = |bytes: &[u8]| {
+        lifthrasir_pak::write_pak_parallel(
+            &vec![("renamed".into(), bytes.to_vec())],
+            &dir.join("old.pak"),
+            1,
+            None,
+            1,
+            |_| {},
+        )
+        .unwrap()
+    };
+    write(b"city");
+    http.responses.lock().unwrap().remove(&city);
+    assert_eq!(settle(&mut launch("seeded")), StartupStatus::Ready);
+    write(b"gone");
+    assert!(
+        matches!(settle(&mut launch("changed")),StartupStatus::Blocked(e) if e.contains("maps/city.glb"))
+    );
+    http.responses.lock().unwrap().clear();
+    assert!(
+        matches!(settle(&mut launch("install")),StartupStatus::Blocked(e) if e.contains("latest.json"))
+    );
+    let mut full = App::new();
+    configure_with(&mut full, &loader, |_| {
+        Err(DistributionError::Storage("cache: disk full".into()))
+    })
+    .unwrap();
+    full.add_plugins((MinimalPlugins, AssetPlugin::default()));
+    assert!(matches!(settle(&mut full),StartupStatus::Blocked(e) if e.contains("disk full")));
+    fs::write(
+        &loader,
+        format!(
+            "[distribution]\nmode='local'\n[assets]\ndata_folder='{}'",
+            dir.display()
+        ),
+    )
+    .unwrap();
+    let mut local = App::new();
+    configure_with(&mut local, &loader, |_| panic!("unexpected HTTP")).unwrap();
+    local
+        .add_plugins((MinimalPlugins, AssetPlugin::default()))
+        .update();
+    assert!(
+        local
+            .world()
+            .contains_resource::<SharedCompositeAssetSource>()
+    );
 }
 
 fn settle(app: &mut App) -> StartupStatus {

@@ -57,6 +57,20 @@ Distribution paths are relative to the loader. Install the raw public key and `[
 
 Use the [cold desktop login list](../apps/lifthrasir/src/distribution/login.txt) for the policy's bootstrap array, omitting the automatically generated hair catalog. The headless `cold_login_paths_are_bootstrapped` test checks catalog and cursor handles plus the initial scene's images and fonts. The desktop host refuses a release missing any listed dependency. On-demand assets such as hover variants and maps need publication but not inclusion in that initial list.
 
+### Complete desktop installation
+
+For Hybrid, set `mode = "hybrid"` in the same `[distribution]` table. No pak is necessary. To reuse an installed pak, optionally append one or more seed tables:
+
+```toml
+[[distribution.seeds]]
+path = "lifthrasir.pak"
+required = false
+```
+
+Paths are relative to the loader. A missing required seed blocks startup. `grf-utils index-seed --pak assets/lifthrasir.pak` writes an optional `.pak.idx` beside the archive. Without a matching index, the client builds one under `cache_dir/seeds`. Seed bytes must match a signed content ID and are copied into the installation. Never rewrite a mapped archive in place.
+
+Every launch requires online validation. Hybrid verifies the entire release, including new maps, before login. The cache budget does not limit installed files. Allow space for the prior installation, new objects, partial transfers and metadata. If installation fails, restore connectivity or free space and select Retry. Verified downloads survive retry; the previous installation is not an offline fallback. After activation all reads are local. A damaged installed file requires repair on the next online launch. Local mode never substitutes for failed validation.
+
 ## Browser storage and hosting
 
 Use a trusted HTTPS app build with a fixed key, channel and HTTPS publication root. Allow CORS preflight for `If-None-Match` and expose `ETag` and `Content-Encoding` on the distribution origin, including on 304. Do not redirect or apply transport compression. Exclude `latest.json` from service-worker interception: Fetch `no-store` bypasses the HTTP cache, not a controlling worker. Immutable resources can use normal browser caching.

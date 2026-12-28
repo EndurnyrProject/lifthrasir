@@ -9,8 +9,8 @@ use lifthrasir_client::{
     infrastructure::config::{ClientConfig, Security, TrustedLogin, trusted_login},
 };
 use lifthrasir_distribution::{
-    Backend, DistributionError, NativeOptions, Session, Trust, VerifyingKey, native_backend, pin,
-    prepare_remote_with_progress,
+    Backend, DistributionError, NativeOptions, ProgressSink, Session, Trust, VerifyingKey,
+    discover_seed, native_backend, pin, prepare_hybrid, prepare_remote_with_progress,
 };
 use serde::Deserialize;
 use std::{
@@ -34,6 +34,15 @@ enum Mode {
     #[default]
     Local,
     Remote(Online),
+    Hybrid(Online),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Seed {
+    path: PathBuf,
+    #[serde(default)]
+    required: bool,
 }
 
 #[derive(Deserialize)]
@@ -45,6 +54,10 @@ struct Online {
     login: PathBuf,
     cache_dir: PathBuf,
     budget: u64,
+    #[serde(default)]
+    seeds: Vec<Seed>,
+    #[serde(skip)]
+    hybrid: bool,
 }
 
 /// Desktop trust paths are installation-owned, never resolved through ro://.
@@ -61,13 +74,24 @@ fn configure_with(
     open: impl Fn(NativeOptions) -> Result<Backend, DistributionError> + Send + Sync + 'static,
 ) -> Result<(), String> {
     let config: Loader = read_config(loader)?;
-    let Mode::Remote(mut settings) = config.distribution else {
-        return crate::assets::configure_local(app, config.assets);
+    let mut settings = match config.distribution {
+        Mode::Local => return crate::assets::configure_local(app, config.assets),
+        Mode::Remote(settings) if !settings.seeds.is_empty() => {
+            return Err("Only Hybrid accepts seeds".into());
+        }
+        Mode::Remote(settings) => settings,
+        Mode::Hybrid(settings) => Online {
+            hybrid: true,
+            ..settings
+        },
     };
     let root = loader.parent().ok_or("missing loader directory")?;
     settings.public_key = root.join(settings.public_key);
     settings.login = root.join(settings.login);
     settings.cache_dir = root.join(settings.cache_dir);
+    for seed in &mut settings.seeds {
+        seed.path = root.join(&seed.path);
+    }
     let gate = register_distribution_source(app);
     app.insert_resource(Launch {
         gate,
@@ -149,11 +173,20 @@ fn start(
     launch.job = Some(Job { task, progress });
 }
 
+/// Forward completed work without queueing one event per installed file.
+struct Progress<F>(F);
+impl<F: Fn(&str, u64, u64) + Sync> ProgressSink for Progress<F> {
+    fn report(&self, path: &str, done: u64, total: u64) -> Result<(), DistributionError> {
+        (self.0)(path, done, total);
+        Ok(())
+    }
+}
+
 /// Bootstrap directly, without awaiting the pending Bevy reader.
 async fn prepare(
     settings: &Online,
     open: &Open,
-    report: impl FnMut(&str, u64, u64),
+    report: impl Fn(&str, u64, u64) + Sync,
 ) -> Result<Prepared, String> {
     let config: ClientConfig = read_config(&settings.login)?;
     let ca = match &config.server.security {
@@ -177,21 +210,33 @@ async fn prepare(
         budget: settings.budget,
     })
     .map_err(|e| e.to_string())?;
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|e| e.to_string())?
-        .as_secs();
-    let release = pin(&backend, &trust, now)
-        .await
-        .map_err(|e| format!("latest.json: {e}"))?;
+    let session = if settings.hybrid {
+        let mut seeds = Vec::new();
+        let cache = settings.cache_dir.join("seeds");
+        for seed in &settings.seeds {
+            if let Some(inventory) =
+                discover_seed(&seed.path, &cache, seed.required).map_err(|e| e.to_string())?
+            {
+                seeds.push(inventory);
+            }
+        }
+        prepare_hybrid(backend, &trust, &seeds, &Progress(report)).await
+    } else {
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|e| e.to_string())?
+            .as_secs();
+        let release = pin(&backend, &trust, now)
+            .await
+            .map_err(|e| format!("latest.json: {e}"))?;
+        prepare_remote_with_progress(backend, release, report).await
+    }
+    .map_err(|e| e.to_string())?;
     for path in include_str!("distribution/login.txt").lines() {
-        if !release.manifest().bootstrap.iter().any(|p| p == path) {
+        if !session.bootstrap_paths().iter().any(|p| p == path) {
             return Err(format!("Missing bootstrap path: {path}"));
         }
     }
-    let session = prepare_remote_with_progress(backend, release, report)
-        .await
-        .map_err(|e| e.to_string())?;
     let hair = session
         .read("ron/hair_paths.ron")
         .await
