@@ -51,6 +51,10 @@ pub struct Response {
 
 /// One attempt. Stream within the ceiling, reject transformations and never follow redirects.
 pub trait Fetch: Send + Sync {
+    /// Network adapters must supply the full configured publication root.
+    fn root(&self) -> &str {
+        "memory:"
+    }
     fn get(&self, request: Request) -> IoFuture<'_, Result<Response, Error>>;
     fn sleep(&self, delay: Duration) -> IoFuture<'_, ()>;
 }
@@ -58,7 +62,7 @@ pub trait Fetch: Send + Sync {
 /// Clones share both storage and the in-flight transfer limit.
 #[derive(Clone)]
 pub struct Backend {
-    fetch: Arc<dyn Fetch>,
+    pub(crate) fetch: Arc<dyn Fetch>,
     store: Arc<dyn Store>,
     slots: Arc<async_lock::Semaphore>,
 }

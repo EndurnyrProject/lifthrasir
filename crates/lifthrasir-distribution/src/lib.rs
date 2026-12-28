@@ -5,7 +5,10 @@ mod content;
 mod index;
 mod io;
 mod manifest;
+mod release;
 mod storage;
+
+pub use release::{Release, pin};
 
 pub use io::*;
 pub use storage::*;

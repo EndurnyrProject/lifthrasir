@@ -2,13 +2,20 @@
 use crate::{ContentId, DistributionError as Error, IoFuture, identify};
 use std::{collections::HashMap, sync::Mutex};
 
+/// Validators are only meaningful at the publication root which issued them.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Validator {
+    pub root: String,
+    pub tag: String,
+}
+
 /// Durable sequence history, separate from evictable data.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Head {
     pub sequence: u64,
     pub payload_hash: [u8; 32],
     pub pointer: Vec<u8>,
-    pub etag: Option<String>,
+    pub etag: Option<Validator>,
 }
 impl Head {
     /// Compare authenticated payloads inside the same transaction that writes the new head.
