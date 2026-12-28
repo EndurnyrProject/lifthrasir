@@ -1,0 +1,11 @@
+[package]
+name = "lifthrasir-distribution"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+blake3 = "1.8"
+thiserror.workspace = true
+
+[dev-dependencies]
+lifthrasir-pak = { path = "../lifthrasir-pak" }

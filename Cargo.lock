@@ -5515,6 +5515,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lifthrasir-distribution"
+version = "0.0.1"
+dependencies = [
+ "blake3",
+ "lifthrasir-pak",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "lifthrasir-editor"
 version = "0.0.1"
 dependencies = [
