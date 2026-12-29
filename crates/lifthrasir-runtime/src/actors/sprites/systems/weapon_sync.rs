@@ -3,15 +3,17 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 use bevy_auto_plugin::prelude::*;
 
-use crate::actors::EquipmentSlot;
 use crate::actors::sprites::components::{BodyAttachPoint, HeadLayer, PlayerSprite, RenderLayer};
 use crate::actors::sprites::layout::{ActionLayout, PlayerLayout};
 use crate::actors::sprites::systems::head_sync::{head_billboard_delta, head_screen_offset};
 use crate::actors::sprites::systems::set_layer_texture;
+use crate::actors::{Direction, EquipmentSlot};
 use crate::rendering::SpriteRenderingSystems;
 use crate::rendering::billboard::EquipmentPreviewCamera;
 use crate::rendering::constants::SPRITE_WORLD_SCALE;
-use crate::rendering::layers::{LAYER_BODY, Z_OFFSET_PER_LAYER, layer_order};
+use crate::rendering::layers::{
+    LAYER_BODY, LAYER_CART, LAYER_SHIELD, Z_OFFSET_PER_LAYER, layer_depth_bias, layer_order,
+};
 use lifthrasir_assets::animation::asset::RoAnimationAsset;
 
 type WeaponLayerQuery<'w, 's> = Query<
@@ -50,11 +52,7 @@ fn is_weapon_slot(slot: EquipmentSlot) -> bool {
     matches!(slot, EquipmentSlot::Weapon | EquipmentSlot::Shield)
 }
 
-/// Positions equipped weapon and shield layers so they ride the body's per-frame
-/// anchor, exactly the way `sync_player_head_layer` makes the head ride the body.
-/// The body publishes its resolved attach point + frame via `BodyAttachPoint`; the
-/// weapon/shield reuse the same camera-rotated billboard-space delta math against
-/// it (not the head anchor headgear uses).
+/// Synchronizes equipped weapons and shields to the body's displayed ACT frame.
 #[auto_add_system(
     plugin = crate::actors::ActorRenderPlugin,
     schedule = Update,
@@ -144,21 +142,34 @@ pub fn sync_weapon_layer(
             scale_x = -scale_x;
         }
 
-        // Weapon/shield frames usually carry no anchor of their own; the
-        // reference client then places them by their raw layer position relative
-        // to the body (no attach correction). When an anchor is present, align it
-        // to the body's attach point like the head does.
-        let screen_offset = match frame.attach_point {
-            Some(weapon_attach) => {
+        // Shield coordinates are already relative to the actor, even on frames with a neck anchor.
+        let screen_offset = match (slot, frame.attach_point) {
+            (EquipmentSlot::Weapon, Some(weapon_attach)) => {
                 head_screen_offset(part.position, body_anchor.attach_point, weapon_attach)
             }
-            None => part.position,
+            _ => part.position,
         };
         let delta = head_billboard_delta(screen_offset, body_anchor.layer_pos) * SPRITE_WORLD_SCALE;
         let world_delta = camera_transform.rotation * delta.extend(0.0);
 
-        let layer_gap = (layer_order(render_layer.layer) as f32 - layer_order(LAYER_BODY) as f32)
-            * Z_OFFSET_PER_LAYER;
+        let layer_gap = if slot == EquipmentSlot::Shield {
+            // Sort in the body's billboard plane so camera rotation cannot reverse the order.
+            if let Some(mut material) = materials.get_mut(&material_handle.0) {
+                material.depth_bias = match ro_sprite.direction {
+                    Direction::West
+                    | Direction::NorthWest
+                    | Direction::North
+                    | Direction::NorthEast => {
+                        layer_depth_bias(LAYER_CART).midpoint(layer_depth_bias(LAYER_BODY))
+                    }
+                    _ => layer_depth_bias(LAYER_SHIELD),
+                };
+            }
+            0.0
+        } else {
+            (layer_order(render_layer.layer) as f32 - layer_order(LAYER_BODY) as f32)
+                * Z_OFFSET_PER_LAYER
+        };
 
         let current = *transform;
         transform.set_if_neq(Transform {
@@ -192,6 +203,116 @@ mod tests {
         app.init_asset::<StandardMaterial>();
         app.add_systems(Update, sync_weapon_layer);
         app.update();
+    }
+
+    #[test]
+    fn shield_uses_act_position_and_changes_depth_when_turning_in_combat() {
+        use crate::actors::ActionType;
+        use lifthrasir_assets::animation::asset::{ActionData, FrameData, FramePart};
+
+        let mut app = App::new();
+        app.init_resource::<Assets<RoAnimationAsset>>()
+            .init_resource::<Assets<StandardMaterial>>()
+            .add_systems(Update, sync_weapon_layer);
+        let world = app.world_mut();
+        world.spawn(Camera3d::default());
+        let player = world.spawn(PlayerSprite::default()).id();
+        // Swordsman and Guard, first west-facing combat stance frame.
+        let body_pos = Vec2::new(-5.0, 26.0);
+        let body = world
+            .spawn((
+                ChildOf(player),
+                BodyAttachPoint {
+                    layer_pos: body_pos,
+                    attach_point: Vec2::new(12.0, 72.0),
+                    frame_index: 0,
+                },
+                Transform::from_translation((body_pos * SPRITE_WORLD_SCALE).extend(0.0)),
+            ))
+            .id();
+        let position = Vec2::new(-19.0, 47.0);
+        let frame = FrameData {
+            attach_point: Some(Vec2::new(1.0, 69.0)),
+            parts: vec![FramePart {
+                position,
+                texture_index: 0,
+                transform: Mat4::IDENTITY,
+                scale: Vec2::ONE,
+                texture_size: Vec2::ONE,
+                color: Color::WHITE,
+                mirror: true,
+            }],
+            ..default()
+        };
+        let mut actions = vec![ActionData::default(); 48];
+        for action in &mut actions[32..48] {
+            action.frames = vec![frame.clone(), FrameData::default()];
+        }
+        let animation = world
+            .resource_mut::<Assets<RoAnimationAsset>>()
+            .add(RoAnimationAsset {
+                actions,
+                layer: LAYER_SHIELD,
+                textures: vec![Handle::default()],
+                ..default()
+            });
+        let material = world
+            .resource_mut::<Assets<StandardMaterial>>()
+            .add(StandardMaterial {
+                depth_bias: layer_depth_bias(LAYER_SHIELD),
+                ..default()
+            });
+        let shield = world
+            .spawn((
+                ChildOf(player),
+                RenderLayer::equipment(animation, LAYER_SHIELD, EquipmentSlot::Shield, vec![]),
+                MeshMaterial3d(material.clone()),
+                Transform::default(),
+                Visibility::Hidden,
+            ))
+            .id();
+
+        for action in [ActionType::ReadyFight, ActionType::Attack1] {
+            for i in 0..8 {
+                let mut sprite = app.world_mut().get_mut::<PlayerSprite>(player).unwrap();
+                sprite.action_type = action;
+                sprite.direction = Direction::from_u8(i);
+                app.update();
+                let world = app.world();
+                let translation = world.get::<Transform>(shield).unwrap().translation;
+                assert!(
+                    translation
+                        .truncate()
+                        .abs_diff_eq(position * SPRITE_WORLD_SCALE, 1e-5),
+                    "{translation:?}"
+                );
+                assert_eq!(
+                    world.get::<Visibility>(shield),
+                    Some(&Visibility::Inherited)
+                );
+                let bias = world
+                    .resource::<Assets<StandardMaterial>>()
+                    .get(&material)
+                    .unwrap()
+                    .depth_bias;
+                let body_bias = layer_depth_bias(LAYER_BODY);
+                if (2..=5).contains(&i) {
+                    assert!(bias < body_bias, "{action:?} direction {i}");
+                } else {
+                    assert!(bias > body_bias, "{action:?} direction {i}");
+                }
+            }
+        }
+
+        app.world_mut()
+            .get_mut::<BodyAttachPoint>(body)
+            .unwrap()
+            .frame_index = 1;
+        app.update();
+        assert_eq!(
+            app.world().get::<Visibility>(shield),
+            Some(&Visibility::Hidden)
+        );
     }
 
     #[test]
