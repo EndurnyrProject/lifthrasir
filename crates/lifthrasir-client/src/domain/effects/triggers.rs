@@ -67,6 +67,8 @@ const MG_FROSTDIVER: u32 = 15;
 const NV_FIRSTAID: u32 = 142;
 const NPC_BLOODDRAIN: u32 = 199;
 const TK_SEVENWIND: u32 = 425;
+const EF_HPTIME: u32 = 331;
+const EF_SPTIME: u32 = 332;
 const EF_BEGINASURA1: u32 = 467;
 const SL_SMA: u32 = 469;
 const NJ_KOUENKA: u32 = 534;
@@ -742,11 +744,14 @@ pub fn on_special_effect(mut events: MessageReader<SpecialEffectShown>, mut ctx:
             .repeating
             .then(|| Timer::from_seconds(SPECIAL_EFFECT_LIFETIME_SECS, TimerMode::Once));
 
-        let position = transform.translation + Vec3::new(0.0, VFX_CENTER_HEIGHT, 0.0);
+        let anchor = match event.effect_id {
+            EF_HPTIME | EF_SPTIME => EffectAnchor::Entity(source),
+            _ => EffectAnchor::Position(transform.translation + Vec3::Y * VFX_CENTER_HEIGHT),
+        };
         let emitter = spawn_effect(
             &mut ctx.commands,
             effect,
-            EffectAnchor::Position(position),
+            anchor,
             descriptor.repeating,
             descriptor_tint(descriptor),
             lifetime,
@@ -2506,6 +2511,30 @@ mod tests {
     #[test]
     fn special_effect_reflect_shield_spawns_one_finite_effect_at_source() {
         assert_finite_special_effect_at_source(252, "ro://effects/reflect_shield.strfx.ron");
+    }
+
+    #[test]
+    fn simultaneous_hp_and_sp_regen_follow_the_player_and_play_both_sounds() {
+        let mut app = test_app();
+        app.add_systems(Update, on_special_effect);
+        let player = spawn_unit(&mut app, 100);
+        for effect_id in [331, 332] {
+            app.world_mut().write_message(SpecialEffectShown {
+                source_id: 100,
+                effect_id,
+            });
+        }
+        app.update();
+
+        let world = app.world_mut();
+        let mut effects = world.query::<(&ActiveEffect, &EffectAnchor)>();
+        assert_eq!(effects.iter(world).count(), 2);
+        for (effect, anchor) in effects.iter(world) {
+            assert!(!effect.repeating);
+            assert!(matches!(anchor, EffectAnchor::Entity(e) if *e == player));
+        }
+        let sounds = world.resource::<Messages<PlaySkillSfx>>();
+        assert_eq!(sounds.len(), 2);
     }
 
     #[test]

@@ -3055,6 +3055,20 @@
             color: (1.0, 1.0, 1.0, 1.0),
             repeating: false,
         ),
+        331: ( // EF_HPTIME: natural and passive HP recovery.
+            visuals: [Str("hp_regen.strfx.ron")],
+            sound: Some("_heal_effect.wav"),
+            placement: Target,
+            color: (1.0, 1.0, 1.0, 1.0),
+            repeating: false,
+        ),
+        332: ( // EF_SPTIME: natural and passive SP recovery.
+            visuals: [Str("sp_regen.strfx.ron")],
+            sound: Some("effect/흡기.wav"),
+            placement: Target,
+            color: (1.0, 1.0, 1.0, 1.0),
+            repeating: false,
+        ),
         336: ( // EF_GUARD -- Auto Guard's reactive proc flash on the guarding
                // unit: the authored guardk emblem and the reference wav.
             visuals: [Str("guard.strfx.ron")],
