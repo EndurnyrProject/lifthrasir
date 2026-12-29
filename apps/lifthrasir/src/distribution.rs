@@ -3,102 +3,38 @@ use bevy::{
     prelude::*,
     tasks::{IoTaskPool, Task, futures::check_ready},
 };
-use lifthrasir_assets::source::{AssetsSection, SessionGate, register_distribution_source};
+use lifthrasir_assets::source::{SessionGate, register_distribution_source};
 use lifthrasir_client::{
     core::{RetryDistribution, StartupStatus},
-    infrastructure::config::{ClientConfig, Security, TrustedLogin, trusted_login},
+    infrastructure::config::TrustedLogin,
 };
 use lifthrasir_client_ui::HairCatalog;
 use lifthrasir_data::{hair::HAIR_PATHS as HAIR, login::LOGIN_PATHS};
 use lifthrasir_distribution::{
-    Backend, DistributionError, NativeOptions, ProgressSink, Session, Trust, VerifyingKey,
-    discover_seed, native_backend, pin, prepare_hybrid_checked, prepare_remote_with_progress,
+    Backend, DistributionError, Session, Trust, pin, prepare_remote_with_progress,
 };
-use serde::Deserialize;
-use std::{
-    fs,
-    path::{Path, PathBuf},
-    sync::{Arc, Mutex},
-    time::{Instant, SystemTime, UNIX_EPOCH},
-};
+use std::sync::{Arc, Mutex};
+use web_time::{Instant, SystemTime, UNIX_EPOCH};
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Loader {
-    assets: Option<AssetsSection>,
-    #[serde(default)]
-    distribution: Mode,
-}
+#[cfg(not(target_arch = "wasm32"))]
+mod native;
+#[cfg(not(target_arch = "wasm32"))]
+use native::Source;
+#[cfg(not(target_arch = "wasm32"))]
+pub use native::configure_assets;
+#[cfg(target_arch = "wasm32")]
+mod web;
+#[cfg(target_arch = "wasm32")]
+use web::Source;
+#[cfg(target_arch = "wasm32")]
+pub use web::configure_assets;
 
-#[derive(Deserialize, Default)]
-#[serde(tag = "mode", rename_all = "lowercase", deny_unknown_fields)]
-enum Mode {
-    #[default]
-    Local,
-    Remote(Online),
-    Hybrid(Online),
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Seed {
-    path: PathBuf,
-    #[serde(default)]
-    required: bool,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Online {
-    base_url: String,
-    channel: String,
-    public_key: PathBuf,
-    login: PathBuf,
-    cache_dir: PathBuf,
-    budget: u64,
-    #[serde(default)]
-    seeds: Vec<Seed>,
-    #[serde(skip)]
-    hybrid: bool,
-}
-
-/// Desktop trust paths are installation-owned, never resolved through ro://.
-pub fn configure_assets(app: &mut App, loader: &Path) -> Result<(), String> {
-    configure_with(app, loader, native_backend)
-}
-
-type Open = dyn Fn(NativeOptions) -> Result<Backend, DistributionError> + Send + Sync;
-
-/// Keep backend construction off the main thread, including database recovery.
-fn configure_with(
-    app: &mut App,
-    loader: &Path,
-    open: impl Fn(NativeOptions) -> Result<Backend, DistributionError> + Send + Sync + 'static,
-) -> Result<(), String> {
-    let config: Loader = read_config(loader)?;
-    let mut settings = match config.distribution {
-        Mode::Local => return crate::assets::configure_local(app, config.assets),
-        Mode::Remote(settings) if !settings.seeds.is_empty() => {
-            return Err("Only Hybrid accepts seeds".into());
-        }
-        Mode::Remote(settings) => settings,
-        Mode::Hybrid(settings) => Online {
-            hybrid: true,
-            ..settings
-        },
-    };
-    let root = loader.parent().ok_or("missing loader directory")?;
-    settings.public_key = root.join(settings.public_key);
-    settings.login = root.join(settings.login);
-    settings.cache_dir = root.join(settings.cache_dir);
-    for seed in &mut settings.seeds {
-        seed.path = root.join(&seed.path);
-    }
+/// Register the reader before AssetPlugin. It stays pending until bootstrap succeeds.
+fn install(app: &mut App, source: Source) {
     let gate = register_distribution_source(app);
     app.insert_resource(Launch {
         gate,
-        settings: Arc::new(settings),
-        open: Arc::new(open),
+        source: Arc::new(source),
         job: None,
     })
     .insert_resource(StartupStatus::Checking)
@@ -107,24 +43,12 @@ fn configure_with(
         Update,
         (start, poll).chain().run_if(resource_exists::<Launch>),
     );
-    Ok(())
-}
-
-/// Include the installation path on all local configuration failures.
-fn read_config<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
-    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
-}
-
-fn read_bytes(path: &Path) -> Result<Vec<u8>, String> {
-    fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 #[derive(Resource)]
 struct Launch {
     gate: SessionGate,
-    settings: Arc<Online>,
-    open: Arc<Open>,
+    source: Arc<Source>,
     job: Option<Job>,
 }
 impl Drop for Launch {
@@ -156,102 +80,45 @@ fn start(
         return;
     }
     *status = StartupStatus::Checking;
-    let settings = launch.settings.clone();
-    let open = launch.open.clone();
+    let source = launch.source.clone();
     let progress = Arc::new(Mutex::new(None));
     let report = progress.clone();
     let task = IoTaskPool::get().spawn(async move {
         let started = Instant::now();
-        prepare(&settings, &*open, |path, done, total| {
-            *report.lock().unwrap() = Some(StartupStatus::Downloading {
-                path: path.to_owned(),
-                done,
-                total,
-                bytes_per_sec: (done as f64 / started.elapsed().as_secs_f64()) as u64,
-            });
-        })
-        .await
+        source
+            .prepare(|path, done, total| {
+                *report.lock().unwrap() = Some(StartupStatus::Downloading {
+                    path: path.to_owned(),
+                    done,
+                    total,
+                    bytes_per_sec: (done as f64 / started.elapsed().as_secs_f64()) as u64,
+                });
+            })
+            .await
     });
     launch.job = Some(Job { task, progress });
 }
 
-/// Forward completed work without queueing one event per installed file.
-struct Progress<F>(F);
-impl<F: Fn(&str, u64, u64) + Sync> ProgressSink for Progress<F> {
-    fn report(&self, path: &str, done: u64, total: u64) -> Result<(), DistributionError> {
-        (self.0)(path, done, total);
-        Ok(())
-    }
-}
-
-/// Bootstrap directly, without awaiting the pending Bevy reader.
-async fn prepare(
-    settings: &Online,
-    open: &Open,
-    report: impl Fn(&str, u64, u64) + Sync,
-) -> Result<Prepared, String> {
-    let config: ClientConfig = read_config(&settings.login)?;
-    let ca = match &config.server.security {
-        Some(Security::PrivateCa { ca_certificate, .. }) => {
-            Some(read_bytes(&settings.login.with_file_name(ca_certificate))?)
-        }
-        _ => None,
-    };
-    let login =
-        trusted_login(config, ca).map_err(|e| format!("{}: {e}", settings.login.display()))?;
-    let key = VerifyingKey::try_from(read_bytes(&settings.public_key)?.as_slice())
-        .map_err(|e| format!("{}: {e}", settings.public_key.display()))?;
-    let trust = Trust {
-        channel: settings.channel.clone(),
-        key,
-    };
-    let backend = open(NativeOptions {
-        root: settings.base_url.clone(),
-        directory: settings.cache_dir.clone(),
-        scope: trust.scope(),
-        budget: settings.budget,
-    })
-    .map_err(|e| e.to_string())?;
-    let (session, hair) = if settings.hybrid {
-        let mut seeds = Vec::new();
-        let cache = settings.cache_dir.join("seeds");
-        for seed in &settings.seeds {
-            if let Some(inventory) =
-                discover_seed(&seed.path, &cache, seed.required).map_err(|e| e.to_string())?
-            {
-                seeds.push(inventory);
-            }
-        }
-        prepare_hybrid_checked(
-            backend,
-            &trust,
-            &seeds,
-            &Progress(report),
-            validate_bootstrap,
-        )
-        .await
+/// Pin one signed release and verify the login closure before exposing any reads.
+async fn remote(
+    backend: Backend,
+    trust: &Trust,
+    report: impl Fn(&str, u64, u64),
+) -> Result<(Session, HairCatalog), String> {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
         .map_err(|e| e.to_string())?
-    } else {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|e| e.to_string())?
-            .as_secs();
-        let release = pin(&backend, &trust, now)
-            .await
-            .map_err(|e| format!("latest.json: {e}"))?;
-        let session = prepare_remote_with_progress(backend, release, report)
-            .await
-            .map_err(|e| e.to_string())?;
-        let hair = validate_bootstrap(&session)
-            .await
-            .map_err(|e| e.to_string())?;
-        (session, hair)
-    };
-    Ok(Prepared {
-        session,
-        login,
-        hair,
-    })
+        .as_secs();
+    let release = pin(&backend, trust, now)
+        .await
+        .map_err(|e| format!("latest.json: {e}"))?;
+    let session = prepare_remote_with_progress(backend, release, report)
+        .await
+        .map_err(|e| e.to_string())?;
+    let hair = validate_bootstrap(&session)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok((session, hair))
 }
 
 /// The publisher generates the hair catalog separately from the traced pak assets.
@@ -306,5 +173,7 @@ fn poll(world: &mut World) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
+use native::configure_with;
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;

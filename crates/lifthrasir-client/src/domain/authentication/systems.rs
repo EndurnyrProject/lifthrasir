@@ -4,10 +4,12 @@ use net_contract::commands::{ConnectCharServer, ConnectLogin, Logout};
 use secrecy::ExposeSecret;
 
 use crate::domain::authentication::{events::*, models::*};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::infrastructure::config::ClientConfig;
 use crate::{
     core::{StartupStatus, state::GameState},
     domain::system_sets::AuthenticationSystems,
-    infrastructure::config::{ClientConfig, TrustedLogin},
+    infrastructure::config::TrustedLogin,
     presentation::ui::events::{LoginAttemptEvent, ServerSelectedEvent},
 };
 use net_contract::dto::NetworkError;
@@ -150,6 +152,7 @@ pub fn end_session(mut commands: Commands, mut logout: MessageWriter<Logout>) {
 // ============================================================================
 
 /// Resource to hold the client config handle
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Resource)]
 struct ClientConfigHandle(Handle<ClientConfig>);
 
@@ -158,7 +161,8 @@ struct ClientConfigHandle(Handle<ClientConfig>);
 #[auto_init_resource(plugin = crate::domain::authentication::plugin::AuthenticationPlugin)]
 struct ConfigLoaded(bool);
 
-/// System to load client configuration (runs only once)
+/// Local desktop installations load login configuration from the content source.
+#[cfg(not(target_arch = "wasm32"))]
 #[auto_add_system(
     plugin = crate::domain::authentication::plugin::AuthenticationPlugin,
     schedule = Update,
@@ -193,10 +197,12 @@ fn load_client_config(
 #[allow(clippy::too_many_arguments)]
 fn check_client_config_loaded(
     startup: Option<Res<StartupStatus>>,
-    config_handle: Option<Res<ClientConfigHandle>>,
-    client_configs: Res<Assets<ClientConfig>>,
-    asset_server: Res<AssetServer>,
-    source: Option<Res<lifthrasir_assets::source::SharedCompositeAssetSource>>,
+    #[cfg(not(target_arch = "wasm32"))] config_handle: Option<Res<ClientConfigHandle>>,
+    #[cfg(not(target_arch = "wasm32"))] client_configs: Res<Assets<ClientConfig>>,
+    #[cfg(not(target_arch = "wasm32"))] asset_server: Res<AssetServer>,
+    #[cfg(not(target_arch = "wasm32"))] source: Option<
+        Res<lifthrasir_assets::source::SharedCompositeAssetSource>,
+    >,
     trusted: Option<Res<TrustedLogin>>,
     mut config_loaded: ResMut<ConfigLoaded>,
     mut auth_context: ResMut<AuthenticationContext>,
@@ -209,27 +215,32 @@ fn check_client_config_loaded(
     {
         return;
     }
-    let (server, trust) = if let Some(login) = trusted.as_deref() {
-        (&login.server, login.trust.clone())
-    } else {
-        let Some(handle) = config_handle else {
-            return;
-        };
-        let Some(config) = client_configs.get(&handle.0) else {
-            if let bevy::asset::LoadState::Failed(err) = asset_server.load_state(handle.0.id()) {
-                panic!("Invalid ro://config/clientinfo.toml: {err}");
-            }
-            return;
-        };
-        let trust = config
-            .server
-            .trust(
-                source
-                    .as_deref()
-                    .expect("Local login requires the ro:// source"),
-            )
-            .unwrap_or_else(|e| panic!("Invalid server security configuration: {e}"));
-        (&config.server, trust)
+    let (server, trust) = match trusted.as_deref() {
+        Some(login) => (&login.server, login.trust.clone()),
+        #[cfg(target_arch = "wasm32")]
+        None => return,
+        #[cfg(not(target_arch = "wasm32"))]
+        None => {
+            let Some(handle) = config_handle else {
+                return;
+            };
+            let Some(config) = client_configs.get(&handle.0) else {
+                if let bevy::asset::LoadState::Failed(err) = asset_server.load_state(handle.0.id())
+                {
+                    panic!("Invalid ro://config/clientinfo.toml: {err}");
+                }
+                return;
+            };
+            let trust = config
+                .server
+                .trust(
+                    source
+                        .as_deref()
+                        .expect("Local login requires the ro:// source"),
+                )
+                .unwrap_or_else(|e| panic!("Invalid server security configuration: {e}"));
+            (&config.server, trust)
+        }
     };
     auth_context.trust = Some(trust);
     auth_context.server_config = ServerConfiguration {

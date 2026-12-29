@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+web-time.workspace = true
 bevy = { workspace = true }
 bevy_auto_plugin = { workspace = true }
 serde = { workspace = true }

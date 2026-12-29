@@ -9,18 +9,21 @@
 use std::collections::HashMap;
 
 use bevy::ecs::system::SystemParam;
+#[cfg(not(target_arch = "wasm32"))]
+use lifthrasir_assets::source::{AssetSource, SharedCompositeAssetSource};
 use lifthrasir_assets::{
     Upscaling,
     animation::RoAnimationProcessor,
     loaders::{RoPaletteAsset, RoSpriteAsset},
     paths,
-    source::{AssetSource, SharedCompositeAssetSource},
 };
 use lifthrasir_client::domain::settings::GraphicsSettings;
 
 use super::*;
 
-use lifthrasir_data::hair::{HEAD_DIR, hair_palette, head_sprite};
+#[cfg(not(target_arch = "wasm32"))]
+use lifthrasir_data::hair::HEAD_DIR;
+use lifthrasir_data::hair::{hair_palette, head_sprite};
 
 /// The hair styles per sex and the palette colours per style found in the content.
 #[derive(Resource, Default, Debug, PartialEq)]
@@ -236,6 +239,7 @@ impl HairCatalog {
 ///
 /// NOTE: this lists every content path (about 255k for a retail pak), a one-off hitch on
 /// the first visit. Give the sources a prefix listing if it shows.
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn scan_hair_catalog(
     mut catalog: ResMut<HairCatalog>,
     source: Option<Res<SharedCompositeAssetSource>>,

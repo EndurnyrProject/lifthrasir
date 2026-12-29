@@ -49,7 +49,19 @@ ca_certificate = "config/certs/ca.pem"
 
 Private mode trusts only the supplied roots. Both modes verify the chain, hostname and validity dates before login or session credentials are sent. There is no insecure retry. Renewing a server certificate under the same CA and name does not require updating the client.
 
-With no security section the client verifies the login IP against platform roots, except debug builds using `127.0.0.1`, which allow Aesir’s bundled development certificate. For local testing with a release build, set `mode = "development"` under `[server.security]`. This disables identity verification for every hop. Never distribute that setting to players.
+With no security section the local desktop client verifies the login IP against platform roots, except debug builds using `127.0.0.1`, which allow Aesir’s bundled development certificate. For local testing with a release build, set `mode = "development"` under `[server.security]`. This disables identity verification for every hop. Never distribute that setting to players.
+
+## Browser client
+
+Client releases include `lifthrasir-<tag>-wasm.zip`. It contains the client, not game data or publisher keys. [Configure the trusted HTTPS host](docs/asset-distribution.md#browser-storage-and-hosting) with `client.toml`, `webtransport.toml` and `publisher.pub`. No rebuild is needed. The browser uses signed Remote assets only and requires WebGPU, WebTransport, Web Locks and IndexedDB. Maps require BC texture compression.
+
+To build from source, install `wasm32-unknown-unknown` with rustup and run `cargo build --locked --profile dist --target wasm32-unknown-unknown -p lifthrasir`. See `build-wasm` in `.github/workflows/release.yml` for the matching `wasm-bindgen` and packaging steps.
+
+### Browser networking
+
+Browsers use WebTransport over HTTP/3; desktop clients still use raw QUIC. In `webtransport.toml`, map each native login, character and zone address advertised by Aesir to its HTTPS WebTransport listener. Unknown addresses fail rather than redirecting credentials. Set `AESIR_WEBTRANSPORT_PATH` on Aesir to match the URL paths, and allow the page's origin in `AESIR_WEBTRANSPORT_ORIGINS`.
+
+Use `public_ca` with the same `server_name` on every URL. Browsers cannot load the desktop `private_ca` PEM; install the CA in the browser's trust store and use `public_ca` instead. For `development`, set `development_certificate_hash` **before** `[routes]` to the 32 decimal bytes of the SHA-256 digest of the server's DER certificate. Use a short-lived ECDSA P-256 certificate (at most 14 days) shared by the three listeners. Browser builds never skip TLS verification.
 
 ## Contributing
 

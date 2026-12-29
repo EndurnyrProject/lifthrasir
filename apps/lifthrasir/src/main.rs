@@ -1,3 +1,4 @@
+#[cfg(not(target_arch = "wasm32"))]
 mod assets;
 mod distribution;
 
@@ -10,11 +11,38 @@ use bevy::window::{Window, WindowPlugin, WindowResolution};
 /// `git describe` for local builds).
 pub const VERSION: &str = env!("LIFTHRASIR_VERSION");
 
+#[cfg(not(target_arch = "wasm32"))]
 fn main() {
     let mut app = App::new();
     distribution::configure_assets(&mut app, std::path::Path::new("assets/loader.toml"))
         .unwrap_or_else(|e| panic!("Invalid assets/loader.toml: {e}"));
 
+    run(app);
+}
+
+// The page supplies the installation settings after wasm-bindgen has initialized.
+#[cfg(target_arch = "wasm32")]
+fn main() {}
+
+/// Start the browser client with the trusted installation files supplied by the page.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn start(settings: &str, public_key: &[u8], routes: &str) -> Result<(), String> {
+    let mut app = App::new();
+    distribution::configure_assets(&mut app, settings, public_key)?;
+    #[cfg(feature = "net-aesir")]
+    app.insert_resource(
+        toml::from_str::<net_aesir::WebTransportRoutes>(routes)
+            .map_err(|e| format!("webtransport.toml: {e}"))?,
+    );
+    #[cfg(not(feature = "net-aesir"))]
+    let _ = routes;
+    run(app);
+    Ok(())
+}
+
+/// Compose the same game and content plugins after the platform selects its asset source.
+fn run(mut app: App) {
     // Required by Bevy's DlssInitPlugin (inside DefaultPlugins) to identify this application.
     #[cfg(feature = "dlss")]
     app.insert_resource(bevy::anti_alias::dlss::DlssProjectId(
@@ -30,6 +58,10 @@ fn main() {
                 primary_window: Some(Window {
                     title: format!("Lifthrasir {VERSION}"),
                     resolution: WindowResolution::new(1280, 720),
+                    #[cfg(target_arch = "wasm32")]
+                    canvas: Some("#game".into()),
+                    #[cfg(target_arch = "wasm32")]
+                    fit_canvas_to_parent: true,
                     ..default()
                 }),
                 ..default()
@@ -45,8 +77,7 @@ fn main() {
             .set(bevy::log::LogPlugin {
                 filter: format!("{},bevy_hanabi::render=off", bevy::log::DEFAULT_FILTER),
                 ..default()
-            })
-            .disable::<bevy::audio::AudioPlugin>(),
+            }),
     );
     app.add_plugins(bevy::settings::SettingsPlugin::new(
         "com.github.endurnyrproject.lifthrasir",

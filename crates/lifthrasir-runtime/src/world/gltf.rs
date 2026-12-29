@@ -19,7 +19,8 @@ impl Plugin for MapGltfPlugin {
             .get_resource_mut::<GltfExtensionHandlers>()
             .expect("MapGltfPlugin requires Bevy glTF infrastructure before registration")
             .0
-            .write_blocking()
+            .try_write()
+            .expect("Register LIF extensions before loading glTF assets")
             .push(Box::new(LifExtensionHandler::default()));
         app.register_type::<LifMapData>()
             .register_type::<LifMapLoadError>()

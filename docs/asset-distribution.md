@@ -99,7 +99,12 @@ For the opt-in native check, first verify an authorized prepared release contain
 
 ## Browser storage and hosting
 
-Use a trusted HTTPS app build with a fixed key, channel and HTTPS publication root. Allow CORS preflight for `If-None-Match` and expose `ETag` and `Content-Encoding` on the distribution origin, including on 304. Do not redirect or apply transport compression. Exclude `latest.json` from service-worker interception: Fetch `no-store` bypasses the HTTP cache, not a controlling worker. Immutable resources can use normal browser caching.
+1. Extract `lifthrasir-<tag>-wasm.zip` and serve the directory containing `index.html` from a trusted HTTPS origin. Keep `snippets/` intact. Serve `.wasm` as `application/wasm` and `.js` as `text/javascript`.
+2. In `client.toml`, set `base_url` to the HTTPS directory containing `latest.json`, set `channel` to the signed channel and configure the native login address and TLS identity. `budget` and `memory` are byte limits for the persistent cache and the in-memory reserve.
+3. Configure the three [WebTransport routes](../README.md#browser-networking) in `webtransport.toml`. Install the matching raw 32-byte Ed25519 **public** key as `publisher.pub`. Serve all three files beside `index.html` without redirects. Never source them from the asset publisher or put the signing seed on either host.
+4. Publish the same login bootstrap as desktop Remote from the matching revision. Browser startup revalidates the signed pointer every launch. A failed check blocks login even with a warm cache. There is no local or pak fallback.
+
+Allow CORS preflight for `If-None-Match` and expose `ETag` and `Content-Encoding` on the distribution origin, including on 304. Do not redirect or apply transport compression. Exclude `latest.json` from service-worker interception: Fetch `no-store` bypasses the HTTP cache, not a controlling worker. Immutable resources can use normal browser caching.
 
 The web backend requires IndexedDB and Web Locks. Each publisher/channel has separate durable history and an LRU byte budget. Application pins last until released or the tab closes. Browser eviction or clearing site data can erase even history. If quota prevents promotion after evicting unpinned entries, a bounded per-backend memory reserve can retain verified bytes. History cannot fall back to memory.
 

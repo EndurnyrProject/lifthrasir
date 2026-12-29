@@ -1,0 +1,17 @@
+# Set these values on the trusted app host. Install the matching raw 32-byte
+# Ed25519 public key as publisher.pub next to index.html, never a signing key.
+[distribution]
+base_url = "https://cdn.example.org/stable/"
+channel = "stable"
+budget = 2147483648 # IndexedDB cache bytes
+memory = 67108864   # in-memory reserve bytes
+
+# This native login address must have an entry in webtransport.toml.
+[server]
+ip = "127.0.0.1"
+port = 6900
+client_version = 20180620
+
+[server.security]
+mode = "public_ca"
+server_name = "127.0.0.1"

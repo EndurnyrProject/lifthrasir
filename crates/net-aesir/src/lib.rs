@@ -7,7 +7,14 @@ pub mod dispatch;
 pub mod envelope;
 pub mod login;
 pub mod proto;
+#[cfg(not(target_arch = "wasm32"))]
 mod security;
+#[cfg(any(target_arch = "wasm32", test))]
+mod webtransport;
+#[cfg(target_arch = "wasm32")]
+use webtransport as security;
+#[cfg(target_arch = "wasm32")]
+pub use webtransport::WebTransportRoutes;
 pub mod send;
 pub mod zone;
 

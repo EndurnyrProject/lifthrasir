@@ -43,7 +43,7 @@ pub struct MovementTarget {
     pub total_distance: f32,
 
     /// Timestamp when movement started (for progress calculation)
-    pub start_time: std::time::Instant,
+    pub start_time: web_time::Instant,
 
     /// Optional waypoints for smooth multi-segment interpolation
     /// Each waypoint is cached as world position for performance
@@ -91,7 +91,7 @@ impl MovementTarget {
             dest_world_pos,
             start_tick,
             total_distance,
-            start_time: std::time::Instant::now(),
+            start_time: web_time::Instant::now(),
             waypoints: None,
             total_path_length: total_distance,
             total_path_length_world: world_distance,
@@ -156,7 +156,7 @@ impl MovementTarget {
             dest_world_pos,
             start_tick,
             total_distance,
-            start_time: std::time::Instant::now(),
+            start_time: web_time::Instant::now(),
             waypoints: Some(waypoint_world_positions),
             total_path_length: cell_space_distance,
             total_path_length_world: cumulative_world_distance,

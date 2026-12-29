@@ -165,8 +165,60 @@ jobs:
           path: ${{ env.ASSET }}
           if-no-files-found: error
 
+  build-wasm:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.client_release_created == 'true' }}
+    runs-on: warp-ubuntu-latest-x64-8x
+    timeout-minutes: 90
+    env:
+      LIFTHRASIR_VERSION: ${{ needs.release-please.outputs.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: wasm32-unknown-unknown
+
+      - name: Install matching wasm-bindgen
+        run: |
+          version=$(python3 - <<'PY'
+          import tomllib
+          with open('Cargo.lock', 'rb') as lock:
+              packages = tomllib.load(lock)['package']
+          version, = [p['version'] for p in packages if p['name'] == 'wasm-bindgen']
+          print(version)
+          PY
+          )
+          cargo install --locked --version "=$version" --bin wasm-bindgen wasm-bindgen-cli
+
+      - name: Build browser client
+        run: cargo build --locked --profile dist --target wasm32-unknown-unknown -p lifthrasir
+
+      - name: Package browser client
+        run: |
+          staging="lifthrasir-${LIFTHRASIR_VERSION}-wasm"
+          mkdir "$staging"
+          wasm-bindgen --target web --no-typescript --out-dir "$staging" \
+            target/wasm32-unknown-unknown/dist/lifthrasir.wasm
+          cp apps/lifthrasir/web/index.html apps/lifthrasir/web/client.toml \
+            apps/lifthrasir/webtransport.toml LICENSE README.md "$staging/"
+          mkdir "$staging/docs"
+          cp docs/asset-distribution.md "$staging/docs/"
+          test -s "$staging/lifthrasir_bg.wasm"
+          test -d "$staging/snippets"
+          zip -qr "$staging.zip" "$staging"
+          echo "ASSET=$staging.zip" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: client-wasm
+          path: ${{ env.ASSET }}
+          if-no-files-found: error
+
   upload:
-    needs: [release-please, build]
+    needs: [release-please, build, build-wasm]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/create-github-app-token@v3

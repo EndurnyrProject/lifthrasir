@@ -13,7 +13,7 @@ mod scene;
 #[cfg(test)]
 mod tests;
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use web_time::{SystemTime, UNIX_EPOCH};
 
 use bevy::ecs::system::SystemParam;
 use bevy::input_focus::{AutoFocus, InputFocus};
@@ -65,7 +65,11 @@ impl Plugin for CharacterCreateScreenPlugin {
         app.add_observer(forge_hero);
         app.add_systems(
             OnEnter(GameState::CharacterCreation),
-            (scan_hair_catalog, show_character_create_screen),
+            (
+                #[cfg(not(target_arch = "wasm32"))]
+                scan_hair_catalog,
+                show_character_create_screen,
+            ),
         );
         app.add_systems(OnExit(GameState::CharacterCreation), teardown_preview);
         app.add_systems(

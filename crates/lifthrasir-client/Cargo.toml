@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+web-time.workspace = true
 ro-formats = { path = "../ro-formats" }
 lifthrasir-assets = { path = "../lifthrasir-assets" }
 lifthrasir-runtime = { path = "../lifthrasir-runtime" }

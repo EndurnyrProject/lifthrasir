@@ -1573,7 +1573,6 @@ dependencies = [
  "bevy_anti_alias",
  "bevy_app",
  "bevy_asset",
- "bevy_audio",
  "bevy_camera",
  "bevy_clipboard",
  "bevy_color",
@@ -1924,8 +1923,7 @@ checksum = "845b9f43ea7e4be1a19b93673325d47c091df8e3a57a2cd30dd003d0972796be"
 [[package]]
 name = "bevy_quinnet"
 version = "0.24.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "00ca2fa6c0c043b9be172b8f05435f453ced1c0f2b122934116dc42a18b7939d"
+source = "git+https://github.com/ycastorium/bevy_quinnet?branch=webtransport-support#264d663bd6f14148c1ed7706032b80ff5b0f1110"
 dependencies = [
  "aws-lc-rs",
  "base64 0.22.1",
@@ -1941,6 +1939,9 @@ dependencies = [
  "thiserror 2.0.24",
  "tokio",
  "tokio-util",
+ "url",
+ "wasm-bindgen-futures",
+ "web-transport-wasm",
 ]
 
 [[package]]
@@ -2847,7 +2848,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
 dependencies = [
  "iana-time-zone",
+ "js-sys",
  "num-traits 0.2.19",
+ "wasm-bindgen",
  "windows-link 0.2.1",
 ]
 
@@ -2926,6 +2929,8 @@ version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "af491d569909a7e4dee0ad7db7f5341fef5c614d5b8ec8cf765732aba3cff681"
 dependencies = [
+ "serde",
+ "termcolor",
  "unicode-width 0.2.3",
 ]
 
@@ -5357,17 +5362,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7a79a3332a6609480d7d0c9eab957bca6b455b91bb84e66d19f5ff66294b85b8"
 
 [[package]]
-name = "lewton"
-version = "0.10.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "777b48df9aaab155475a83a7df3070395ea1ac6902f5cd062b8f2b028075c030"
-dependencies = [
- "byteorder",
- "ogg",
- "tinyvec",
-]
-
-[[package]]
 name = "lexical"
 version = "7.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5521,6 +5515,8 @@ dependencies = [
  "serde",
  "tempfile",
  "toml",
+ "wasm-bindgen",
+ "web-time",
 ]
 
 [[package]]
@@ -5584,6 +5580,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.24",
  "toml",
+ "web-time",
  "zip",
 ]
 
@@ -5605,6 +5602,7 @@ dependencies = [
  "rfd",
  "ron",
  "secrecy",
+ "web-time",
 ]
 
 [[package]]
@@ -6293,7 +6291,10 @@ dependencies = [
  "prost",
  "rcgen",
  "rustls",
+ "serde",
  "tempfile",
+ "toml",
+ "url",
 ]
 
 [[package]]
@@ -6304,6 +6305,7 @@ dependencies = [
  "bevy_auto_plugin",
  "serde",
  "thiserror 2.0.24",
+ "web-time",
 ]
 
 [[package]]
@@ -6883,15 +6885,6 @@ checksum = "e234d535da3521eb95106f40f0b73483d80bfb3aacf27c40d7e2b72f1a3e00a2"
 dependencies = [
  "log",
  "nonmax",
-]
-
-[[package]]
-name = "ogg"
-version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6951b4e8bf21c8193da321bcce9c9dd2e13c858fe078bf9054a288b419ae5d6e"
-dependencies = [
- "byteorder",
 ]
 
 [[package]]
@@ -8022,7 +8015,6 @@ checksum = "d0a536bb79db59098ef71a4dd4246c02eb87b316deceb1b68e0cde7167ec01eb"
 dependencies = [
  "cpal 0.17.3",
  "dasp_sample",
- "lewton",
  "num-rational",
  "thiserror 2.0.24",
  "tracing",
@@ -9024,6 +9016,15 @@ dependencies = [
  "once_cell",
  "rustix 1.1.7",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "termcolor"
+version = "1.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "06794f8f6c5c898b3275aebefa6b8a1cb24cd2c6c79397ab15774837a0bc5755"
+dependencies = [
+ "winapi-util",
 ]
 
 [[package]]
@@ -10060,6 +10061,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "web-transport-trait"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e32505d93effcb380fbde9f7fd8ac7c4d764a607974259f8aa6777e30e3d078c"
+dependencies = [
+ "bytes",
+]
+
+[[package]]
+name = "web-transport-wasm"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "64a2a9b96c9ebad002c8bed189d31d29b12e5b7989c2130da84e20f8ef936fc6"
+dependencies = [
+ "bytes",
+ "js-sys",
+ "thiserror 2.0.24",
+ "url",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-transport-trait",
+]
+
+[[package]]
 name = "webbrowser"
 version = "1.2.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10154,12 +10180,14 @@ dependencies = [
  "hashbrown 0.17.2",
  "js-sys",
  "log",
+ "naga",
  "portable-atomic",
  "profiling",
  "raw-window-handle",
  "smallvec",
  "static_assertions",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-sys",
  "wgpu-core",
  "wgpu-hal",

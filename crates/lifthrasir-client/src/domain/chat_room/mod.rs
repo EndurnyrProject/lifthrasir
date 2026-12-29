@@ -6,7 +6,7 @@
 //! [`ChatRoomCommand::Leave`] takes the player out on its own.
 
 use std::collections::HashMap;
-use std::time::SystemTime;
+use web_time::SystemTime;
 
 use bevy::prelude::*;
 use net_contract::commands::ChatRoomCommand;

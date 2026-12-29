@@ -20,7 +20,7 @@ mod view;
 
 pub use crate::widgets::guild_window::invite_dialog::PendingGuildInvite;
 
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use web_time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bevy::ecs::system::SystemParam;
 use bevy::input_focus::InputFocus;

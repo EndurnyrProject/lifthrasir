@@ -43,7 +43,7 @@ pub struct SessionTokens {
 pub struct UserSession {
     pub username: String,
     pub tokens: SessionTokens,
-    pub login_timestamp: std::time::SystemTime,
+    pub login_timestamp: web_time::SystemTime,
     // NOTE: always 0 today; server does not send it yet.
     pub last_login_ip: u32,
     pub sex: u8,
@@ -76,7 +76,7 @@ impl From<&LoginAccepted> for UserSession {
                 login_id2: event.login_id2,
                 character_server_info: event.server_list.first().cloned(),
             },
-            login_timestamp: std::time::SystemTime::now(),
+            login_timestamp: web_time::SystemTime::now(),
             last_login_ip: 0,
             sex: event.sex,
             server_list: event.server_list.clone(),

@@ -1,7 +1,7 @@
 //! View-models of the chat room UI: plain values the scenes draw, computed from the
 //! domain's rooms and the player's picks. Nothing here touches the ECS.
 
-use std::time::SystemTime;
+use web_time::SystemTime;
 
 use bevy::prelude::{Alpha, Color};
 use chrono::Timelike;
@@ -239,6 +239,8 @@ fn line_view(room: &JoinedRoom, line: &RoomLine, me: u32) -> LineView {
 
 /// The local wall-clock time of `at`, as `HH:MM`.
 fn clock(at: SystemTime) -> String {
+    #[cfg(target_arch = "wasm32")]
+    let at = std::time::UNIX_EPOCH + at.duration_since(web_time::UNIX_EPOCH).unwrap_or_default();
     let at = chrono::DateTime::<chrono::Local>::from(at);
     format!("{:02}:{:02}", at.hour(), at.minute())
 }

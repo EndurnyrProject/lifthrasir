@@ -38,7 +38,15 @@ lifthrasir-ui = { path = "../../crates/lifthrasir-ui" }
 net-aesir = { path = "../../crates/net-aesir", optional = true }
 toml = { workspace = true }
 serde.workspace = true
+web-time.workspace = true
+lifthrasir-distribution = { path = "../../crates/lifthrasir-distribution" }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 lifthrasir-distribution = { path = "../../crates/lifthrasir-distribution", features = ["native"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bevy = { workspace = true, features = ["webgpu"] }
+wasm-bindgen = "0.2.131"
 
 [dev-dependencies]
 lifthrasir-tooling = { path = "../../crates/lifthrasir-tooling" }

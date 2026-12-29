@@ -10,8 +10,18 @@ bevy_auto_plugin = { workspace = true }
 bevy_quinnet = { workspace = true }
 prost = { workspace = true }
 bytes = "1.12"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+serde.workspace = true
+url = "2"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 rustls = { version = "0.23", default-features = false, features = ["std", "aws-lc-rs"] }
 
-[dev-dependencies]
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+bevy_quinnet = { workspace = true, features = ["server"] }
+serde.workspace = true
+toml.workspace = true
+url = "2"
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 tempfile = { workspace = true }

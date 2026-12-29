@@ -1,0 +1,6 @@
+# Served beside index.html. Map exact native server addresses to the
+# corresponding Aesir WebTransport listeners, not to the native QUIC ports.
+[routes]
+"127.0.0.1:6900" = "https://127.0.0.1:6901/aesir"
+"127.0.0.1:6121" = "https://127.0.0.1:6122/aesir"
+"127.0.0.1:5121" = "https://127.0.0.1:5122/aesir"

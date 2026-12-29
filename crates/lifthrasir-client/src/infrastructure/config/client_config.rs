@@ -1,4 +1,5 @@
 use bevy::prelude::*;
+#[cfg(not(target_arch = "wasm32"))]
 use lifthrasir_assets::source::{AssetSource, SharedCompositeAssetSource};
 use net_contract::commands::ServerTrust;
 use serde::{Deserialize, Serialize};
@@ -73,6 +74,7 @@ impl ServerConfig {
     }
 
     /// Resolve trust once from local assets, never from an advertised server address.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn trust(&self, source: &SharedCompositeAssetSource) -> Result<ServerTrust, String> {
         let Some(security) = &self.security else {
             if cfg!(debug_assertions) && self.ip == "127.0.0.1" {

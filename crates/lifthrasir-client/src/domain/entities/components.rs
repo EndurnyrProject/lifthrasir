@@ -91,14 +91,14 @@ pub struct SpawnGuildIdentityKnown;
 #[derive(Component, Debug, Clone, Copy)]
 pub struct PendingDespawn {
     pub vanish_type: u8,
-    pub marked_at: std::time::Instant,
+    pub marked_at: web_time::Instant,
 }
 
 impl PendingDespawn {
     pub fn new(vanish_type: u8) -> Self {
         Self {
             vanish_type,
-            marked_at: std::time::Instant::now(),
+            marked_at: web_time::Instant::now(),
         }
     }
 

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lifthrasir</title>
+  <style>
+    body { margin: 0; height: 100dvh; background: #101623; color: #eef2ff; font: 1rem system-ui; }
+    canvas { display: block; width: 100%; height: 100%; }
+    main { position: fixed; inset: 0; margin: auto; width: min(90%, 32rem); height: fit-content; text-align: center; }
+    button { font: inherit; padding: .6rem 2rem; cursor: pointer; }
+    p { overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <canvas id="game" aria-label="Lifthrasir" tabindex="0"></canvas>
+  <main>
+    <h1>Lifthrasir</h1>
+    <p role="status">Loading client…</p>
+    <button hidden>Play</button>
+    <noscript>JavaScript is required to run Lifthrasir.</noscript>
+  </main>
+  <script type="module">
+    const status = document.querySelector('[role=status]');
+    const play = document.querySelector('button');
+
+    /** Installation trust must never follow a redirect to the content server. */
+    async function installed(file) {
+      const response = await fetch(file, {mode: 'same-origin', redirect: 'error', cache: 'no-store'});
+      if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
+      return response;
+    }
+
+    try {
+      if (!isSecureContext || !navigator.gpu || !window.WebTransport) {
+        throw new Error('Use HTTPS and a browser with WebGPU and WebTransport.');
+      }
+      const [settings, routes, key] = await Promise.all([
+        installed('client.toml').then(r => r.text()),
+        installed('webtransport.toml').then(r => r.text()),
+        installed('publisher.pub').then(r => r.arrayBuffer()),
+      ]);
+      if (key.byteLength !== 32) throw new Error('publisher.pub must be a raw 32-byte public key.');
+      const {default: init, start} = await import('./lifthrasir.js');
+      await init();
+      status.textContent = '';
+      play.hidden = false;
+      await new Promise(resolve => play.addEventListener('click', resolve, {once: true}));
+      play.hidden = true;
+      start(settings, new Uint8Array(key), routes);
+      document.querySelector('main').hidden = true;
+      document.querySelector('canvas').focus();
+    } catch (error) {
+      status.textContent = `Cannot start Lifthrasir: ${error}`;
+    }
+  </script>
+</body>
+</html>

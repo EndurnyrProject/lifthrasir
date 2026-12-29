@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+web-time.workspace = true
 ron.workspace = true
 lifthrasir-data = { path = "../lifthrasir-data" }
 lifthrasir-ui = { path = "../lifthrasir-ui" }
@@ -17,7 +18,7 @@ net-contract = { path = "../net-contract" }
 leafwing-input-manager = { workspace = true }
 secrecy = { workspace = true }
 rfd = { workspace = true }
-chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "wasmbind"] }
 
 [features]
 dlss = ["bevy/dlss"]
