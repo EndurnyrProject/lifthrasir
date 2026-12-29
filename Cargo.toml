@@ -26,7 +26,6 @@ edition = "2024"
 [workspace.dependencies]
 anyhow = "1.0"
 bevy = { version = "0.20.1", features = [
-    "bmp",
     "bevy_settings",
     "custom_cursor",
     "jpeg",
