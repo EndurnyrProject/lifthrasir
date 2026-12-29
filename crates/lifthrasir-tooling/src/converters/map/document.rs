@@ -82,7 +82,6 @@ pub enum MapLight {
         range: f32,
     },
     /// Authored by the world editor; retail RSW has no spot lights.
-    #[allow(dead_code)]
     Spot {
         translation: Vec3,
         rotation: Quat,

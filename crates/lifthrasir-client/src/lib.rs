@@ -3,7 +3,6 @@ pub mod core;
 pub mod domain;
 pub mod infrastructure;
 pub mod presentation;
-pub mod utils;
 
 // Re-export commonly used types
 pub use crate::core::state::LifthrasirPlugin;

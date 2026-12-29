@@ -14,7 +14,6 @@ pub mod picking;
 pub mod registry;
 pub mod spawning;
 pub mod sprite_rendering;
-pub mod systems;
 pub mod types;
 
 pub use crate::domain::entities::hover_plugin::EntityHoverPlugin;

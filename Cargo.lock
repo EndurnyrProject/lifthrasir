@@ -5739,7 +5739,6 @@ dependencies = [
  "toml",
  "zeroize",
  "zip",
- "zstd 0.14.6",
 ]
 
 [[package]]

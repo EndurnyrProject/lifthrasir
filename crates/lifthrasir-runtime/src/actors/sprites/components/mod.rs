@@ -20,7 +20,6 @@ use lifthrasir_assets::animation::asset::RoAnimationAsset;
 // =============================================================================
 // PlayerAppearance - holds animation handles for body, head, equipment
 // RenderLayer - marker for child entities that render sprite layers
-// ShadowRenderLayer - marker for shadow layer (special handling)
 //
 // Legacy components kept for compatibility:
 // - EffectType - status effect visuals
@@ -63,11 +62,6 @@ impl PlayerAppearance {
 }
 
 pub use crate::actors::RenderLayer;
-
-/// Marker component for shadow layer child entity.
-/// Shadows are flat quads with different rotation behavior.
-#[derive(Component, Clone, Debug, Default)]
-pub struct ShadowRenderLayer;
 
 /// Marker for entities waiting for their animation assets to load.
 /// Removed after child render layers are spawned.

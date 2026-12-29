@@ -118,12 +118,6 @@ impl<T: ActionLayout> RoSpriteGeneric<T> {
         action_data.frames.get(frame_index)
     }
 
-    pub fn get_static_frame<'a>(&self, animation: &'a RoAnimationAsset) -> Option<&'a FrameData> {
-        let action_index = T::validate_action_index(self.action_index(), animation.actions.len());
-        let action_data = animation.actions.get(action_index)?;
-        action_data.frames.first()
-    }
-
     pub fn get_frame_index(&self, animation: &RoAnimationAsset, game_time_ms: u32) -> usize {
         let action_index = T::validate_action_index(self.action_index(), animation.actions.len());
         let Some(action_data) = animation.actions.get(action_index) else {

@@ -11,9 +11,8 @@
 //! A single `Camera3d` is deliberate: `billboard_rotation_system` bails when more
 //! than one `Camera3d` exists, and during `CharacterSelection` there is no in-game
 //! camera, so this preview camera is the only one and billboards face it correctly.
-//! The `SpriteRenderingSystems` set is ungated for `CharacterSelection`
-//! (see `lifthrasir_client::domain::system_sets::in_game_or_character_select`) so the
-//! previews animate through the exact same path as in-world characters.
+//! The runtime schedules `SpriteRenderingSystems` independently of client state,
+//! so previews animate through the same path as in-world characters.
 
 use std::collections::HashMap;
 

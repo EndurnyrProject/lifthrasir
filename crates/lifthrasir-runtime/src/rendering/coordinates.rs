@@ -120,3 +120,26 @@ pub fn world_position_to_spawn_coords(pos: Vec3) -> (u16, u16) {
     let y = (-pos.z / RO_UNITS_PER_CELL).round() as u16;
     (x, y)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Direction;
+
+    #[test]
+    fn ro_directions_convert_to_internal_facings() {
+        let expected = [
+            Direction::North,
+            Direction::NorthWest,
+            Direction::West,
+            Direction::SouthWest,
+            Direction::South,
+            Direction::SouthEast,
+            Direction::East,
+            Direction::NorthEast,
+        ];
+
+        for (value, direction) in expected.into_iter().enumerate() {
+            assert_eq!(Direction::from_ro_u8(value as u8), direction);
+        }
+    }
+}

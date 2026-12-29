@@ -186,17 +186,6 @@ impl Anisotropy {
     pub fn prev(self) -> Anisotropy {
         cycle_prev(&Anisotropy::ALL, self)
     }
-
-    /// wgpu `anisotropy_clamp` tap count; `Off` is `1` (plain trilinear).
-    pub fn to_clamp(self) -> u16 {
-        match self {
-            Anisotropy::Off => 1,
-            Anisotropy::X2 => 2,
-            Anisotropy::X4 => 4,
-            Anisotropy::X8 => 8,
-            Anisotropy::X16 => 16,
-        }
-    }
 }
 
 use lifthrasir_assets::Upscaling;

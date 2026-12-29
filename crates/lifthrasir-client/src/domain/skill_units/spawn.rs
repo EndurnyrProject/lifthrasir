@@ -30,7 +30,7 @@ use lifthrasir_runtime::effects::sprites::{EffectSprite, EffectSpriteAction, Eff
 use lifthrasir_runtime::rendering::coordinates::spawn_coords_to_world_position;
 
 /// Half-extent of a targetable cell's click collider, matching the 5.0-unit
-/// `RO_UNITS_PER_CELL` grid step (`utils::coordinates`) so one collider covers
+/// `RO_UNITS_PER_CELL` grid step so one collider covers
 /// exactly one cell.
 const CELL_COLLIDER_HALF_SIZE: f32 = 2.5;
 const GROUND_DRIFT: u32 = 521;

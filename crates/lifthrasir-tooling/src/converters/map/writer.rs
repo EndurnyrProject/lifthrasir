@@ -26,9 +26,7 @@ use lifthrasir_data::lif;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-#[allow(unused_imports)]
 pub use crate::converters::gltf_out::hash_hex;
-#[allow(unused_imports)]
 pub use crate::converters::map::document::{
     INDOOR_AMBIENT_BRIGHTNESS, INDOOR_EXPOSURE_EV100, INDOOR_POINT_LIGHT_LUX_AT_HALF_RANGE,
     INDOOR_POINT_LIGHT_RANGE_SCALE, INDOOR_SUN_LUX, OUTDOOR_AMBIENT_BRIGHTNESS,

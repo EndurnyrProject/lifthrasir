@@ -544,12 +544,6 @@ impl VendingState {
         self.owner_unconfirmed
     }
 
-    pub fn browse_pending(&self) -> bool {
-        self.browse
-            .as_ref()
-            .is_some_and(|browse| browse.snapshot.is_none())
-    }
-
     /// Issues one open request against a live setup grant.
     pub fn begin_open(&mut self, setup_id: &str, now: f32) -> Option<u64> {
         if self.opening.is_some()
