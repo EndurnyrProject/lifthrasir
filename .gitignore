@@ -39,6 +39,9 @@ _opam/
 *.grf
 *.pak
 
+# Local asset CDN, including development signing and TLS keys
+/.dev/
+
 # Generated assets
 assets/data/ron/*
 !assets/data/ron/effects.ron

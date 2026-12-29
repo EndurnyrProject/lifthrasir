@@ -64,3 +64,20 @@ To patch an existing pak, build a patch pak and merge it while the game is close
 ./target/release/grf-utils merge \
   --main assets/lifthrasir.pak --patch patch.pak
 ```
+
+## Local asset CDN
+
+For browser or desktop Remote development, use a current [prepared pak](#build-a-pak). Install mise, Node.js 22+, mkcert and Docker Compose. From the repository root:
+
+```sh
+mkcert -install              # once, to trust your local development CA
+mise run assets:publish
+docker compose up -d
+curl -I https://localhost:8443/latest.json
+```
+
+The task runs `grf-utils publish` on the host. It reads `assets/lifthrasir.pak` (override with `LIFTHRASIR_PAK`), not loose overrides. If it reports a missing bootstrap path, rebuild the pak with `--content-dir assets/data`. Republish after rebuilding or before the seven-day pointer expires. No container restart is needed. Allow disk space for the extracted objects and older releases.
+
+Set `base_url = "https://localhost:8443/"` and `channel = "dev"` under `[distribution]`. Copy **only** `.dev/publisher.pub` beside the [browser client's `index.html`](asset-distribution.md#browser-storage-and-hosting), or point desktop `public_key` at `../.dev/publisher.pub` relative to `assets/loader.toml`. Keep `.dev/publisher.seed` private. Both files persist between runs.
+
+Caddy serves `.dev/distribution` read-only on loopback. It does not host the game client. The allowed browser origin defaults to `https://localhost:8080`; for a different client origin use e.g. `CLIENT_ORIGIN=http://localhost:3000 docker compose up -d`. Stop with `docker compose down`. Never expose this broad development allowlist publicly.

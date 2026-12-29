@@ -1,0 +1,6 @@
+# Local development only. Do not reuse this allowlist for public releases.
+allow = [
+    "main_bg.jpg", "fonts/", "ui/", "textures/", "ron/", "shaders/",
+    "effects/", "data/", "maps/", "models/", "ground/", "bgm/", "audio/",
+]
+trust_paths = []

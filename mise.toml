@@ -1,2 +1,6 @@
 [tools]
 rust = "1.100.0"
+
+[tasks."assets:publish"]
+description = "Publish the local pak to the development CDN"
+run = "node dev/assets/publish.mjs"

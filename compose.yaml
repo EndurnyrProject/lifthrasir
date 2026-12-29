@@ -1,0 +1,11 @@
+services:
+  assets:
+    image: caddy:2-alpine
+    ports:
+      - "127.0.0.1:8443:8443"
+    environment:
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-https://localhost:8080}
+    volumes:
+      - ./dev/assets/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./.dev/tls:/tls:ro
+      - ./.dev/distribution:/srv:ro
