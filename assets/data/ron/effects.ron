@@ -77,6 +77,7 @@
         53: (success_only: true), // TF_DETOXIFY
         78: (success_only: true), // PR_LEXAETERNA
         138: (success_only: true), // AS_ENCHANTPOISON
+        142: (success_only: true), // NV_FIRSTAID
         150: (success_only: true, motion: None), // TF_BACKSLIDING
         211: (success_only: true), // RG_STEALCOIN
         243: (success_only: true), // AM_CALLHOMUN
@@ -1131,6 +1132,13 @@
             visuals: [],
             sound: None,
             placement: Target,
+            color: (1.0, 1.0, 1.0, 1.0),
+            repeating: false,
+        ),
+        142: ( // NV_FIRSTAID: EF_FIRSTAID (309) pulses at the caster's original position.
+            visuals: [Str("first_aid.strfx.ron")],
+            sound: Some("_heal_effect.wav"),
+            placement: Caster,
             color: (1.0, 1.0, 1.0, 1.0),
             repeating: false,
         ),

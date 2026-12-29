@@ -1,0 +1,20 @@
+// First Aid (EF_FIRSTAID, 309): one blue star, four cells wide and 2.4 cells up.
+// Pulse by 5% every two seconds, fading out from tick 100 to 180 at 60 Hz.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/pikapika2.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0,  offset: (319.0, 231.0), quad: (100.0, 100.0), color: (150, 150, 250, 0)),
+                (at: 10, offset: (319.0, 231.0), quad: (104.3, 104.3), color: (150, 150, 250, 80)),
+                (at: 15, offset: (319.0, 231.0), quad: (105.0, 105.0), color: (150, 150, 250, 80)),
+                (at: 45, offset: (319.0, 231.0), quad: (95.0, 95.0),   color: (150, 150, 250, 80)),
+                (at: 50, offset: (319.0, 231.0), quad: (95.7, 95.7),   color: (150, 150, 250, 80)),
+                (at: 75, offset: (319.0, 231.0), quad: (105.0, 105.0), color: (150, 150, 250, 30)),
+                (at: 90, offset: (319.0, 231.0), quad: (100.0, 100.0), color: (150, 150, 250, 0)),
+            ],
+        ),
+    ],
+)

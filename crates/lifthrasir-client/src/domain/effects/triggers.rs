@@ -64,6 +64,7 @@ const VFX_BODY_HEIGHT: f32 = 9.0;
 /// Beat), so `div` hits read as a sequence rather than one stacked total.
 const HIT_STAGGER_SECS: f32 = 0.15;
 const MG_FROSTDIVER: u32 = 15;
+const NV_FIRSTAID: u32 = 142;
 const NPC_BLOODDRAIN: u32 = 199;
 const TK_SEVENWIND: u32 = 425;
 const EF_BEGINASURA1: u32 = 467;
@@ -349,11 +350,20 @@ pub fn on_skill_effect(
             continue;
         };
 
+        let anchor = if event.skill_id == NV_FIRSTAID {
+            let Ok(transform) = ctx.transforms.get(anchor_entity) else {
+                debug!("No transform for First Aid caster {anchor_entity}");
+                continue;
+            };
+            EffectAnchor::Position(transform.translation)
+        } else {
+            EffectAnchor::Entity(anchor_entity)
+        };
         let emitter = spawn_visuals_or_fallback(
             &mut ctx.commands,
             &ctx.asset_server,
             descriptor,
-            EffectAnchor::Entity(anchor_entity),
+            anchor,
             anchor_entity,
             None,
         );
@@ -1016,6 +1026,33 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn first_aid_flashes_at_the_cast_position_only_on_success() {
+        let mut app = test_app();
+        app.add_systems(Update, on_skill_effect);
+        let caster = spawn_unit(&mut app, 100);
+        let position = Vec3::new(25.0, 3.0, -10.0);
+        app.world_mut()
+            .entity_mut(caster)
+            .insert(Transform::from_translation(position));
+
+        for result in [0, 1] {
+            app.world_mut().write_message(SkillEffectShown {
+                skill_id: 142,
+                level: 5,
+                src_id: 100,
+                target_id: 100,
+                result,
+                level_display: SkillLevelDisplay::Level,
+            });
+            app.update();
+            assert_eq!(active_effects(&mut app), result as usize);
+            let sounds = app.world().resource::<Messages<PlaySkillSfx>>();
+            assert_eq!(sounds.len(), result as usize);
+        }
+        assert_eq!(position_anchored(&mut app), [position]);
     }
 
     #[test]
