@@ -5580,6 +5580,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.24",
  "toml",
+ "web-sys",
  "web-time",
  "zip",
 ]

@@ -6,6 +6,7 @@ use bevy_auto_plugin::prelude::{auto_add_system, auto_init_resource};
 use net_contract::state::ZoneSession;
 
 use crate::core::state::GameState;
+use crate::domain::character_save;
 use crate::domain::world::plugin::ZoneDomainAutoPlugin;
 
 use crate::domain::hotbar::model::{Hotbar, Page};
@@ -17,18 +18,8 @@ struct HotbarPersistState {
     last_saved: Hotbar,
 }
 
-fn hotbar_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("LIFTHRASIR_HOTBAR_DIR") {
-        return PathBuf::from(dir);
-    }
-    dirs::config_dir()
-        .expect("a platform config directory")
-        .join("lifthrasir")
-        .join("hotbar")
-}
-
 fn hotbar_path(char_id: u32) -> PathBuf {
-    hotbar_dir().join(format!("{char_id}.ron"))
+    character_save::path("hotbar", "LIFTHRASIR_HOTBAR_DIR", char_id)
 }
 
 /// The save file from before the bar had pages: one row of slots.
@@ -48,23 +39,17 @@ fn parse_hotbar(text: &str) -> Hotbar {
 }
 
 fn read_hotbar(path: &Path) -> Hotbar {
-    let Ok(text) = std::fs::read_to_string(path) else {
+    let Ok(text) = character_save::read(path) else {
         return Hotbar::default();
     };
     parse_hotbar(&text)
 }
 
 fn write_hotbar(path: &Path, hotbar: &Hotbar) {
-    if let Some(parent) = path.parent()
-        && let Err(e) = std::fs::create_dir_all(parent)
-    {
-        error!("hotbar: failed to create directory: {e}");
-        return;
-    }
     match ron::to_string(hotbar) {
         Ok(text) => {
-            if let Err(e) = std::fs::write(path, text) {
-                error!("hotbar: failed to write file: {e}");
+            if let Err(e) = character_save::write(path, &text) {
+                error!("hotbar: failed to write {}: {e}", path.display());
             }
         }
         Err(e) => error!("hotbar: failed to serialize: {e}"),

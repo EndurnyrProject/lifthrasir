@@ -21,7 +21,6 @@ bevy_common_assets = { workspace = true, features = ["toml", "ron"] }
 iyes_progress = { workspace = true }
 bevy_kira_audio = { workspace = true }
 bevy_framepace = { workspace = true }
-dirs = "7"
 leafwing-input-manager = { workspace = true }
 
 # Parsing and data processing
@@ -38,6 +37,12 @@ moonshine-tag = { workspace = true }
 moonshine-behavior = { workspace = true }
 
 ron = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dirs = "7"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { version = "0.3.108", features = ["Window", "Storage"] }
 
 [features]
 default = []

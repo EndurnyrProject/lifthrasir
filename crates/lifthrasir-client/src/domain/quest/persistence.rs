@@ -1,4 +1,4 @@
-//! Pins live on disk per character, so they survive a relog.
+//! Pins are saved per character so they survive a relog.
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -7,6 +7,7 @@ use bevy::prelude::*;
 use net_contract::state::ZoneSession;
 
 use super::{QuestLog, QuestPins};
+use crate::domain::character_save;
 
 /// Whether this session's pins were read, and what the file held after the last write.
 #[derive(Resource, Default)]
@@ -15,23 +16,13 @@ pub(super) struct PinsPersistState {
     last_saved: QuestPins,
 }
 
-fn quest_pins_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("LIFTHRASIR_QUEST_PINS_DIR") {
-        return PathBuf::from(dir);
-    }
-    dirs::config_dir()
-        .expect("a platform config directory")
-        .join("lifthrasir")
-        .join("quests")
-}
-
 fn quest_pins_path(char_id: u32) -> PathBuf {
-    quest_pins_dir().join(format!("{char_id}.ron"))
+    character_save::path("quests", "LIFTHRASIR_QUEST_PINS_DIR", char_id)
 }
 
 /// A character with no file, or a file that cannot be read, starts with no pins.
 fn read_pins(path: &Path) -> QuestPins {
-    let text = match std::fs::read_to_string(path) {
+    let text = match character_save::read(path) {
         Ok(text) => text,
         Err(e) if e.kind() == ErrorKind::NotFound => return QuestPins::default(),
         Err(e) => {
@@ -46,15 +37,9 @@ fn read_pins(path: &Path) -> QuestPins {
 }
 
 fn write_pins(path: &Path, pins: &QuestPins) {
-    if let Some(parent) = path.parent()
-        && let Err(e) = std::fs::create_dir_all(parent)
-    {
-        error!("quest pins: failed to create directory: {e}");
-        return;
-    }
     match ron::to_string(pins) {
         Ok(text) => {
-            if let Err(e) = std::fs::write(path, text) {
+            if let Err(e) = character_save::write(path, &text) {
                 error!("quest pins: failed to write {}: {e}", path.display());
             }
         }
