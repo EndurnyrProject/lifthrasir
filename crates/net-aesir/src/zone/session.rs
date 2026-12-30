@@ -4,7 +4,13 @@ use net_contract::state::{ZoneSession, ZoneSessionGeneration};
 
 use super::QuicZoneState;
 
-#[auto_add_system(plugin = crate::AesirNetPlugin, schedule = Update)]
+/// Publishes a new connection one frame after it opens, so the last packets of the
+/// replaced one are still read under their own generation.
+#[auto_add_system(
+    plugin = crate::AesirNetPlugin,
+    schedule = Update,
+    config(before = crate::send::lifecycle::handle_connect_zone)
+)]
 pub(crate) fn publish_zone_session(
     zone: Res<QuicZoneState>,
     mut session: ResMut<ZoneSession>,

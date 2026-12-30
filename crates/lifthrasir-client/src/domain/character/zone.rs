@@ -3,24 +3,33 @@ use crate::domain::character::events::MapLoadingStarted;
 use crate::domain::character::map_loading::MapLoadingTimer;
 use crate::domain::entities::markers::LocalPlayer;
 use crate::domain::entities::registry::EntityRegistry;
-use crate::domain::system_sets::CharacterFlowSystems;
+use crate::domain::system_sets::ZoneMoveSystems;
 use crate::domain::world::MapScoped;
 use crate::domain::world::spawn_context::MapSpawnContext;
 use crate::domain::world::warp::Warping;
+use crate::presentation::world::SelectedMapScene;
 use bevy::prelude::*;
 use bevy_auto_plugin::prelude::*;
-use net_contract::commands::{ConnectZone, LeaveZone};
+use net_contract::commands::{ConnectZone, LeaveZone, LocalPlayerReady};
 use net_contract::events::{ZoneEntered, ZoneServerInfoReceived};
 use net_contract::state::{UserSession, ZoneSession};
 
+/// Connects to the zone the server names, for a selected character or a redirect.
+///
+/// [`MapSpawnContext`] exists only while a zone session is active, even one still loading
+/// its map, so its presence marks a redirect. The local player then moves on as in a warp,
+/// and the map being shown or loaded is given up. Nothing loads until the new zone answers
+/// with [`ZoneEntered`].
 #[auto_add_system(
     plugin = crate::domain::character::plugin::CharacterDomainAutoPlugin,
-    schedule = Update,
-    config(in_set = CharacterFlowSystems::ZoneServerInfo)
+    schedule = Last,
+    config(in_set = ZoneMoveSystems::Redirect)
 )]
 pub fn handle_zone_server_info(
     mut events: MessageReader<ZoneServerInfoReceived>,
     user_session: Option<Res<UserSession>>,
+    active_zone: Option<Res<MapSpawnContext>>,
+    mut commands: Commands,
     mut game_state: ResMut<NextState<GameState>>,
     mut connect_zone: MessageWriter<ConnectZone>,
 ) {
@@ -42,18 +51,28 @@ pub fn handle_zone_server_info(
             zone_auth_token: zone.auth_token.clone(),
             map_name: zone.map_name.clone(),
         });
+        if active_zone.is_some() {
+            commands.insert_resource(Warping);
+            commands.remove_resource::<SelectedMapScene>();
+        }
         game_state.set(GameState::Connecting);
     }
 }
 
+/// Loads the map of the entered zone.
+///
+/// Each connection waits for the player anew, so one that survived a redirect is reported
+/// ready here; otherwise it is reported when it spawns.
 #[auto_add_system(
     plugin = crate::domain::character::plugin::CharacterDomainAutoPlugin,
-    schedule = Update,
-    config(in_set = CharacterFlowSystems::ZoneConnection)
+    schedule = Last,
+    config(in_set = ZoneMoveSystems::Entry)
 )]
 pub fn handle_zone_entered(
     mut events: MessageReader<ZoneEntered>,
     session: Res<ZoneSession>,
+    players: Query<(), With<LocalPlayer>>,
+    mut player_ready: MessageWriter<LocalPlayerReady>,
     mut commands: Commands,
     mut map_loading_events: MessageWriter<MapLoadingStarted>,
     mut game_state: ResMut<NextState<GameState>>,
@@ -73,6 +92,9 @@ pub fn handle_zone_entered(
         map_loading_events.write(MapLoadingStarted {
             map_name: session.map_name.clone(),
         });
+        if !players.is_empty() {
+            player_ready.write(LocalPlayerReady);
+        }
         game_state.set(GameState::Loading);
     }
 }

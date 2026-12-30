@@ -64,6 +64,8 @@ mod tests {
     use std::sync::{Arc, RwLock};
     use std::time::{Duration, Instant};
 
+    mod zone_moves;
+
     /// The committed glbs are produced by
     /// `ro-to-lifthrasir-cli`'s ignored `regenerate_game_engine_fixtures` test.
     const FIXTURES: &str = concat!(

@@ -15,13 +15,22 @@ pub struct MapScoped;
 /// entries, keeping the local player.
 ///
 /// Runs on `OnExit(GameState::InGame)`, which fires both on session leave and on
-/// every warp (warps cycle `InGame -> Loading -> InGame`). Despawn is recursive in
+/// every warp (warps cycle `InGame -> Loading -> InGame`), and on entering `Loading` or
+/// `Connecting`, where a move replaces a map that is still loading. Despawn is recursive in
 /// Bevy 0.18, so tagging the hierarchy roots is enough to reap their descendants
 /// (model nodes, meshes, etc.). Emitted sounds/effects carry runtime SceneOwner
 /// instead; runtime removes only the outputs whose owner root was deleted.
 #[auto_add_system(
     plugin = crate::domain::world::WorldDomainPlugin,
     schedule = OnExit(GameState::InGame)
+)]
+#[auto_add_system(
+    plugin = crate::domain::world::WorldDomainPlugin,
+    schedule = OnEnter(GameState::Loading)
+)]
+#[auto_add_system(
+    plugin = crate::domain::world::WorldDomainPlugin,
+    schedule = OnEnter(GameState::Connecting)
 )]
 pub fn despawn_map_scoped(
     mut commands: Commands,

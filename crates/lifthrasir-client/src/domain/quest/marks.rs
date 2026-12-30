@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use bevy::prelude::*;
 use lifthrasir_assets::paths::quest_mark_icon_path;
-use net_contract::events::{MapChangeRequested, QuestMarkChanged};
+use net_contract::events::{MapChangeRequested, QuestMarkChanged, ZoneServerInfoReceived};
 
 use crate::core::state::GameState;
 use crate::domain::world::spawn_context::MapSpawnContext;
@@ -89,20 +89,26 @@ pub(super) fn replay_quest_marks(
     }
 }
 
-/// Drops the marks when a warp names a map other than the one they were recorded
-/// on, then records the warp's destination. Independent of system order: it never
+/// Drops the marks when a warp or a zone redirect names a map other than the one they
+/// were recorded on, then records the destination. Independent of system order: it never
 /// reads [`MapSpawnContext`], which `handle_map_change` overwrites. Runs with
 /// [`replay_quest_marks`] in `PostUpdate`, after the adapters drain in `Update`,
 /// so a warp and the icons that follow it in one frame are seen together.
 pub(super) fn clear_quest_marks_on_map_change(
     mut requests: MessageReader<MapChangeRequested>,
+    mut redirects: Option<MessageReader<ZoneServerInfoReceived>>,
     mut marks: ResMut<QuestMarks>,
 ) {
-    for request in requests.read() {
-        if marks.map.as_deref() != Some(request.map_name.as_str()) {
+    let warps = requests.read().map(|request| &request.map_name);
+    let redirects = redirects
+        .iter_mut()
+        .flat_map(|redirects| redirects.read())
+        .map(|redirect| &redirect.zone_server_info.map_name);
+    for map_name in warps.chain(redirects) {
+        if marks.map.as_ref() != Some(map_name) {
             marks.marks.clear();
         }
-        marks.map = Some(request.map_name.clone());
+        marks.map = Some(map_name.clone());
     }
 }
 
@@ -234,6 +240,23 @@ mod tests {
     fn warp_to_another_map_clears_marks() {
         let mut app = app_on_prontera_with_mark();
         app.world_mut().write_message(warp("geffen"));
+        app.update();
+        assert!(npc_ids(&app).is_empty());
+    }
+
+    #[test]
+    fn zone_redirect_clears_marks() {
+        let mut app = app_on_prontera_with_mark();
+        app.add_message::<ZoneServerInfoReceived>();
+        app.world_mut().write_message(ZoneServerInfoReceived {
+            zone_server_info: net_contract::dto::ZoneServerInfo {
+                char_id: 42,
+                map_name: "geffen".into(),
+                ip: [127, 0, 0, 1],
+                port: 5122,
+                auth_token: vec![],
+            },
+        });
         app.update();
         assert!(npc_ids(&app).is_empty());
     }

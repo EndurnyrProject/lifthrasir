@@ -1,6 +1,7 @@
 use crate::core::state::GameState;
 use bevy::prelude::*;
 use bevy_auto_plugin::prelude::*;
+use iyes_progress::prelude::CheckProgressSet;
 
 // =============================================================================
 // INPUT PROCESSING SYSTEMS
@@ -130,12 +131,28 @@ pub enum CharacterFlowSystems {
     CharacterSelection,
     CharacterCreation,
     CharacterDeletion,
-    ZoneServerInfo,
-    ZoneConnection,
     ZoneEntry,
     MapLoadStart,
     MapLoadTimeout,
     MapLoadDetect,
+}
+
+/// Zone moves in the order a connection sends them: its entry, its warps, then the
+/// redirect that ends it. They run after every adapter write and after the loading
+/// progress check, so the last move of a frame wins over the load it replaces, and only
+/// then is a loaded map reported.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[auto_configure_system_set(
+    plugin = crate::domain::character::plugin::CharacterDomainAutoPlugin,
+    schedule = Last,
+    chain,
+    config(after = CheckProgressSet)
+)]
+pub enum ZoneMoveSystems {
+    Entry,
+    Warp,
+    Redirect,
+    MapReport,
 }
 
 // =============================================================================

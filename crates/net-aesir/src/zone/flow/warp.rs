@@ -12,7 +12,7 @@ use net_contract::events::MapChangeRequested;
 #[auto_add_system(
     plugin = crate::AesirNetPlugin,
     schedule = Update,
-    config(run_if = client_connected)
+    config(run_if = client_connected, after = super::handshake::zone_drain_control)
 )]
 pub fn zone_drain_warp(
     mut incoming: MessageReader<IncomingMessage>,

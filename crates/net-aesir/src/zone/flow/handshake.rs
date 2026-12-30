@@ -57,6 +57,7 @@ pub fn zone_send_hello(
     mut events: MessageReader<ConnectionEvent>,
     mut client: ResMut<QuinnetClient>,
     mut state: ResMut<QuicZoneState>,
+    mut disconnected: MessageWriter<ZoneDisconnected>,
 ) {
     for _ in events.read() {
         if state.phase != ZonePhase::Connecting {
@@ -67,8 +68,11 @@ pub fn zone_send_hello(
             build: "lifthrasir".into(),
         });
         if let Err(e) = state.send(&mut client, CONTROL, hello) {
-            error!("failed to send zone Hello: {e}");
-            state.phase = ZonePhase::Failed;
+            let reason = format!("failed to send zone Hello: {e}");
+            if let Some(event) = fail_zone_session(&mut state, reason) {
+                error!("{}", event.reason);
+                disconnected.write(event);
+            }
             continue;
         }
         state.phase = ZonePhase::HelloSent;
@@ -107,8 +111,11 @@ pub fn zone_drain_control(
                     continue;
                 };
                 if next == ZonePhase::Failed {
-                    warn!("zone server rejected Hello handshake");
-                    state.phase = ZonePhase::Failed;
+                    let reason = "zone server rejected the handshake".to_string();
+                    if let Some(event) = fail_zone_session(&mut state, reason) {
+                        warn!("{}", event.reason);
+                        commands.write_message(event);
+                    }
                     continue;
                 }
                 commands.insert_resource(game_mode(ack.mode));
@@ -121,8 +128,11 @@ pub fn zone_drain_control(
                     zone_auth_token: state.auth.zone_auth_token.clone(),
                 });
                 if let Err(e) = state.send(&mut client, CONTROL, auth) {
-                    error!("failed to send zone SessionAuth: {e}");
-                    state.phase = ZonePhase::Failed;
+                    let reason = format!("failed to send zone SessionAuth: {e}");
+                    if let Some(event) = fail_zone_session(&mut state, reason) {
+                        error!("{}", event.reason);
+                        commands.write_message(event);
+                    }
                     continue;
                 }
                 state.phase = next;
@@ -139,6 +149,7 @@ pub fn zone_drain_control(
             Body::ZoneServerInfo(info) if state.phase.authenticated() => {
                 match zone_server_info_to_event(info) {
                     Ok(event) => {
+                        state.redirected = true;
                         commands.write_message(event);
                     }
                     Err(reason) => {
@@ -161,8 +172,13 @@ pub fn zone_drain_control(
     }
 }
 
-fn fail_zone_session(state: &mut QuicZoneState, reason: String) -> Option<ZoneDisconnected> {
-    if matches!(state.phase, ZonePhase::Disconnected | ZonePhase::Failed) {
+/// Fails the session once: the event that opens the disconnect dialog, or `None` when the
+/// session had already ended or was redirected.
+pub(crate) fn fail_zone_session(
+    state: &mut QuicZoneState,
+    reason: String,
+) -> Option<ZoneDisconnected> {
+    if state.redirected || matches!(state.phase, ZonePhase::Disconnected | ZonePhase::Failed) {
         return None;
     }
     state.phase = ZonePhase::Failed;
@@ -191,7 +207,7 @@ pub fn zone_time_sync(
     mut state: ResMut<QuicZoneState>,
     mut disconnected: MessageWriter<ZoneDisconnected>,
 ) {
-    if !state.phase.authenticated() {
+    if state.redirected || !state.phase.authenticated() {
         return;
     }
     let now_ms = time.elapsed().as_millis() as i64;
@@ -241,9 +257,13 @@ fn time_sync_result(sent_ms: i64, recv_ms: i64, server_tick: u32) -> ServerClock
 }
 
 /// Maps quinnet connection failure / loss onto a failed zone session.
+///
+/// Reads the losses between the redirect that expects them and the connection that
+/// replaces the lost one, so a replaced connection never fails its successor.
 #[auto_add_system(
     plugin = crate::AesirNetPlugin,
-    schedule = Update
+    schedule = Update,
+    config(after = zone_drain_control, before = crate::send::lifecycle::handle_connect_zone)
 )]
 pub fn zone_handle_connection_lost(
     mut failed_events: MessageReader<ConnectionFailedEvent>,

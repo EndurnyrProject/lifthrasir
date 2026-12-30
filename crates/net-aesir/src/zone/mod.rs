@@ -1,5 +1,7 @@
 pub mod flow;
 pub mod mapping;
+#[cfg(test)]
+mod redirect_tests;
 pub mod session;
 
 use bevy::prelude::*;
@@ -75,6 +77,9 @@ pub struct QuicZoneState {
     /// Latched `LocalPlayerReady` signal; gates the `MapReady -> Playing` advance.
     /// Survives a warp (the player entity persists), so it is not cleared on map change.
     pub player_ready_signal: bool,
+    /// The server moved this session to another zone: the open connection is spent and
+    /// its loss is expected until the next [`start_connecting`](Self::start_connecting).
+    pub redirected: bool,
 }
 
 impl QuicZoneState {
@@ -91,6 +96,7 @@ impl QuicZoneState {
         self.phase = ZonePhase::Connecting;
         self.map_loaded_signal = false;
         self.player_ready_signal = false;
+        self.redirected = false;
     }
 
     /// Encode and send a body on the given channel via the seq-counting connection.

@@ -1,13 +1,17 @@
 use crate::domain::guild::{plugin::GuildSessionGate, resource::GuildState};
+use crate::domain::world::spawn_context::MapSpawnContext;
 use bevy::prelude::*;
 use net_contract::{
     events::{GuildIngress, GuildIngressPayload, ZoneDisconnected},
     state::{ZoneSession, ZoneSessionGeneration},
 };
 
+/// Starts over with each session. A new connection while a zone session is active is a
+/// redirect: the same session goes on, and the server does not send the guild again.
 pub(super) fn reset_guild_session(
     generation: Res<ZoneSessionGeneration>,
     zone_session: Option<Res<ZoneSession>>,
+    active_zone: Option<Res<MapSpawnContext>>,
     mut disconnected: MessageReader<ZoneDisconnected>,
     mut gate: ResMut<GuildSessionGate>,
     mut state: ResMut<GuildState>,
@@ -20,7 +24,9 @@ pub(super) fn reset_guild_session(
         gate.generation = *generation;
         gate.char_id = char_id;
         gate.blocked = character_changed && !generation_changed;
-        *state = GuildState::default();
+        if character_changed || active_zone.is_none() {
+            *state = GuildState::default();
+        }
     }
 
     if disconnected {
@@ -97,6 +103,7 @@ pub(super) fn apply_guild_ingress(
 mod tests {
     use crate::core::state::GameState;
     use crate::domain::guild::{GuildPlugin, GuildState};
+    use crate::domain::world::spawn_context::MapSpawnContext;
     use bevy::prelude::*;
     use bevy::state::app::StatesPlugin;
     use net_contract::{
@@ -264,6 +271,32 @@ mod tests {
         app.update();
 
         assert!(app.world().resource::<GuildState>().info().is_none());
+    }
+
+    #[test]
+    fn zone_redirect_keeps_the_guild_the_new_zone_does_not_resend() {
+        let mut app = app(1);
+        ingress(
+            &mut app,
+            1,
+            GuildIngressPayload::Info(info(7, member(42, 0))),
+        );
+        app.update();
+
+        app.insert_resource(MapSpawnContext::new("prontera".into(), 1, 2, 42));
+        app.insert_resource(ZoneSessionGeneration(2));
+        app.update();
+        let guild_id = |app: &App| {
+            let state = app.world().resource::<GuildState>();
+            state.info().map(|info| info.guild_id)
+        };
+        assert_eq!(guild_id(&app), Some(7));
+
+        app.world_mut().write_message(ZoneDisconnected {
+            reason: "connection failed".into(),
+        });
+        app.update();
+        assert_eq!(guild_id(&app), None);
     }
 
     #[test]

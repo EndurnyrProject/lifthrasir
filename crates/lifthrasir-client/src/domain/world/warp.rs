@@ -1,15 +1,19 @@
 use crate::core::GameState;
+use crate::domain::character::map_loading::MapLoadingTimer;
 use crate::domain::entities::markers::LocalPlayer;
 use crate::domain::entities::movement::events::{MovementStopped, StopReason};
+use crate::domain::system_sets::ZoneMoveSystems;
 use crate::domain::world::spawn_context::MapSpawnContext;
+use crate::presentation::world::SelectedMapScene;
+use bevy::ecs::query::QuerySingleError;
 use bevy::prelude::*;
 use bevy_auto_plugin::prelude::*;
 use lifthrasir_runtime::rendering::coordinates::spawn_coords_to_world_position;
 use net_contract::events::MapChangeRequested;
 
-/// Transient marker: present iff the current `Loading` cycle is a warp, not a
-/// first-entry. Inserted by `handle_map_change`; consumed and removed in Task 6's
-/// `reposition_local_player` on `OnEnter(InGame)`.
+/// Transient marker: present iff the current load follows a warp or a zone redirect, not
+/// a first entry. Inserted by `handle_map_change` and `handle_zone_server_info`; consumed
+/// and removed by `reposition_local_player` on `OnEnter(InGame)`.
 #[derive(Resource)]
 pub struct Warping;
 
@@ -19,16 +23,17 @@ pub struct Warping;
 /// the cycle as a warp, and flips to `Loading`. The zone handshake re-arm (resetting
 /// the adapter phase to `Entering` so the map-load handshake replays) is owned by
 /// the adapter's `reset_handshake_on_warp`, which reads the same event.
-/// `MapSpawnContext` is guaranteed present in-game (the entry path inserts it), so
-/// a missing resource here fails loudly per the critical-systems guideline.
+/// Runs for the whole zone session (`MapSpawnContext` exists), so a warp received while a
+/// map is loading replaces that load, with a load timeout of its own.
 #[auto_add_system(
     plugin = crate::domain::world::WorldDomainPlugin,
-    schedule = Update,
-    config(run_if = in_state(GameState::InGame))
+    schedule = Last,
+    config(in_set = ZoneMoveSystems::Warp, run_if = resource_exists::<MapSpawnContext>)
 )]
 pub fn handle_map_change(
     mut events: MessageReader<MapChangeRequested>,
     mut ctx: ResMut<MapSpawnContext>,
+    mut timer: Option<ResMut<MapLoadingTimer>>,
     mut next_state: ResMut<NextState<GameState>>,
     mut commands: Commands,
 ) {
@@ -36,17 +41,22 @@ pub fn handle_map_change(
         ctx.map_name = m.map_name.clone();
         ctx.spawn_x = m.x as u16;
         ctx.spawn_y = m.y as u16;
+        if let Some(timer) = timer.as_mut() {
+            **timer = MapLoadingTimer::new(m.map_name.clone());
+        }
         commands.insert_resource(Warping);
+        commands.remove_resource::<SelectedMapScene>();
         next_state.set(GameState::Loading);
     }
 }
 
-/// Reposition the persisted local player after a warp.
+/// Reposition the persisted local player after a warp or a zone redirect.
 ///
 /// On a warp the `LocalPlayer` entity (and its sprite hierarchy + `CharacterStatus`)
 /// survives map teardown, so the full first-entry spawn is skipped. This only moves
 /// the existing player to the destination cell, then clears the `Warping` flag. It is
-/// a no-op on first entry (no `Warping` present). `spawn_coords_to_world_position`
+/// a no-op on first entry: no `Warping` present, or no player yet when the move replaced
+/// the first load, which then spawns it on the cell. `spawn_coords_to_world_position`
 /// ignores the map-dim args, so `0, 0` is correct.
 ///
 /// Warps fire OnTouch, so the player is usually mid-walk when warped. The surviving
@@ -79,7 +89,8 @@ pub fn reposition_local_player(
                 reason: StopReason::ClientInterrupted,
             });
         }
-        Err(_) => warn!("reposition_local_player: warping but no LocalPlayer entity found"),
+        Err(QuerySingleError::NoEntities(_)) => {}
+        Err(error) => warn!("reposition_local_player: {error}"),
     }
 
     commands.remove_resource::<Warping>();

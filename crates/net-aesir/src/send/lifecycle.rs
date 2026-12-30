@@ -14,6 +14,7 @@ use crate::envelope::Body;
 use crate::login::{LoginPhase, Pending, QuicLoginState};
 use crate::proto::aesir::net::{MapLoaded, Respawn};
 use crate::security::SessionSecurity;
+use crate::zone::flow::handshake::fail_zone_session;
 use crate::zone::{QuicZoneState, ZoneAuth, ZonePhase};
 
 /// Pure outcome of the map asset becoming ready: the next phase, or `None` when out of phase.
@@ -118,11 +119,12 @@ pub fn handle_connect_zone(
 
 /// Drive the zone map-load handshake from the domain readiness signals.
 ///
-/// Latches `LocalMapLoaded`/`LocalPlayerReady` onto `QuicZoneState` so signal
-/// order versus phase never matters, then advances the phase machine: once
-/// **both** the map and the local player are ready while `Entering`, send
-/// `MapLoaded` (legacy CZ_NOTIFY_ACTORINIT) and move to `MapReady`, then
-/// immediately to `Playing` (the gate the gameplay senders wait on).
+/// Latches `LocalPlayerReady` onto `QuicZoneState` ([`reset_handshake_on_warp`]
+/// latches `LocalMapLoaded`) so signal order versus phase never matters, then
+/// advances the phase machine: once **both** the map and the local player are ready
+/// while `Entering`, send `MapLoaded` (legacy CZ_NOTIFY_ACTORINIT) and move to
+/// `MapReady`, then immediately to `Playing` (the gate the gameplay senders wait
+/// on). A redirected session has nothing left to load on its old zone.
 ///
 /// `MapLoaded` must wait for the player, not just the map: the server answers
 /// it with the login self-sync (own `UnitStateChange`, status params, cart
@@ -134,19 +136,18 @@ pub fn handle_connect_zone(
 /// the server.
 #[auto_add_system(plugin = crate::AesirNetPlugin, schedule = Update, config(after = reset_handshake_on_warp))]
 pub fn advance_zone_handshake(
-    mut map_loaded: MessageReader<LocalMapLoaded>,
     mut player_ready: MessageReader<LocalPlayerReady>,
     mut client: ResMut<QuinnetClient>,
     mut state: ResMut<QuicZoneState>,
     mut homunculus_ready: MessageWriter<HomunculusReady>,
+    mut disconnected: MessageWriter<ZoneDisconnected>,
 ) {
-    if !map_loaded.is_empty() {
-        map_loaded.clear();
-        state.map_loaded_signal = true;
-    }
     if !player_ready.is_empty() {
         player_ready.clear();
         state.player_ready_signal = true;
+    }
+    if state.redirected {
+        return;
     }
 
     if state.map_loaded_signal
@@ -154,8 +155,11 @@ pub fn advance_zone_handshake(
         && let Some(next) = map_loaded_next(state.phase)
     {
         if let Err(e) = state.send(&mut client, CONTROL, Body::MapLoaded(MapLoaded {})) {
-            error!("failed to send MapLoaded: {e}");
-            state.phase = ZonePhase::Failed;
+            let reason = format!("failed to send MapLoaded: {e}");
+            if let Some(event) = fail_zone_session(&mut state, reason) {
+                error!("{}", event.reason);
+                disconnected.write(event);
+            }
             return;
         }
         debug!("zone handshake: MapLoaded sent (map + player ready)");
@@ -202,17 +206,22 @@ pub fn handle_logout(
     char_state.phase = CharPhase::Disconnected;
 }
 
-/// Re-arm the map-load handshake on a server warp.
+/// Latch the finished map, then re-arm the map-load handshake on a server warp.
 ///
 /// `MapChangeRequested` means the client is unloading and reloading a map, so the
 /// handshake must replay: reset to `Entering` and clear the latched map signal so
-/// the next `LocalMapLoaded` re-sends `MapLoaded`. The player entity survives a
-/// warp, so `player_ready_signal` is intentionally kept.
+/// the next `LocalMapLoaded` re-sends `MapLoaded`. A `LocalMapLoaded` read together
+/// with the warp is for the map the warp replaces, so it is latched first. The player
+/// entity survives a warp, so `player_ready_signal` is intentionally kept.
 #[auto_add_system(plugin = crate::AesirNetPlugin, schedule = Update, config(after = crate::zone::flow::warp::zone_drain_warp))]
 pub fn reset_handshake_on_warp(
+    mut map_loaded: MessageReader<LocalMapLoaded>,
     mut events: MessageReader<MapChangeRequested>,
     mut state: ResMut<QuicZoneState>,
 ) {
+    if map_loaded.read().count() > 0 {
+        state.map_loaded_signal = true;
+    }
     for _ in events.read() {
         state.phase = ZonePhase::Entering;
         state.map_loaded_signal = false;

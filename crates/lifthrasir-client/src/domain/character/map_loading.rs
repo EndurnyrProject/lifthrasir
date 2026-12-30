@@ -40,7 +40,11 @@ pub fn start_map_loading_timer(
 #[auto_add_system(
     plugin = crate::domain::character::plugin::CharacterDomainAutoPlugin,
     schedule = Update,
-    config(in_set = CharacterFlowSystems::MapLoadTimeout, after = crate::presentation::world::activate_selected_scene)
+    config(
+        in_set = CharacterFlowSystems::MapLoadTimeout,
+        after = crate::presentation::world::activate_selected_scene,
+        run_if = in_state(GameState::Loading)
+    )
 )]
 pub fn detect_map_loading_timeout(
     timer: Option<ResMut<MapLoadingTimer>>,

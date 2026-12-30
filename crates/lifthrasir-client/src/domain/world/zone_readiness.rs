@@ -3,17 +3,19 @@ use bevy_auto_plugin::prelude::auto_add_system;
 use net_contract::commands::{LocalMapLoaded, LocalPlayerReady};
 
 use crate::domain::entities::markers::LocalPlayer;
+use crate::domain::system_sets::ZoneMoveSystems;
 use crate::domain::world::map::MapData;
 use crate::presentation::world::SelectedMapScene;
 
 /// Signal the adapter that the local map asset finished loading.
 ///
 /// The adapter latches this and drives its own map-load handshake; the domain no
-/// longer touches the zone phase machine.
+/// longer touches the zone phase machine. Runs after the frame's zone moves, so a map
+/// one of them replaced is never reported.
 #[auto_add_system(
     plugin = crate::domain::world::plugin::ZoneDomainAutoPlugin,
-    schedule = Update,
-    config(after = crate::presentation::world::activate_selected_scene)
+    schedule = Last,
+    config(in_set = ZoneMoveSystems::MapReport)
 )]
 pub fn notify_map_loaded(
     map_added: Query<(), Added<MapData>>,
