@@ -7,7 +7,9 @@ use lifthrasir_client::presentation::ui::events::{
 use net_contract::commands::{
     GuildAllianceBreakRequested, GuildAllianceResponded, GuildAntagonistRequested,
 };
-use net_contract::dto::{GuildAllianceInviteInfo, GuildRelationKind};
+use net_contract::dto::{
+    GuildActionResult, GuildAllianceInviteInfo, GuildErrorKind, GuildRelationKind,
+};
 use net_contract::events::{GuildIngress, GuildIngressPayload};
 use net_contract::state::{ZoneSession, ZoneSessionGeneration};
 
@@ -16,14 +18,30 @@ use crate::widgets::guild_window::{
 };
 use crate::widgets::system_dialog::SystemDialogRoot;
 
-const ALLIANCE_INVITE_TTL_SECS: f32 = 30.0;
+const ALLIANCE_RESPONSE: &str = "alliance_response";
+
+/// Where a request stands between the player and the server.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum AllianceStage {
+    /// The dialog asks for an answer, once no other one is up.
+    #[default]
+    Asking,
+    /// The answer is with the server.
+    Answered,
+    /// The server refused the answer and keeps the request. It waits in the guild window
+    /// instead of being asked at once: the modal dialog would cover the way to free an
+    /// ally slot, and would come back forever while the requester is offline.
+    Held,
+}
 
 #[derive(Resource, Default)]
 pub(crate) struct PendingAllianceInvite {
     invite: Option<GuildAllianceInviteInfo>,
+    stage: AllianceStage,
+    /// The server said the request outlives the map the player is leaving.
+    outlives_map: bool,
     generation: ZoneSessionGeneration,
     own_guild_id: u32,
-    timer: Timer,
     choice: Option<bool>,
     correlation: Option<u64>,
     next_correlation: u64,
@@ -40,21 +58,73 @@ impl PendingAllianceInvite {
         generation: ZoneSessionGeneration,
         own_guild_id: u32,
     ) {
-        self.next_correlation = self.next_correlation.wrapping_add(1).max(1);
         self.invite = Some(invite);
         self.generation = generation;
         self.own_guild_id = own_guild_id;
-        self.timer = Timer::from_seconds(ALLIANCE_INVITE_TTL_SECS, TimerMode::Once);
-        self.choice = None;
+        self.outlives_map = false;
+        self.ask();
+    }
+
+    fn ask(&mut self) {
+        self.next_correlation = self.next_correlation.wrapping_add(1).max(1);
         self.correlation = Some(self.next_correlation);
+        self.stage = AllianceStage::Asking;
+        self.choice = None;
+    }
+
+    fn is_asking(&self) -> bool {
+        self.is_pending() && self.stage == AllianceStage::Asking
+    }
+
+    /// The request waiting in the guild window to be asked again.
+    pub(super) fn held(&self) -> Option<&GuildAllianceInviteInfo> {
+        self.invite
+            .as_ref()
+            .filter(|_| self.stage == AllianceStage::Held)
+    }
+
+    pub(super) fn ask_again(&mut self) {
+        if self.held().is_some() {
+            self.ask();
+        }
+    }
+
+    /// Applies the server's reply to an answer. A refusal nobody answered for tells that
+    /// the request outlives the map being left, since its requester is offline.
+    fn settle(&mut self, result: &GuildActionResult) {
+        if !keeps_request(result) {
+            self.clear();
+            return;
+        }
+        let answered = self.stage == AllianceStage::Answered;
+        if answered || result.error == GuildErrorKind::TargetOffline {
+            self.stage = AllianceStage::Held;
+            self.outlives_map = !answered;
+        }
+    }
+
+    /// Drops the request with the map: the server turned it down on the way out.
+    pub(super) fn leave_map(&mut self) {
+        if !std::mem::take(&mut self.outlives_map) {
+            self.clear();
+        }
     }
 
     fn clear(&mut self) {
         self.invite = None;
         self.own_guild_id = 0;
-        self.timer = Timer::default();
         self.choice = None;
     }
+}
+
+/// Whether `result` refuses an answer to an alliance request the server still keeps.
+pub(super) fn keeps_request(result: &GuildActionResult) -> bool {
+    result.action == ALLIANCE_RESPONSE
+        && !result.success
+        && !matches!(
+            result.error,
+            GuildErrorKind::AlreadyAllied | GuildErrorKind::SameGuild
+        )
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -199,6 +269,22 @@ pub(crate) fn reset_invalid_relation_dialogs(
     }
 }
 
+/// Follows the server's replies to the player's answers.
+pub(crate) fn settle_alliance_answer(
+    mut ingress: MessageReader<GuildIngress>,
+    generation: Res<ZoneSessionGeneration>,
+    mut pending: ResMut<PendingAllianceInvite>,
+) {
+    for event in ingress.read() {
+        if let GuildIngressPayload::ActionResult(result) = &event.payload
+            && event.generation == *generation
+            && result.action == ALLIANCE_RESPONSE
+        {
+            pending.settle(result);
+        }
+    }
+}
+
 pub(crate) fn queue_incoming_alliance(
     mut ingress: MessageReader<GuildIngress>,
     guild: Res<GuildState>,
@@ -220,7 +306,7 @@ pub(crate) fn queue_incoming_alliance(
             newest = Some(invite.clone());
         }
     }
-    if pending.is_pending() || !guild.is_master(zone_session.char_id) {
+    if pending.is_asking() || !guild.is_master(zone_session.char_id) {
         return;
     }
     let Some(info) = guild.info() else {
@@ -240,7 +326,7 @@ pub(crate) fn claim_alliance_choice(
     mut ui: ResMut<GuildUi>,
     mut responses: MessageWriter<GuildAllianceResponded>,
 ) {
-    if !pending.is_pending() {
+    if !pending.is_asking() {
         return;
     }
     if let Some(choice) = choices
@@ -271,7 +357,7 @@ pub(crate) fn claim_alliance_choice(
     }
     let guild_id = pending.invite.as_ref().unwrap().guild_id;
     ui.pending = Some(PendingGuildMutation {
-        action: "alliance_response",
+        action: ALLIANCE_RESPONSE,
         generation: *generation,
     });
     ui.feedback = Some(if accept {
@@ -281,7 +367,14 @@ pub(crate) fn claim_alliance_choice(
     });
     ui.feedback_is_error = false;
     responses.write(GuildAllianceResponded { guild_id, accept });
-    pending.clear();
+    pending.stage = AllianceStage::Answered;
+}
+
+pub(super) fn request_line(invite: &GuildAllianceInviteInfo) -> String {
+    format!(
+        "{} of {} requests an alliance.",
+        invite.requester_name, invite.guild_name
+    )
 }
 
 pub(crate) fn show_pending_alliance(
@@ -292,7 +385,7 @@ pub(crate) fn show_pending_alliance(
     let Some(invite) = pending.invite.as_ref() else {
         return;
     };
-    if pending.choice.is_some() || !existing.is_empty() {
+    if !pending.is_asking() || pending.choice.is_some() || !existing.is_empty() {
         return;
     }
     dialogs.write(ShowSystemDialog {
@@ -300,35 +393,13 @@ pub(crate) fn show_pending_alliance(
         kind: SystemDialogKind::GuildAllianceInvite,
         kicker: "Guild Relations".into(),
         title: "Alliance Request".into(),
-        message: format!(
-            "{} of {} requests an alliance.",
-            invite.requester_name, invite.guild_name
-        ),
+        message: request_line(invite),
         code: String::new(),
         button_label: "Accept".into(),
         secondary_label: "Decline".into(),
         confirm_state: None,
         correlation: pending.correlation,
     });
-}
-
-pub(crate) fn expire_pending_alliance(
-    time: Res<Time>,
-    mut pending: ResMut<PendingAllianceInvite>,
-    roots: Query<(Entity, &SystemDialogRoot)>,
-    mut commands: Commands,
-) {
-    if !pending.is_pending() || !pending.timer.tick(time.delta()).just_finished() {
-        return;
-    }
-    let correlation = pending.correlation;
-    pending.clear();
-    despawn_owned(
-        &roots,
-        &mut commands,
-        SystemDialogKind::GuildAllianceInvite,
-        correlation,
-    );
 }
 
 pub(crate) fn show_pending_relation_confirmation(
@@ -476,25 +547,23 @@ pub(crate) fn close_finished_relation_dialogs(
     }
 }
 
-pub(crate) fn clear_relation_dialogs(
-    mut invite: ResMut<PendingAllianceInvite>,
+/// Closes every relation dialog as the player leaves the map. A request received with the
+/// warp stays pending, to be asked on the new map.
+pub(crate) fn close_relation_dialogs(
     mut confirmation: ResMut<PendingRelationConfirmation>,
     roots: Query<(Entity, &SystemDialogRoot)>,
     mut commands: Commands,
 ) {
-    let invite_correlation = invite.correlation;
-    let confirmation_kind = confirmation.kind();
-    let confirmation_correlation = confirmation.correlation;
-    invite.clear();
     confirmation.clear();
-    despawn_owned(
-        &roots,
-        &mut commands,
-        SystemDialogKind::GuildAllianceInvite,
-        invite_correlation,
-    );
-    if let Some(kind) = confirmation_kind {
-        despawn_owned(&roots, &mut commands, kind, confirmation_correlation);
+    for (entity, root) in &roots {
+        if matches!(
+            root.kind(),
+            SystemDialogKind::GuildAllianceInvite
+                | SystemDialogKind::GuildAllianceBreak
+                | SystemDialogKind::GuildAntagonistDeclare
+        ) {
+            commands.entity(entity).despawn();
+        }
     }
 }
 
@@ -586,7 +655,6 @@ mod tests {
                 (
                     reset_invalid_relation_dialogs,
                     super::super::feedback::apply_guild_results,
-                    expire_pending_alliance,
                     queue_incoming_alliance,
                     claim_alliance_choice,
                     claim_relation_confirmation,
@@ -697,62 +765,24 @@ mod tests {
     }
 
     #[test]
-    fn retained_choice_expires_before_released_mutation_can_dispatch_it() {
-        use net_contract::dto::{GuildActionResult, GuildErrorKind};
-
-        let mut app = app();
-        notify(&mut app);
-        app.world_mut().resource_mut::<GuildUi>().pending = Some(PendingGuildMutation {
-            action: "skill_up",
-            generation: ZoneSessionGeneration(9),
-        });
-        let token = app.world().resource::<PendingAllianceInvite>().correlation;
-        app.world_mut().write_message(SystemDialogChoice {
-            primary: true,
-            kind: SystemDialogKind::GuildAllianceInvite,
-            correlation: token,
-        });
-        app.world_mut()
-            .resource_mut::<Time>()
-            .advance_by(Duration::from_secs_f32(ALLIANCE_INVITE_TTL_SECS - 0.1));
-        app.update();
-        assert_eq!(
-            app.world().resource::<PendingAllianceInvite>().choice,
-            Some(true)
-        );
-
-        app.world_mut().write_message(GuildIngress {
-            generation: ZoneSessionGeneration(9),
-            payload: GuildIngressPayload::ActionResult(GuildActionResult {
-                action: "skill_up".into(),
-                success: true,
-                error: GuildErrorKind::None,
-            }),
-        });
-        app.world_mut()
-            .resource_mut::<Time>()
-            .advance_by(Duration::from_secs_f32(0.2));
-        app.update();
-
-        assert!(alliance_responses(&app).is_empty());
-        assert!(!app.world().resource::<PendingAllianceInvite>().is_pending());
-        assert!(app.world().resource::<GuildUi>().pending.is_none());
-    }
-
-    #[test]
-    fn queued_invite_expires_while_an_unrelated_modal_is_busy_without_sending() {
+    fn queued_invite_waits_for_an_unrelated_modal_however_long_it_stays() {
         let mut app = app();
         let occupied = app.world_mut().spawn(SystemDialogRoot::default()).id();
         notify(&mut app);
         app.world_mut()
             .resource_mut::<Time>()
-            .advance_by(Duration::from_secs_f32(ALLIANCE_INVITE_TTL_SECS + 1.0));
-
+            .advance_by(Duration::from_secs(3600));
         app.update();
-
-        assert!(!app.world().resource::<PendingAllianceInvite>().is_pending());
         assert!(alliance_responses(&app).is_empty());
-        assert!(app.world().get_entity(occupied).is_ok());
+
+        app.world_mut().despawn(occupied);
+        app.update();
+        assert_eq!(
+            app.world().resource::<Messages<ShowSystemDialog>>().len(),
+            1
+        );
+        choose(&mut app, true);
+        assert!(alliance_responses(&app)[0].accept);
     }
 
     #[test]
@@ -764,19 +794,6 @@ mod tests {
         notify(&mut app);
 
         assert!(app.world().resource::<PendingAllianceInvite>().is_pending());
-    }
-
-    #[test]
-    fn receipt_frame_does_not_charge_the_preceding_frame_delta() {
-        let mut app = app();
-        app.world_mut()
-            .resource_mut::<Time>()
-            .advance_by(Duration::from_secs_f32(ALLIANCE_INVITE_TTL_SECS + 1.0));
-
-        notify(&mut app);
-
-        assert!(app.world().resource::<PendingAllianceInvite>().is_pending());
-        assert!(alliance_responses(&app).is_empty());
     }
 
     #[test]

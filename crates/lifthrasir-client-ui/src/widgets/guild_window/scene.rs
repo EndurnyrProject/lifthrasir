@@ -1397,23 +1397,50 @@ where
 
 pub(super) fn relations(view: RelationsView) -> impl Scene {
     let can_manage = view.can_manage;
+    let request = view.request.map(|line| EntityScene(alliance_request(line)));
     bsn! {
-        Node { flex_grow: 1.0, min_width: px(0), column_gap: px(16) }
+        Node {
+            flex_grow: 1.0,
+            min_width: px(0),
+            flex_direction: FlexDirection::Column,
+            row_gap: px(10),
+        }
         @ignore_picking()
         Children [
-            @relation_column(
-                ("ALLIES", ro_dark::FROST, ALLY_LIMIT),
-                "Allies can\u{2019}t hit each other in sieges",
-                view.allies,
-                can_manage.then_some(("End Alliance", 96.0, GuildAction::BreakAlliance as fn(u32) -> GuildAction)),
-            )
+            {request}
             --
-            @relation_column(
-                ("ANTAGONISTS", ro_dark::STATUS_FULL, ANTAGONIST_LIMIT),
-                "Shown in red on the field",
-                view.antagonists,
-                can_manage.then_some(("Remove", 64.0, GuildAction::RemoveAntagonist as fn(u32) -> GuildAction)),
-            )
+            Node { flex_grow: 1.0, column_gap: px(16) }
+            @ignore_picking()
+            Children [
+                @relation_column(
+                    ("ALLIES", ro_dark::FROST, ALLY_LIMIT),
+                    "Allies can\u{2019}t hit each other in sieges",
+                    view.allies,
+                    can_manage.then_some(("End Alliance", 96.0, GuildAction::BreakAlliance as fn(u32) -> GuildAction)),
+                )
+                --
+                @relation_column(
+                    ("ANTAGONISTS", ro_dark::STATUS_FULL, ANTAGONIST_LIMIT),
+                    "Shown in red on the field",
+                    view.antagonists,
+                    can_manage.then_some(("Remove", 64.0, GuildAction::RemoveAntagonist as fn(u32) -> GuildAction)),
+                )
+            ]
+        ]
+    }
+}
+
+/// The alliance request still waiting for an answer the server takes.
+fn alliance_request(line: String) -> impl Scene {
+    bsn! {
+        Node { flex_shrink: 0.0, align_items: AlignItems::Center, column_gap: px(8) }
+        @ignore_picking()
+        Children [
+            @chrome_text(line, 12.0, ro_dark::STRONG)
+            --
+            @row_button(ButtonArt::NORMAL, "Answer Request", 112.0)
+            GuildAction::ReviewAlliance
+            on(on_guild_button)
         ]
     }
 }

@@ -776,6 +776,8 @@ pub struct RelationsView {
     pub antagonists: Vec<RelationCardView>,
     /// The local player may end a relation.
     pub can_manage: bool,
+    /// Who asks for an alliance the player could not answer yet.
+    pub request: Option<String>,
 }
 
 fn relation_card(relation: &GuildRelationInfo) -> RelationCardView {
@@ -802,6 +804,7 @@ pub fn relations(guild: Guild) -> RelationsView {
         allies: cards(GuildRelationKind::Ally),
         antagonists: cards(GuildRelationKind::Antagonist),
         can_manage: guild.state.can_relations(guild.me),
+        request: None,
     }
 }
 

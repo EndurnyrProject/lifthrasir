@@ -32,6 +32,7 @@ fn guild_error(value: i32) -> GuildErrorKind {
         Ok(net::GuildError::GuildErrSiegeActive) => GuildErrorKind::SiegeActive,
         Ok(net::GuildError::GuildErrRequestPending) => GuildErrorKind::RequestPending,
         Ok(net::GuildError::GuildErrAllianceDeclined) => GuildErrorKind::AllianceDeclined,
+        Ok(net::GuildError::GuildErrInviteDeclined) => GuildErrorKind::InviteDeclined,
         Err(_) => GuildErrorKind::Unknown(value),
     }
 }

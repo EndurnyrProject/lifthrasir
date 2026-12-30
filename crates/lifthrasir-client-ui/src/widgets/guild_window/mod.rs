@@ -34,6 +34,7 @@ use lifthrasir_client::core::state::GameState;
 use lifthrasir_client::domain::entities::markers::LocalPlayer;
 use lifthrasir_client::domain::guild::{GuildState, GuildSystems};
 use lifthrasir_client::domain::input::{PlayerAction, UiFocus};
+use lifthrasir_client::domain::world::warp::Warping;
 use net_contract::commands::{
     GuildAllianceRequested, GuildAntagonistRemoveRequested, GuildCreateRequested,
     GuildExpelRequested, GuildInviteRequested, GuildInviteResponded, GuildLeaveRequested,
@@ -41,7 +42,7 @@ use net_contract::commands::{
     GuildSkillUpRequested, PartyInviteRequested,
 };
 use net_contract::dto::{GuildPositionInfo, GuildRelationKind};
-use net_contract::events::ZoneDisconnected;
+use net_contract::events::{MapChangeRequested, ZoneDisconnected};
 use net_contract::state::{ZoneSession, ZoneSessionGeneration};
 
 use crate::screens::shared::{light_field_focus, light_search_focus, set_field_text};
@@ -192,6 +193,8 @@ pub(crate) struct GuildUiSession {
     blocked: bool,
     /// The UI was reset this frame.
     reset: bool,
+    /// The player is on a map and no warp is taking them off it.
+    on_map: bool,
 }
 
 /// The name to submit: trimmed, capped and non-empty, else `None`.
@@ -359,6 +362,8 @@ pub enum GuildAction {
     SavePosition(u32),
     SkillUp(u32),
     ProposeAlliance,
+    /// Asks again about the alliance request the server still keeps.
+    ReviewAlliance,
     DeclareAntagonist,
     BreakAlliance(u32),
     RemoveAntagonist(u32),
@@ -423,28 +428,27 @@ impl Plugin for GuildWindowPlugin {
                     (
                         reset_guild_ui_guild,
                         relation_dialogs::reset_invalid_relation_dialogs,
+                    )
+                        .chain(),
+                    (
                         slash::dispatch_guild_slash
                             .after(crate::widgets::chat_box::chat_input_control),
                         feedback::apply_guild_results,
-                        relation_dialogs::expire_pending_alliance,
-                        relation_dialogs::queue_incoming_alliance,
                         relation_dialogs::claim_alliance_choice,
                         relation_dialogs::claim_relation_confirmation,
                         feedback::ingest_guild_announcements,
-                        invite_dialog::receive_invite,
-                        invite_dialog::expire_pending_invite,
                         sync_membership_mode,
                         emblem::invalidate_picker_when_hidden,
                         emblem::poll_picker,
                         emblem::receive_emblem_changes,
                         emblem::queue_current_guild_emblem,
                     )
-                        .chain(),
+                        .chain()
+                        .run_if(in_state(GameState::InGame)),
                     (
                         expire_feedback,
                         rebuild_guild_ui,
                         emblem::sync_emblems,
-                        invite_dialog::sync_invite_clock,
                         (
                             light_search_focus::<MemberSearchField>,
                             light_search_focus::<GuildInviteNameField>,
@@ -458,28 +462,37 @@ impl Plugin for GuildWindowPlugin {
                         ),
                         release_hidden_guild_focus,
                     )
-                        .chain(),
+                        .chain()
+                        .run_if(in_state(GameState::InGame)),
                 )
                     .chain()
-                    .in_set(GuildSystems::UiSync)
-                    .run_if(in_state(GameState::InGame)),
+                    .in_set(GuildSystems::UiSync),
             );
         app.add_systems(
             PostUpdate,
             (
-                relation_dialogs::show_pending_alliance,
+                // Ungated: the server keeps what was sent during a map load waiting. After
+                // the adapters drain in `Update`, so a warp and a request of one frame are
+                // seen together.
+                relation_dialogs::settle_alliance_answer,
+                leave_map.run_if(on_message::<MapChangeRequested>),
+                relation_dialogs::queue_incoming_alliance,
+                invite_dialog::receive_invite,
+                relation_dialogs::show_pending_alliance
+                    .run_if(|session: Res<GuildUiSession>| session.on_map),
                 relation_dialogs::show_pending_relation_confirmation,
                 relation_dialogs::close_finished_relation_dialogs,
             )
                 .chain(),
         );
+        app.add_systems(OnEnter(GameState::InGame), enter_map);
         app.add_systems(
             OnExit(GameState::InGame),
             (
                 clear_guild_focus_on_exit,
                 block_guild_ui_on_exit,
-                invite_dialog::clear_pending_invite,
-                relation_dialogs::clear_relation_dialogs,
+                leave_map,
+                relation_dialogs::close_relation_dialogs,
             ),
         );
     }
@@ -547,12 +560,31 @@ fn reset_guild_ui_guild(
     hide(&mut roots);
 }
 
+fn enter_map(mut session: ResMut<GuildUiSession>) {
+    session.on_map = true;
+}
+
+/// Drops the invitation and the alliance request of the map the player leaves. A warp does
+/// so as soon as it is announced, so one that arrives with it is kept for the new map.
+fn leave_map(
+    mut session: ResMut<GuildUiSession>,
+    mut invite: ResMut<PendingGuildInvite>,
+    mut alliance: ResMut<relation_dialogs::PendingAllianceInvite>,
+) {
+    if std::mem::take(&mut session.on_map) {
+        invite.clear();
+        alliance.leave_map();
+    }
+}
+
+/// Starts the UI over when the player leaves the map; a warp keeps its session.
 fn block_guild_ui_on_exit(
+    warping: Option<Res<Warping>>,
     mut session: ResMut<GuildUiSession>,
     mut ui: ResMut<GuildUi>,
     mut roots: Query<&mut Visibility, With<GuildWindowRoot>>,
 ) {
-    session.blocked = true;
+    session.blocked = warping.is_none();
     *ui = GuildUi::default();
     hide(&mut roots);
 }
@@ -709,6 +741,7 @@ pub struct GuildData<'w, 's> {
     skills: Option<Res<'w, SkillCatalog>>,
     ui: Res<'w, GuildUi>,
     pending: Res<'w, PendingGuildInvite>,
+    alliance: Res<'w, relation_dialogs::PendingAllianceInvite>,
     window: Query<'w, 's, &'static Visibility, With<GuildWindowRoot>>,
     search: Query<'w, 's, &'static EditableText, With<MemberSearchField>>,
 }
@@ -765,7 +798,10 @@ impl GuildData<'_, '_> {
             GuildHost::PositionEdit => Content::PositionEdit(view::position_edit(guild, ui)?),
             GuildHost::SkillHead => Content::SkillHead(guild.info.skill_points),
             GuildHost::Skills => Content::Skills(view::skills(guild).cards),
-            GuildHost::Relations => Content::Relations(view::relations(guild)),
+            GuildHost::Relations => Content::Relations(view::RelationsView {
+                request: self.alliance.held().map(relation_dialogs::request_line),
+                ..view::relations(guild)
+            }),
             GuildHost::Footer => Content::Footer(view::footer(guild, ui)),
             GuildHost::Toast => Content::Toast(view::toast(ui)?),
             GuildHost::Invite => return None,
@@ -862,6 +898,7 @@ impl GuildFields<'_, '_> {
 pub struct GuildActions<'w, 's> {
     context: GuildMutationContext<'w>,
     pending: ResMut<'w, PendingGuildInvite>,
+    alliance: ResMut<'w, relation_dialogs::PendingAllianceInvite>,
     confirmation: ResMut<'w, relation_dialogs::PendingRelationConfirmation>,
     emblem: ResMut<'w, emblem::GuildEmblemPreview>,
     chat: Option<ResMut<'w, ChatUi>>,
@@ -921,6 +958,7 @@ impl GuildActions<'_, '_> {
             GuildAction::SavePosition(index) => self.save_position(index),
             GuildAction::SkillUp(skill_id) => self.skill_up(skill_id),
             GuildAction::ProposeAlliance => self.propose_alliance(),
+            GuildAction::ReviewAlliance => self.alliance.ask_again(),
             GuildAction::DeclareAntagonist => self.declare_antagonist(),
             GuildAction::BreakAlliance(guild_id) => self.break_alliance(guild_id),
             GuildAction::RemoveAntagonist(guild_id) => self.remove_antagonist(guild_id),

@@ -60,6 +60,10 @@ impl SystemDialogRoot {
         }
     }
 
+    pub(crate) fn kind(&self) -> SystemDialogKind {
+        self.kind
+    }
+
     /// Whether this root belongs to one exact dialog-producing operation.
     pub fn matches(&self, kind: SystemDialogKind, correlation: Option<u64>) -> bool {
         self.kind == kind && self.correlation == correlation

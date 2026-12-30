@@ -4,13 +4,15 @@
 //! [`PartyActionResulted`] and [`PartyDisbanded`] are UI-only concerns (the roster
 //! itself is driven solely by `PartyInfoReceived`/`PartyDisbanded` in `game-engine`'s
 //! `PartyState`), so this module owns their entire rendering: a per-`PartyErrorKind`
-//! failure table, a per-action success table, and a disband line.
+//! failure table, a per-action success table, lines naming an invited character, and a
+//! disband line.
 
 use bevy::prelude::*;
 use net_contract::dto::PartyErrorKind;
 use net_contract::events::{PartyActionResulted, PartyDisbanded};
 
 use crate::widgets::chat_box::{ChatHistory, append_colored_line};
+use crate::widgets::party::PendingPartyInvite;
 
 /// A distinct, human-readable line for every `PartyErrorKind`. `None` shouldn't occur
 /// on a `success:false` result, but still gets a generic fallback rather than a panic.
@@ -27,21 +29,57 @@ pub fn party_error_text(error: PartyErrorKind) -> &'static str {
         PartyErrorKind::NotMember => "That player is not in your party.",
         PartyErrorKind::NotSameMap => "That player must be on the same map.",
         PartyErrorKind::BasicSkillRequired => "You need a higher Basic Skill level to do that.",
+        PartyErrorKind::InviteDeclined => "Party invitation was declined.",
         PartyErrorKind::Unknown => "Party action failed due to an unknown error.",
     }
 }
 
 /// A confirming line for a successful `PartyActionResulted`, keyed by aesir's exact
-/// `action` string (`party_handler.ex`: `create`, `invite`, `invite_response`,
-/// `leave`). An unrecognized action still gets a generic confirmation.
+/// `action` string (`party_handler.ex`: `create`, `invite`, `invite_result`,
+/// `invite_response`, `leave`). An unrecognized action still gets a generic confirmation.
 pub fn party_success_text(action: &str) -> String {
     match action {
         "create" => "Party created.".to_string(),
         "invite" => "Invite sent.".to_string(),
+        "invite_result" => "Party invitation was accepted.".to_string(),
         "invite_response" => "You joined the party.".to_string(),
         "leave" => "You left the party.".to_string(),
         _ => "Party action succeeded.".to_string(),
     }
+}
+
+/// The line for `event`, naming the invited character where the server does. Its reply
+/// to an answered invite is the same either way, so `declined` tells what was answered.
+fn result_text(event: &PartyActionResulted, declined: bool) -> String {
+    if declined && event.success && event.action == "invite_response" {
+        return "You declined the party invitation.".to_string();
+    }
+    let name = &event.target_name;
+    let named = match (event.action.as_str(), event.success, event.error) {
+        _ if name.is_empty() => None,
+        ("invite", true, _) => Some(format!("Invite sent to {name}.")),
+        ("invite_result", true, _) => Some(format!("{name} accepted your party invitation.")),
+        (_, false, PartyErrorKind::InviteDeclined) => {
+            Some(format!("{name} declined your party invitation."))
+        }
+        (_, false, PartyErrorKind::AlreadyInParty) => Some(format!(
+            "{name} is in a party or has an invitation to answer."
+        )),
+        (_, false, PartyErrorKind::PartyFull) => {
+            Some(format!("{name} cannot join: the party is full."))
+        }
+        (_, false, PartyErrorKind::SameAccount) => Some(format!(
+            "{name} cannot join: a character of the same account is in the party."
+        )),
+        _ => None,
+    };
+    named.unwrap_or_else(|| {
+        if event.success {
+            party_success_text(&event.action)
+        } else {
+            party_error_text(event.error).to_string()
+        }
+    })
 }
 
 /// The disband line: the reason in parentheses when the server supplied one.
@@ -58,6 +96,7 @@ fn disband_text(reason: &str) -> String {
 pub(crate) fn ingest_party_feedback(
     mut results: MessageReader<PartyActionResulted>,
     mut disbanded: MessageReader<PartyDisbanded>,
+    invite: Res<PendingPartyInvite>,
     container: Query<Entity, With<ChatHistory>>,
     asset_server: Res<AssetServer>,
     mut commands: Commands,
@@ -71,18 +110,18 @@ pub(crate) fn ingest_party_feedback(
     let font = asset_server.load(lifthrasir_ui::theme::FONT_BODY);
 
     for event in results.read() {
-        let (text, color) = if event.success {
-            (
-                party_success_text(&event.action),
-                lifthrasir_ui::theme::EMERALD,
-            )
+        let color = if event.success {
+            lifthrasir_ui::theme::EMERALD
         } else {
-            (
-                party_error_text(event.error).to_string(),
-                lifthrasir_ui::theme::BAD,
-            )
+            lifthrasir_ui::theme::BAD
         };
-        append_colored_line(&mut commands, container, &text, color, font.clone());
+        append_colored_line(
+            &mut commands,
+            container,
+            &result_text(event, invite.declined()),
+            color,
+            font.clone(),
+        );
     }
 
     for event in disbanded.read() {
@@ -155,6 +194,7 @@ mod tests {
         app.init_asset::<Font>();
         app.add_message::<PartyActionResulted>();
         app.add_message::<PartyDisbanded>();
+        app.init_resource::<PendingPartyInvite>();
         app.world_mut().spawn(ChatHistory);
         app.add_systems(Update, ingest_party_feedback);
         app
@@ -177,6 +217,7 @@ mod tests {
                 action: "create".into(),
                 success: false,
                 error,
+                target_name: String::new(),
             });
             app.update();
 
@@ -191,6 +232,59 @@ mod tests {
     }
 
     #[test]
+    fn invite_results_name_the_invited_character() {
+        use PartyErrorKind::*;
+        for (action, error, expected) in [
+            ("invite", None, "Invite sent to Odin."),
+            (
+                "invite_result",
+                None,
+                "Odin accepted your party invitation.",
+            ),
+            (
+                "invite_result",
+                InviteDeclined,
+                "Odin declined your party invitation.",
+            ),
+            (
+                "invite_result",
+                PartyFull,
+                "Odin cannot join: the party is full.",
+            ),
+            (
+                "invite_result",
+                SameAccount,
+                "Odin cannot join: a character of the same account is in the party.",
+            ),
+            (
+                "invite",
+                AlreadyInParty,
+                "Odin is in a party or has an invitation to answer.",
+            ),
+        ] {
+            let mut app = ingest_app();
+            let success = error == None;
+            app.world_mut().write_message(PartyActionResulted {
+                action: action.into(),
+                success,
+                error,
+                target_name: "Odin".into(),
+            });
+            app.update();
+
+            let mut lines = app.world_mut().query::<(&Text, &TextColor)>();
+            let (text, color) = lines.single(app.world()).unwrap();
+            assert_eq!(text.0, expected);
+            let tone = if success {
+                lifthrasir_ui::theme::EMERALD
+            } else {
+                lifthrasir_ui::theme::BAD
+            };
+            assert_eq!(color.0, tone, "{expected}");
+        }
+    }
+
+    #[test]
     fn ingest_appends_a_line_per_event() {
         let mut app = ingest_app();
         app.world_mut()
@@ -199,6 +293,7 @@ mod tests {
                 action: "create".to_string(),
                 success: true,
                 error: PartyErrorKind::None,
+                target_name: String::new(),
             });
         app.world_mut()
             .resource_mut::<Messages<PartyActionResulted>>()
@@ -206,6 +301,7 @@ mod tests {
                 action: "invite".to_string(),
                 success: false,
                 error: PartyErrorKind::NotLeader,
+                target_name: String::new(),
             });
         app.world_mut()
             .resource_mut::<Messages<PartyDisbanded>>()

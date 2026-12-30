@@ -1,9 +1,9 @@
-//! The guild invitation: who invites, the guild they invite to, and thirty seconds to
-//! answer, after the `Guild Invitation` artboard.
+//! The guild invitation: who invites and the guild they invite to, after the
+//! `Guild Invitation` artboard.
 //!
 //! An inbound invitation is projected once into [`PendingGuildInvite`];
 //! `rebuild_guild_ui` shows the dialog for as long as it is pending. Join Guild,
-//! Decline and the 30 s expiry all end it. An accepted one turns into the welcome
+//! Decline and leaving the map all end it. An accepted one turns into the welcome
 //! once the guild's snapshot arrives. The dialog does not block the game behind it.
 
 use bevy::prelude::*;
@@ -21,15 +21,9 @@ use net_contract::state::ZoneSessionGeneration;
 
 use super::view::{self, InviteView, WelcomeView};
 use super::{GuildAction, GuildHost, GuildUiSession, on_guild_button, scene};
-use crate::screens::shared::{
-    InviteClockNode, about_line, colored_lines, disabled_checkbox, invite_clock, overline,
-    tick_invite_clock, wide_button,
-};
+use crate::screens::shared::{about_line, colored_lines, disabled_checkbox, overline, wide_button};
 use crate::widgets::system_dialog;
 
-/// The server drops the invitation after this; the client mirrors it so a dead
-/// invitation never lingers.
-const INVITE_TTL_SECS: f32 = 30.0;
 /// Under the death and system dialogs, so a disconnect notice stays on top.
 const DIALOG_Z: i32 = i32::MAX - 4;
 
@@ -46,7 +40,6 @@ pub struct PendingGuildInvite {
     /// `0` while nothing is pending.
     pub guild_id: u32,
     view: Option<InviteView>,
-    timer: Timer,
     /// The guild whose invitation was accepted, until the welcome is dismissed.
     joined: u32,
 }
@@ -69,7 +62,6 @@ impl PendingGuildInvite {
         *self = Self {
             guild_id,
             view: Some(view),
-            timer: Timer::from_seconds(INVITE_TTL_SECS, TimerMode::Once),
             joined: 0,
         };
     }
@@ -86,10 +78,6 @@ impl PendingGuildInvite {
         *self = Self::default();
     }
 }
-
-/// Marks the guild invitation's countdown, apart from any other invitation on screen.
-#[derive(Component, Default, Clone)]
-pub struct GuildClock;
 
 /// Records the latest invitation of this session. The server keeps one live
 /// invitation per player, so a newer one replaces whatever was pending.
@@ -114,30 +102,6 @@ pub(super) fn receive_invite(
         .last();
     if let Some(invite) = newest {
         pending.set(invite.guild_id, view::invite(invite, jobs.as_deref()));
-    }
-}
-
-/// Drops the invitation once its time is up.
-pub(super) fn expire_pending_invite(time: Res<Time>, mut pending: ResMut<PendingGuildInvite>) {
-    if !pending.is_pending() {
-        return;
-    }
-    if pending.timer.tick(time.delta()).just_finished() {
-        pending.clear();
-    }
-}
-
-pub(super) fn clear_pending_invite(mut pending: ResMut<PendingGuildInvite>) {
-    pending.clear();
-}
-
-/// Drains the countdown bar and counts the seconds down beside it.
-pub(super) fn sync_invite_clock(
-    pending: Res<PendingGuildInvite>,
-    mut clocks: Query<InviteClockNode, With<GuildClock>>,
-) {
-    if pending.is_pending() {
-        tick_invite_clock(&pending.timer, &mut clocks);
     }
 }
 
@@ -252,8 +216,6 @@ pub(super) fn dialog(view: InviteView) -> impl Scene {
                 @term("Allies", view.allies, ro_dark::FROST)
                 --
                 @term("Antagonists", view.antagonists, ro_dark::STATUS_FULL)
-                --
-                @invite_clock::<GuildClock>()
                 --
                 @strangers()
                 --

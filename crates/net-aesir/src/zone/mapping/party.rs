@@ -58,6 +58,7 @@ pub fn party_action_result(r: net::PartyActionResult) -> PartyActionResulted {
         action: r.action,
         success: r.success,
         error: party_error(r.error),
+        target_name: r.target_name,
     }
 }
 
@@ -81,6 +82,7 @@ fn party_error(v: i32) -> PartyErrorKind {
         Ok(net::PartyError::NotMember) => PartyErrorKind::NotMember,
         Ok(net::PartyError::NotSameMap) => PartyErrorKind::NotSameMap,
         Ok(net::PartyError::BasicSkillRequired) => PartyErrorKind::BasicSkillRequired,
+        Ok(net::PartyError::InviteDeclined) => PartyErrorKind::InviteDeclined,
         Err(_) => PartyErrorKind::Unknown,
     }
 }

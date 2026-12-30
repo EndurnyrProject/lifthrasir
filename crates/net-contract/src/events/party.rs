@@ -38,13 +38,16 @@ pub struct PartyInviteNotified {
     pub members: Vec<PartyMemberInfo>,
 }
 
-/// Result of an outbound party action (create, invite, respond, leave).
+/// Result of an outbound party action (create, invite, respond, leave), or the invited
+/// character's later answer (`invite_result`).
 #[derive(Message, Debug, Clone)]
 #[auto_add_message(plugin = crate::NetContractPlugin)]
 pub struct PartyActionResulted {
     pub action: String,
     pub success: bool,
     pub error: PartyErrorKind,
+    /// The invited character on `invite` and `invite_result`; empty when unknown.
+    pub target_name: String,
 }
 
 /// The local player's party was disbanded.

@@ -63,18 +63,10 @@ pub fn dispatch_party_slash(
                 });
             }
             PartySlash::Accept if pending.is_pending() => {
-                respond.write(PartyInviteResponded {
-                    party_id: pending.party_id,
-                    accept: true,
-                });
-                pending.clear();
+                respond.write(pending.answer(true));
             }
             PartySlash::Decline if pending.is_pending() => {
-                respond.write(PartyInviteResponded {
-                    party_id: pending.party_id,
-                    accept: false,
-                });
-                pending.clear();
+                respond.write(pending.answer(false));
             }
             PartySlash::Accept | PartySlash::Decline => {}
         }

@@ -32,6 +32,7 @@ pub enum PartyErrorKind {
     NotMember,
     NotSameMap,
     BasicSkillRequired,
+    InviteDeclined,
     /// The adapter did not recognize the server's error code.
     Unknown,
 }

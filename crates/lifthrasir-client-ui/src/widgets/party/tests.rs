@@ -1,8 +1,18 @@
+use std::time::Duration;
+
 use bevy::ecs::system::RunSystemOnce;
+use bevy::input_focus::InputFocus;
 use bevy::scene::ScenePlugin;
-use net_contract::dto::PartyMemberInfo;
+use bevy::state::app::StatesPlugin;
+use bevy::time::TimeUpdateStrategy;
+use lifthrasir_client::domain::guild::GuildState;
+use lifthrasir_client::domain::input::UiFocus;
+use net_contract::NetContractPlugin;
+use net_contract::dto::{PartyErrorKind, PartyMemberInfo};
+use net_contract::events::{MapChangeRequested, PartyActionResulted, PartyInviteNotified};
 
 use super::*;
+use crate::widgets::chat_box::ChatHistory;
 
 const ME: u32 = 1;
 
@@ -355,6 +365,133 @@ fn answering_an_invite_responds_once_and_clears_it() {
     assert_eq!(responses.len(), 1);
     assert_eq!((responses[0].party_id, responses[0].accept), (42, true));
     assert!(!app.world().resource::<PendingPartyInvite>().is_pending());
+}
+
+/// The party UI as the client runs it, in game.
+fn plugin_app() -> App {
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        AssetPlugin::default(),
+        StatesPlugin,
+        ScenePlugin,
+    ));
+    app.init_asset::<Image>()
+        .init_asset::<Font>()
+        .init_state::<GameState>()
+        .init_resource::<PartyState>()
+        .init_resource::<EntityRegistry>()
+        .init_resource::<GuildState>()
+        .init_resource::<TradeSession>()
+        .init_resource::<VendingState>()
+        .init_resource::<InputFocus>()
+        .init_resource::<UiFocus>()
+        .add_plugins((NetContractPlugin, PartyPlugin))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            100,
+        )));
+    enter(&mut app, GameState::InGame);
+    app
+}
+
+fn enter(app: &mut App, state: GameState) {
+    app.world_mut()
+        .resource_mut::<NextState<GameState>>()
+        .set(state);
+    app.update();
+}
+
+fn receive_invite(app: &mut App, party_id: u32) {
+    app.world_mut().write_message(PartyInviteNotified {
+        party_id,
+        ..default()
+    });
+    app.update();
+}
+
+#[test]
+fn an_invite_waits_for_an_answer_until_the_player_leaves_the_map() {
+    let mut app = plugin_app();
+    receive_invite(&mut app, 42);
+    let wait = Duration::from_secs(31);
+    app.world_mut()
+        .resource_mut::<Time<Virtual>>()
+        .set_max_delta(wait);
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(wait));
+    app.update();
+    let pending = |app: &App| app.world().resource::<PendingPartyInvite>().party_id;
+    assert_eq!(pending(&app), 42);
+
+    enter(&mut app, GameState::Loading);
+    assert_eq!(pending(&app), 0, "the server turned it down on the warp");
+}
+
+#[test]
+fn an_invite_received_while_a_map_loads_is_asked_once_in_game() {
+    let mut app = plugin_app();
+    let pending = |app: &App| app.world().resource::<PendingPartyInvite>().party_id;
+    enter(&mut app, GameState::Loading);
+    receive_invite(&mut app, 42);
+    app.update();
+    app.update();
+    enter(&mut app, GameState::InGame);
+    assert_eq!(pending(&app), 42);
+
+    enter(&mut app, GameState::Loading);
+    receive_invite(&mut app, 43);
+    enter(&mut app, GameState::CharacterSelection);
+    enter(&mut app, GameState::InGame);
+    assert_eq!(pending(&app), 0, "the session it belonged to is over");
+}
+
+#[test]
+fn an_invite_that_arrives_with_a_warp_is_asked_on_the_new_map() {
+    let mut app = plugin_app();
+    let pending = |app: &App| app.world().resource::<PendingPartyInvite>().party_id;
+    let warp = || MapChangeRequested {
+        map_name: "geffen".into(),
+        x: 1,
+        y: 1,
+    };
+    receive_invite(&mut app, 42);
+    app.world_mut().write_message(warp());
+    receive_invite(&mut app, 43);
+    enter(&mut app, GameState::Loading);
+    assert_eq!(pending(&app), 43);
+
+    app.world_mut().write_message(warp());
+    app.update();
+    assert_eq!(pending(&app), 43, "a warp during a load turns nothing down");
+
+    enter(&mut app, GameState::InGame);
+    app.world_mut().write_message(warp());
+    app.update();
+    enter(&mut app, GameState::Loading);
+    assert_eq!(pending(&app), 0);
+}
+
+#[test]
+fn the_answer_to_an_invite_is_confirmed_as_given() {
+    let mut app = plugin_app();
+    app.init_resource::<TargetingMode>()
+        .add_message::<SkillCastResolved>();
+    app.world_mut().spawn(ChatHistory);
+    for (accept, confirmation) in [
+        (false, "You declined the party invitation."),
+        (true, "You joined the party."),
+    ] {
+        assert!(!has_text(&mut app, confirmation));
+        receive_invite(&mut app, 42);
+        press(&mut app, PartyAction::AnswerInvite(accept));
+        app.world_mut().write_message(PartyActionResulted {
+            action: "invite_response".into(),
+            success: true,
+            error: PartyErrorKind::None,
+            target_name: String::new(),
+        });
+        app.update();
+        assert!(has_text(&mut app, confirmation), "{confirmation}");
+    }
 }
 
 #[test]

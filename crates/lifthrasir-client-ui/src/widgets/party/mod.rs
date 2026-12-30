@@ -28,6 +28,7 @@ use net_contract::commands::{
     PartyCreateRequested, PartyInviteRequested, PartyInviteResponded, PartyKickRequested,
     PartyLeaderRequested, PartyLeaveRequested, PartyOptionsRequested, RequestTrade,
 };
+use net_contract::events::MapChangeRequested;
 use net_contract::state::ZoneSession;
 
 pub mod feedback;
@@ -129,16 +130,29 @@ impl Plugin for PartyPlugin {
             (
                 party_visibility,
                 slash::dispatch_party_slash,
-                invite_dialog::receive_invite,
-                invite_dialog::expire_pending_invite,
                 rebuild_party_ui,
                 sync_readouts,
-                invite_dialog::sync_invite_clock,
                 light_search_focus::<PartyNameField>,
                 feedback::ingest_party_feedback,
             )
                 .chain()
                 .run_if(in_state(GameState::InGame)),
+        );
+        // Ungated: the server keeps an invite sent during a map load waiting. After the
+        // adapters drain in `Update`, so a warp and an invite of one frame are seen together.
+        app.add_systems(
+            PostUpdate,
+            (
+                invite_dialog::leave_map.run_if(on_message::<MapChangeRequested>),
+                invite_dialog::receive_invite,
+            )
+                .chain(),
+        );
+        app.add_systems(OnEnter(GameState::InGame), invite_dialog::enter_map);
+        app.add_systems(OnExit(GameState::InGame), invite_dialog::leave_map);
+        app.add_systems(
+            OnEnter(GameState::CharacterSelection),
+            invite_dialog::clear_pending_invite,
         );
     }
 }
@@ -431,11 +445,7 @@ impl PartyActions<'_, '_> {
                 if !self.pending.is_pending() {
                     return;
                 }
-                self.out.respond.write(PartyInviteResponded {
-                    party_id: self.pending.party_id,
-                    accept,
-                });
-                self.pending.clear();
+                self.out.respond.write(self.pending.answer(accept));
             }
         }
     }

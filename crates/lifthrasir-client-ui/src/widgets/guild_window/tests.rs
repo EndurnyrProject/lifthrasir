@@ -3,13 +3,18 @@ use bevy::scene::ScenePlugin;
 use bevy::state::app::StatesPlugin;
 use bevy::time::TimeUpdateStrategy;
 use lifthrasir_client::domain::guild::GuildPlugin;
+use lifthrasir_client::presentation::ui::events::{ShowSystemDialog, SystemDialogChoice};
+use net_contract::NetContractPlugin;
+use net_contract::commands::GuildAllianceResponded;
 use net_contract::dto::{
-    GuildActionResult, GuildActivityInfo, GuildActivityKind, GuildErrorKind, GuildInfo,
-    GuildInviteInfo, GuildMemberInfo, GuildRelationInfo, GuildSkillInfo,
+    GuildActionResult, GuildActivityInfo, GuildActivityKind, GuildAllianceInviteInfo,
+    GuildErrorKind, GuildInfo, GuildInviteInfo, GuildMemberInfo, GuildRelationInfo, GuildSkillInfo,
 };
-use net_contract::events::{GuildIngress, GuildIngressPayload};
+use net_contract::events::{GuildIngress, GuildIngressPayload, MapChangeRequested};
 
 use super::*;
+use crate::widgets::chat_box::ChatHistory;
+use crate::widgets::system_dialog::SystemDialogRoot;
 
 const ASTRID: u32 = 1;
 const ME: u32 = 2;
@@ -144,6 +149,7 @@ fn app_as(me: u32) -> App {
         .init_resource::<GuildUiSession>()
         .init_resource::<PendingGuildInvite>()
         .init_resource::<emblem::GuildEmblemPreview>()
+        .init_resource::<relation_dialogs::PendingAllianceInvite>()
         .init_resource::<relation_dialogs::PendingRelationConfirmation>()
         .add_message::<GuildInviteRequested>()
         .add_message::<GuildInviteResponded>()
@@ -166,7 +172,6 @@ fn app_as(me: u32) -> App {
                 reset_guild_ui_guild,
                 feedback::apply_guild_results,
                 invite_dialog::receive_invite,
-                invite_dialog::expire_pending_invite,
                 sync_membership_mode,
                 expire_feedback,
                 rebuild_guild_ui,
@@ -977,7 +982,7 @@ fn an_accepted_invitation_becomes_the_welcome() {
 }
 
 #[test]
-fn a_declined_or_expired_invitation_goes_away() {
+fn an_invitation_goes_away_once_declined_and_never_by_itself() {
     let mut app = app_as(ME);
     ingress(&mut app, GuildIngressPayload::InviteNotified(invitation()));
     press(&mut app, GuildAction::AnswerInvite(false));
@@ -993,7 +998,8 @@ fn a_declined_or_expired_invitation_goes_away() {
 
     ingress(&mut app, GuildIngressPayload::InviteNotified(invitation()));
     pass(&mut app, Duration::from_secs(31));
-    assert!(!app.world().resource::<PendingGuildInvite>().is_pending());
+    assert!(app.world().resource::<PendingGuildInvite>().is_pending());
+    press(&mut app, GuildAction::AnswerInvite(false));
 
     app.world_mut().write_message(GuildIngress {
         generation: ZoneSessionGeneration(8),
@@ -1003,6 +1009,254 @@ fn a_declined_or_expired_invitation_goes_away() {
     assert!(
         !app.world().resource::<PendingGuildInvite>().is_pending(),
         "an earlier session's invitation"
+    );
+}
+
+/// The guild UI as the client runs it, with [`ASTRID`], the master, in game.
+fn plugin_app() -> App {
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        AssetPlugin::default(),
+        StatesPlugin,
+        ScenePlugin,
+    ));
+    app.init_asset::<Image>()
+        .init_asset::<Font>()
+        .init_state::<GameState>()
+        .init_resource::<InputFocus>()
+        .init_resource::<UiFocus>()
+        .insert_resource(GENERATION)
+        .insert_resource(ZoneSession {
+            char_id: ASTRID,
+            ..default()
+        })
+        .add_message::<ShowSystemDialog>()
+        .add_message::<SystemDialogChoice>()
+        .add_plugins((NetContractPlugin, GuildPlugin, GuildWindowPlugin))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            100,
+        )));
+    enter(&mut app, GameState::InGame);
+    ingress(&mut app, GuildIngressPayload::Info(wardens()));
+    app
+}
+
+fn enter(app: &mut App, state: GameState) {
+    app.world_mut()
+        .resource_mut::<NextState<GameState>>()
+        .set(state);
+    app.update();
+}
+
+#[test]
+fn invitations_received_while_a_warp_loads_are_asked_once_in_game() {
+    let mut app = plugin_app();
+    app.insert_resource(Warping);
+    enter(&mut app, GameState::Loading);
+    ingress(&mut app, GuildIngressPayload::InviteNotified(invitation()));
+    ingress(
+        &mut app,
+        GuildIngressPayload::AllianceRequestNotified(GuildAllianceInviteInfo {
+            guild_id: 8,
+            guild_name: "Ravens".into(),
+            requester_name: "Hrafn".into(),
+        }),
+    );
+    app.update();
+    app.update();
+    let asked = |app: &App| {
+        (
+            app.world().resource::<PendingGuildInvite>().is_pending(),
+            app.world()
+                .resource::<relation_dialogs::PendingAllianceInvite>()
+                .is_pending(),
+        )
+    };
+    assert!(sent::<ShowSystemDialog>(&app).is_empty(), "still loading");
+    enter(&mut app, GameState::InGame);
+    assert_eq!(asked(&app), (true, true));
+    assert_eq!(sent::<ShowSystemDialog>(&app).len(), 1);
+
+    enter(&mut app, GameState::Loading);
+    assert_eq!(asked(&app), (false, false), "turned down by the next warp");
+}
+
+fn ravens() -> GuildIngressPayload {
+    GuildIngressPayload::AllianceRequestNotified(GuildAllianceInviteInfo {
+        guild_id: 8,
+        guild_name: "Ravens".into(),
+        requester_name: "Hrafn".into(),
+    })
+}
+
+fn warp(app: &mut App) {
+    app.world_mut().write_message(MapChangeRequested {
+        map_name: "geffen".into(),
+        x: 1,
+        y: 1,
+    });
+}
+
+/// The alliance dialog asked for last, dropping those asked for before.
+fn asked_alliance(app: &mut App) -> Option<ShowSystemDialog> {
+    app.world_mut()
+        .resource_mut::<Messages<ShowSystemDialog>>()
+        .drain()
+        .last()
+}
+
+fn choose(app: &mut App, dialog: &ShowSystemDialog, primary: bool) {
+    app.world_mut().write_message(SystemDialogChoice {
+        primary,
+        kind: dialog.kind,
+        correlation: dialog.correlation,
+    });
+    app.update();
+}
+
+#[test]
+fn a_failed_alliance_answer_leaves_the_request_in_the_guild_window() {
+    let mut app = plugin_app();
+    let root = app.world_mut().spawn(ChatHistory).id();
+    spawn_guild_window(&mut app.world_mut().commands(), root);
+    app.world_mut().flush();
+    set_window(&mut app, Visibility::Visible);
+    press_and_settle(&mut app, GuildAction::Tab(GuildTab::Relations));
+
+    ingress(&mut app, ravens());
+    for (accept, error) in [
+        (true, GuildErrorKind::AllyLimit),
+        (false, GuildErrorKind::TargetOffline),
+        (true, GuildErrorKind::NotMember),
+    ] {
+        let dialog = asked_alliance(&mut app).expect("the request is asked");
+        assert!(!button(&mut app, GuildAction::ReviewAlliance));
+        choose(&mut app, &dialog, accept);
+        assert_eq!(
+            sent::<GuildAllianceResponded>(&app).last().unwrap().accept,
+            accept
+        );
+        asked_alliance(&mut app);
+
+        answer(&mut app, "alliance_response", error);
+        app.update();
+        assert!(ui(&app).pending.is_none());
+        assert!(
+            asked_alliance(&mut app).is_none(),
+            "the dialog would cover the window that frees an ally slot"
+        );
+        assert!(has_text(
+            &mut app,
+            &format!(
+                "{}. The alliance request still waits in the guild window, under Relations.",
+                feedback::guild_action_error_text("alliance_response", error)
+            )
+        ));
+        assert!(button(&mut app, GuildAction::ReviewAlliance));
+        press_and_settle(&mut app, GuildAction::ReviewAlliance);
+    }
+
+    let dialog = asked_alliance(&mut app).unwrap();
+    choose(&mut app, &dialog, false);
+    asked_alliance(&mut app);
+    answer(&mut app, "alliance_response", GuildErrorKind::None);
+    press_and_settle(&mut app, GuildAction::ReviewAlliance);
+    assert!(asked_alliance(&mut app).is_none(), "the answer spent it");
+
+    ingress(&mut app, ravens());
+    let dialog = asked_alliance(&mut app).unwrap();
+    choose(&mut app, &dialog, true);
+    asked_alliance(&mut app);
+    answer(&mut app, "alliance_response", GuildErrorKind::AlreadyAllied);
+    press_and_settle(&mut app, GuildAction::ReviewAlliance);
+    assert!(asked_alliance(&mut app).is_none(), "so does an alliance");
+
+    ingress(&mut app, ravens());
+    let dialog = asked_alliance(&mut app).unwrap();
+    choose(&mut app, &dialog, true);
+    answer(&mut app, "alliance_response", GuildErrorKind::NotMember);
+    asked_alliance(&mut app);
+    ingress(&mut app, ravens());
+    assert!(
+        asked_alliance(&mut app).is_some(),
+        "the server holds one request, so a new one replaces it"
+    );
+}
+
+#[test]
+fn requests_that_arrive_with_a_warp_are_asked_on_the_new_map() {
+    let mut app = plugin_app();
+    let asked = |app: &App| {
+        (
+            app.world().resource::<PendingGuildInvite>().is_pending(),
+            app.world()
+                .resource::<relation_dialogs::PendingAllianceInvite>()
+                .is_pending(),
+        )
+    };
+    warp(&mut app);
+    app.insert_resource(Warping);
+    app.world_mut().write_message(GuildIngress {
+        generation: GENERATION,
+        payload: GuildIngressPayload::InviteNotified(invitation()),
+    });
+    ingress(&mut app, ravens());
+    assert!(asked_alliance(&mut app).is_none(), "the map is being left");
+    enter(&mut app, GameState::Loading);
+    warp(&mut app);
+    app.update();
+    assert_eq!(
+        asked(&app),
+        (true, true),
+        "a warp during a load turns nothing down"
+    );
+    assert!(asked_alliance(&mut app).is_none(), "still loading");
+
+    enter(&mut app, GameState::InGame);
+    assert!(asked_alliance(&mut app).is_some());
+    warp(&mut app);
+    app.update();
+    enter(&mut app, GameState::Loading);
+    assert_eq!(asked(&app), (false, false));
+}
+
+#[test]
+fn a_request_the_server_keeps_over_a_warp_outlives_it() {
+    let mut app = plugin_app();
+    ingress(&mut app, ravens());
+    let dialog = asked_alliance(&mut app).unwrap();
+    app.world_mut()
+        .spawn(SystemDialogRoot::new(None, dialog.kind, dialog.correlation));
+
+    warp(&mut app);
+    app.insert_resource(Warping);
+    answer(&mut app, "alliance_response", GuildErrorKind::TargetOffline);
+    enter(&mut app, GameState::Loading);
+    assert_eq!(
+        app.world_mut()
+            .query::<&SystemDialogRoot>()
+            .iter(app.world())
+            .count(),
+        0,
+        "its dialog closes with the map"
+    );
+    enter(&mut app, GameState::InGame);
+    asked_alliance(&mut app);
+    press_and_settle(&mut app, GuildAction::ReviewAlliance);
+    let dialog = asked_alliance(&mut app).unwrap();
+    choose(&mut app, &dialog, true);
+    answer(&mut app, "alliance_response", GuildErrorKind::TargetOffline);
+
+    warp(&mut app);
+    app.update();
+    enter(&mut app, GameState::Loading);
+    enter(&mut app, GameState::InGame);
+    asked_alliance(&mut app);
+    press_and_settle(&mut app, GuildAction::ReviewAlliance);
+    assert!(
+        asked_alliance(&mut app).is_none(),
+        "the next warp turned it down"
     );
 }
 

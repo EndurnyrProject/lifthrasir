@@ -204,6 +204,7 @@ pub enum GuildErrorKind {
     SiegeActive,
     RequestPending,
     AllianceDeclined,
+    InviteDeclined,
     Unknown(i32),
 }
 

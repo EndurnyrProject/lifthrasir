@@ -5,7 +5,14 @@ use net_contract::events::{GuildIngress, GuildIngressPayload};
 use net_contract::state::ZoneSessionGeneration;
 
 use crate::widgets::chat_box::{ChatHistory, append_colored_line};
+use crate::widgets::guild_window::relation_dialogs::keeps_request;
 use crate::widgets::guild_window::{GuildUi, GuildUiSession, emblem};
+
+/// The action of an answer to an earlier invitation or alliance request. It comes
+/// unasked, so it belongs in chat and not in the window's pending action slot.
+fn is_late_answer(action: &str) -> bool {
+    matches!(action, "invite_result" | "alliance_result")
+}
 
 pub(super) fn apply_guild_results(
     mut ingress: MessageReader<GuildIngress>,
@@ -23,10 +30,7 @@ pub(super) fn apply_guild_results(
         let GuildIngressPayload::ActionResult(result) = &event.payload else {
             continue;
         };
-        if result.action == "alliance_request"
-            && !result.success
-            && result.error == GuildErrorKind::AllianceDeclined
-        {
+        if is_late_answer(&result.action) {
             continue;
         }
         let matches = ui.pending.as_ref().is_some_and(|pending| {
@@ -66,6 +70,7 @@ pub(super) fn guild_success_text(action: &str) -> &'static str {
     match action {
         "create" => "Guild created",
         "invite" => "Invitation sent",
+        "invite_result" => "Guild invitation was accepted",
         "position_edit" => "Position saved",
         "member_position" => "Position assigned",
         "notice_edit" => "Notice saved",
@@ -74,6 +79,7 @@ pub(super) fn guild_success_text(action: &str) -> &'static str {
         "expel" => "Member expelled",
         "skill_up" => "Guild skill upgraded",
         "alliance_request" => "Alliance request sent",
+        "alliance_result" => "Alliance request was accepted",
         "alliance_response" => "Alliance response sent",
         "alliance_break" => "Alliance broken",
         "antagonist" => "Antagonist declared",
@@ -107,6 +113,7 @@ pub(super) fn guild_error_text(error: GuildErrorKind) -> &'static str {
         GuildErrorKind::SiegeActive => "Guild relations cannot change during a siege",
         GuildErrorKind::RequestPending => "An alliance request is already pending",
         GuildErrorKind::AllianceDeclined => "Alliance request was declined",
+        GuildErrorKind::InviteDeclined => "Guild invitation was declined",
         GuildErrorKind::Unknown(value) => {
             warn!(value, "unknown guild operation error");
             "Guild operation failed"
@@ -117,6 +124,9 @@ pub(super) fn guild_error_text(error: GuildErrorKind) -> &'static str {
 pub(super) fn guild_action_error_text(action: &str, error: GuildErrorKind) -> &'static str {
     match (action, error) {
         (_, GuildErrorKind::None) => "Guild action failed",
+        ("invite", GuildErrorKind::AlreadyInGuild) => {
+            "Character is in a guild or has an invitation to answer"
+        }
         ("skill_up" | "alliance_response", GuildErrorKind::NoPermission) => {
             "Only the guild master can do that"
         }
@@ -165,26 +175,30 @@ pub(super) fn ingest_guild_announcements(
             continue;
         }
         match &event.payload {
-            GuildIngressPayload::ActionResult(result) if result.action == "create" => {
+            GuildIngressPayload::ActionResult(result)
+                if result.action == "create" || is_late_answer(&result.action) =>
+            {
                 let (text, color) = if result.success {
-                    (guild_success_text("create"), lifthrasir_ui::theme::GOLD)
+                    (
+                        guild_success_text(&result.action),
+                        lifthrasir_ui::theme::GOLD,
+                    )
                 } else {
                     (
-                        guild_action_error_text("create", result.error),
+                        guild_action_error_text(&result.action, result.error),
                         lifthrasir_ui::theme::BAD,
                     )
                 };
                 append_colored_line(&mut commands, container, text, color, font.clone());
             }
-            GuildIngressPayload::ActionResult(result)
-                if result.action == "alliance_request"
-                    && !result.success
-                    && result.error == GuildErrorKind::AllianceDeclined =>
-            {
+            GuildIngressPayload::ActionResult(result) if keeps_request(result) => {
+                let error = guild_action_error_text(&result.action, result.error);
                 append_colored_line(
                     &mut commands,
                     container,
-                    "Alliance request declined or expired.",
+                    &format!(
+                        "{error}. The alliance request still waits in the guild window, under Relations."
+                    ),
                     lifthrasir_ui::theme::BAD,
                     font.clone(),
                 );
@@ -344,13 +358,93 @@ mod tests {
     }
 
     #[test]
+    fn late_answers_announce_without_consuming_a_newer_request() {
+        use GuildErrorKind::*;
+        use lifthrasir_ui::theme::{BAD, GOLD};
+
+        let generation = ZoneSessionGeneration(9);
+        for (action, error, expected, tone) in [
+            ("invite_result", None, "Guild invitation was accepted", GOLD),
+            (
+                "invite_result",
+                InviteDeclined,
+                "Guild invitation was declined",
+                BAD,
+            ),
+            ("invite_result", GuildFull, "Guild is full", BAD),
+            (
+                "alliance_result",
+                None,
+                "Alliance request was accepted",
+                GOLD,
+            ),
+            (
+                "alliance_result",
+                AllyLimit,
+                "Guild alliance limit reached",
+                BAD,
+            ),
+        ] {
+            let mut app = feedback_app(generation);
+            let pending = PendingGuildMutation {
+                action: "invite",
+                generation,
+            };
+            app.world_mut().resource_mut::<GuildUi>().pending = Some(pending.clone());
+            for event_generation in [ZoneSessionGeneration(8), generation] {
+                app.world_mut().write_message(GuildIngress {
+                    generation: event_generation,
+                    payload: GuildIngressPayload::ActionResult(GuildActionResult {
+                        action: action.into(),
+                        success: error == None,
+                        error,
+                    }),
+                });
+            }
+            app.update();
+
+            let mut lines = app.world_mut().query::<(&Text, &TextColor)>();
+            let (text, color) = lines.single(app.world()).unwrap();
+            assert_eq!(text.0, expected);
+            assert_eq!(color.0, tone, "{expected}");
+            assert_eq!(app.world().resource::<GuildUi>().pending, Some(pending));
+        }
+    }
+
+    #[test]
+    fn a_declined_direct_reply_releases_the_invite() {
+        let generation = ZoneSessionGeneration(9);
+        let mut app = feedback_app(generation);
+        app.world_mut().resource_mut::<GuildUi>().pending = Some(PendingGuildMutation {
+            action: "invite",
+            generation,
+        });
+        app.world_mut().write_message(GuildIngress {
+            generation,
+            payload: GuildIngressPayload::ActionResult(GuildActionResult {
+                action: "invite".into(),
+                success: false,
+                error: GuildErrorKind::InviteDeclined,
+            }),
+        });
+        app.update();
+
+        let ui = app.world().resource::<GuildUi>();
+        assert!(ui.pending.is_none());
+        assert_eq!(
+            ui.feedback.as_deref(),
+            Some("Guild invitation was declined")
+        );
+    }
+
+    #[test]
     fn late_alliance_decline_announces_without_a_pending_action() {
         let generation = ZoneSessionGeneration(9);
         let mut app = feedback_app(generation);
         app.world_mut().write_message(GuildIngress {
             generation,
             payload: GuildIngressPayload::ActionResult(GuildActionResult {
-                action: "alliance_request".into(),
+                action: "alliance_result".into(),
                 success: false,
                 error: GuildErrorKind::AllianceDeclined,
             }),
@@ -361,7 +455,7 @@ mod tests {
         let mut lines = app.world_mut().query::<&Text>();
         assert_eq!(
             lines.single(app.world()).unwrap().0,
-            "Alliance request declined or expired."
+            "Alliance request was declined"
         );
     }
 
@@ -376,7 +470,7 @@ mod tests {
         app.world_mut().write_message(GuildIngress {
             generation,
             payload: GuildIngressPayload::ActionResult(GuildActionResult {
-                action: "alliance_request".into(),
+                action: "alliance_result".into(),
                 success: false,
                 error: GuildErrorKind::AllianceDeclined,
             }),
@@ -394,7 +488,7 @@ mod tests {
         let mut lines = app.world_mut().query::<&Text>();
         assert_eq!(
             lines.single(app.world()).unwrap().0,
-            "Alliance request declined or expired."
+            "Alliance request was declined"
         );
     }
 
@@ -409,7 +503,7 @@ mod tests {
         app.world_mut().write_message(GuildIngress {
             generation,
             payload: GuildIngressPayload::ActionResult(GuildActionResult {
-                action: "alliance_request".into(),
+                action: "alliance_result".into(),
                 success: false,
                 error: GuildErrorKind::AllianceDeclined,
             }),
@@ -427,7 +521,7 @@ mod tests {
         let mut lines = app.world_mut().query::<&Text>();
         assert_eq!(
             lines.single(app.world()).unwrap().0,
-            "Alliance request declined or expired."
+            "Alliance request was declined"
         );
     }
 

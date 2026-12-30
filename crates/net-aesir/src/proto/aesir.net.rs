@@ -3379,7 +3379,8 @@ pub struct PartyLeaderRequest {
 }
 /// Server -> client, acknowledgement of a party request. `action` names the
 /// request being acked (e.g. "create", "invite", "kick"); `error` is
-/// PartyError.NONE on success.
+/// PartyError.NONE on success. "invite" only acks the request; "invite_result"
+/// tells the inviter later whether the invitee joined.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct PartyActionResult {
     #[prost(string, tag = "1")]
@@ -3388,6 +3389,10 @@ pub struct PartyActionResult {
     pub success: bool,
     #[prost(enumeration = "PartyError", tag = "3")]
     pub error: i32,
+    /// The invited character, on "invite" and "invite_result" results about a
+    /// character that is online; empty on every other result.
+    #[prost(string, tag = "4")]
+    pub target_name: ::prost::alloc::string::String,
 }
 /// One member entry within a PartyInfo snapshot.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -3545,7 +3550,9 @@ pub struct GuildEmblemRequest {
 }
 /// Server -> client, acknowledgement of a guild request. `action` names the
 /// request being acked (e.g. "create", "invite", "expel"); `error` is
-/// GuildError.GUILD_ERR_NONE on success.
+/// GuildError.GUILD_ERR_NONE on success. "invite" and "alliance_request" only ack
+/// the request; "invite_result" and "alliance_result" tell its sender later
+/// whether it was accepted.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GuildActionResult {
     #[prost(string, tag = "1")]
@@ -6119,6 +6126,8 @@ pub enum PartyError {
     NotMember = 8,
     NotSameMap = 9,
     BasicSkillRequired = 10,
+    /// The invitee turned the invite down, or its client is gone.
+    InviteDeclined = 11,
 }
 impl PartyError {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -6138,6 +6147,7 @@ impl PartyError {
             Self::NotMember => "NOT_MEMBER",
             Self::NotSameMap => "NOT_SAME_MAP",
             Self::BasicSkillRequired => "BASIC_SKILL_REQUIRED",
+            Self::InviteDeclined => "INVITE_DECLINED",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -6154,6 +6164,7 @@ impl PartyError {
             "NOT_MEMBER" => Some(Self::NotMember),
             "NOT_SAME_MAP" => Some(Self::NotSameMap),
             "BASIC_SKILL_REQUIRED" => Some(Self::BasicSkillRequired),
+            "INVITE_DECLINED" => Some(Self::InviteDeclined),
             _ => None,
         }
     }
@@ -6187,6 +6198,8 @@ pub enum GuildError {
     GuildErrSiegeActive = 20,
     GuildErrRequestPending = 21,
     GuildErrAllianceDeclined = 22,
+    /// The invitee turned the invite down, or its client is gone.
+    GuildErrInviteDeclined = 23,
 }
 impl GuildError {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -6218,6 +6231,7 @@ impl GuildError {
             Self::GuildErrSiegeActive => "GUILD_ERR_SIEGE_ACTIVE",
             Self::GuildErrRequestPending => "GUILD_ERR_REQUEST_PENDING",
             Self::GuildErrAllianceDeclined => "GUILD_ERR_ALLIANCE_DECLINED",
+            Self::GuildErrInviteDeclined => "GUILD_ERR_INVITE_DECLINED",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -6246,6 +6260,7 @@ impl GuildError {
             "GUILD_ERR_SIEGE_ACTIVE" => Some(Self::GuildErrSiegeActive),
             "GUILD_ERR_REQUEST_PENDING" => Some(Self::GuildErrRequestPending),
             "GUILD_ERR_ALLIANCE_DECLINED" => Some(Self::GuildErrAllianceDeclined),
+            "GUILD_ERR_INVITE_DECLINED" => Some(Self::GuildErrInviteDeclined),
             _ => None,
         }
     }

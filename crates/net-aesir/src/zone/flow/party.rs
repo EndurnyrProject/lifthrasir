@@ -193,6 +193,7 @@ mod tests {
                 action: "create".into(),
                 success: true,
                 error: net::PartyError::None as i32,
+                ..Default::default()
             }),
         )]);
 
@@ -211,6 +212,7 @@ mod tests {
                 action: "create".into(),
                 success: false,
                 error: net::PartyError::BasicSkillRequired as i32,
+                ..Default::default()
             }),
         )]);
 

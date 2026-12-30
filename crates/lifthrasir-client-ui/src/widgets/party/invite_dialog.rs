@@ -1,9 +1,9 @@
-//! The party invitation: who invites, the party they invite to, and thirty seconds to
-//! answer, after the `Party Invitation` artboard.
+//! The party invitation: who invites and the party they invite to, after the
+//! `Party Invitation` artboard.
 //!
 //! An inbound [`PartyInviteNotified`] is projected once into [`PendingPartyInvite`];
 //! `rebuild_party_ui` shows the dialog for as long as it is pending. Join Party,
-//! Decline, `/paccept`, `/pdecline` and the 30 s expiry all end it by clearing the
+//! Decline, `/paccept`, `/pdecline` and leaving the map all end it by clearing the
 //! resource. The dialog does not block the game behind it.
 
 use bevy::prelude::*;
@@ -17,21 +17,14 @@ use lifthrasir_ui::widgets::chrome::{chrome_text, ignore_picking};
 use lifthrasir_ui::widgets::primitives::{
     ButtonArt, WINDOW_SHADOW, diamond, inset, window_title, window_titled,
 };
+use net_contract::commands::PartyInviteResponded;
 use net_contract::events::PartyInviteNotified;
 
 use super::view::{self, InviteMember, InviteView};
 use super::{PartyAction, PartyData, PartyHost, on_party_button};
-#[cfg(test)]
-use crate::screens::shared::InviteClock;
-use crate::screens::shared::{
-    InviteClockNode, about_line, colored_lines, disabled_checkbox, invite_clock, overline,
-    tick_invite_clock, wide_button,
-};
+use crate::screens::shared::{about_line, colored_lines, disabled_checkbox, overline, wide_button};
 use crate::widgets::system_dialog;
 
-/// The server declines for the invitee after this; the client mirrors it so a dead
-/// invitation never lingers.
-const INVITE_TTL_SECS: f32 = 30.0;
 /// Under the death and system dialogs, so a disconnect notice stays on top.
 const DIALOG_Z: i32 = i32::MAX - 4;
 
@@ -50,7 +43,10 @@ pub struct PendingPartyInvite {
     /// `0` while nothing is pending.
     pub party_id: u32,
     view: Option<InviteView>,
-    timer: Timer,
+    /// The player is on a map and no warp is taking them off it.
+    on_map: bool,
+    /// The last answer given was a refusal.
+    declined: bool,
 }
 
 impl PendingPartyInvite {
@@ -65,11 +61,23 @@ impl PendingPartyInvite {
     fn set(&mut self, party_id: u32, view: InviteView) {
         self.party_id = party_id;
         self.view = Some(view);
-        self.timer = Timer::from_seconds(INVITE_TTL_SECS, TimerMode::Once);
     }
 
-    pub(crate) fn clear(&mut self) {
-        *self = Self::default();
+    fn clear(&mut self) {
+        self.party_id = 0;
+        self.view = None;
+    }
+
+    /// Ends the invitation with the player's answer.
+    pub(super) fn answer(&mut self, accept: bool) -> PartyInviteResponded {
+        let party_id = self.party_id;
+        self.declined = !accept;
+        self.clear();
+        PartyInviteResponded { party_id, accept }
+    }
+
+    pub(super) fn declined(&self) -> bool {
+        self.declined
     }
 }
 
@@ -95,32 +103,21 @@ pub fn receive_invite(
     pending.set(invite.party_id, view);
 }
 
-/// Drops the invitation once its time is up.
-pub fn expire_pending_invite(time: Res<Time>, mut pending: ResMut<PendingPartyInvite>) {
-    if !pending.is_pending() {
-        return;
-    }
-    if pending.timer.tick(time.delta()).just_finished() {
+pub(super) fn clear_pending_invite(mut pending: ResMut<PendingPartyInvite>) {
+    pending.clear();
+}
+
+/// Drops the invitation of the map the player leaves: the server turned it down on the
+/// way out. A warp does so as soon as it is announced, so an invitation that arrives
+/// with it is kept for the new map.
+pub(super) fn leave_map(mut pending: ResMut<PendingPartyInvite>) {
+    if std::mem::take(&mut pending.on_map) {
         pending.clear();
     }
 }
 
-/// Marks the party invitation's countdown, apart from any other invitation on screen.
-#[derive(Component, Default, Clone)]
-pub struct PartyClock;
-
-/// Drains the countdown bar and counts the seconds down beside it.
-pub fn sync_invite_clock(
-    pending: Res<PendingPartyInvite>,
-    mut clocks: Query<InviteClockNode, With<PartyClock>>,
-) {
-    if pending.is_pending() {
-        tick_invite_clock(&pending.timer, &mut clocks);
-    }
-}
-
-fn clock() -> impl Scene {
-    invite_clock::<PartyClock>()
+pub(super) fn enter_map(mut pending: ResMut<PendingPartyInvite>) {
+    pending.on_map = true;
 }
 
 /// The screen-wide region the dialog is centred in. It lets every click through.
@@ -179,8 +176,6 @@ pub(super) fn dialog(view: InviteView) -> impl Scene {
                 ]
                 --
                 {warning}
-                --
-                @clock()
                 --
                 @friends_only()
                 --
@@ -355,7 +350,6 @@ mod tests {
     use lifthrasir_client::domain::entities::EntityRegistry;
     use lifthrasir_client::domain::party::PartyState;
     use net_contract::state::ZoneSession;
-    use std::time::Duration;
 
     fn invite(party_id: u32, party_name: &str) -> PartyInviteNotified {
         PartyInviteNotified {
@@ -375,7 +369,7 @@ mod tests {
             .init_resource::<ZoneSession>()
             .init_resource::<EntityRegistry>()
             .init_resource::<GuildState>()
-            .add_systems(Update, (receive_invite, expire_pending_invite).chain());
+            .add_systems(Update, receive_invite);
         app
     }
 
@@ -402,61 +396,6 @@ mod tests {
         let pending = app.world().resource::<PendingPartyInvite>();
         assert_eq!(pending.party_id, 43);
         assert_eq!(pending.view().unwrap().party, "Ravens");
-    }
-
-    #[test]
-    fn a_pending_invite_expires_after_its_time() {
-        let mut app = app();
-        send(&mut app, invite(42, "Wolfpack"));
-        app.update();
-        assert!(app.world().resource::<PendingPartyInvite>().is_pending());
-
-        app.world_mut()
-            .resource_mut::<Time>()
-            .advance_by(Duration::from_secs_f32(INVITE_TTL_SECS + 1.0));
-        app.update();
-
-        let pending = app.world().resource::<PendingPartyInvite>();
-        assert!(!pending.is_pending());
-        assert!(pending.view().is_none());
-    }
-
-    #[test]
-    fn the_clock_counts_down_and_turns_red_at_the_end() {
-        let mut app = App::new();
-        app.add_plugins((MinimalPlugins, AssetPlugin::default(), ScenePlugin));
-        app.init_asset::<Image>();
-        app.init_asset::<Font>();
-        app.init_resource::<PendingPartyInvite>();
-        app.add_systems(Update, sync_invite_clock);
-        app.world_mut().spawn_scene(clock()).unwrap();
-        app.world_mut().resource_mut::<PendingPartyInvite>().set(
-            42,
-            view::invite(&invite(42, "Wolfpack"), None, None, false, None),
-        );
-        let label = |app: &mut App| {
-            let world = app.world_mut();
-            let (clock_text, color) = world
-                .query::<(&InviteClock, &Text, &TextColor)>()
-                .iter(world)
-                .find(|(clock, ..)| **clock == InviteClock::Label)
-                .map(|(_, text, color)| (text.0.clone(), color.0))
-                .unwrap();
-            (clock_text, color)
-        };
-
-        app.update();
-        assert_eq!(label(&mut app), ("Expires in 30 s".into(), ro_dark::MUTED));
-
-        app.world_mut()
-            .resource_mut::<PendingPartyInvite>()
-            .timer
-            .tick(Duration::from_secs_f32(26.5));
-        app.update();
-        assert_eq!(
-            label(&mut app),
-            ("Expires in 4 s".into(), ro_dark::STATUS_FULL)
-        );
     }
 
     #[test]
