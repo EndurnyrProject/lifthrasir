@@ -48,7 +48,7 @@ pub mod envelope {
         /// s2c account control
         #[prost(message, tag = "20")]
         LoginFailed(super::LoginFailed),
-        /// 21-31: char control
+        /// 21-31: character selection and zone entry control
         ///
         /// c2s zone,char
         #[prost(message, tag = "21")]
@@ -62,7 +62,7 @@ pub mod envelope {
         /// c2s char
         #[prost(message, tag = "24")]
         SelectChar(super::SelectChar),
-        /// s2c char control
+        /// s2c zone,char control
         #[prost(message, tag = "25")]
         ZoneServerInfo(super::ZoneServerInfo),
         /// c2s char
@@ -1082,9 +1082,8 @@ pub struct SessionAuth {
     pub sex: u32,
     #[prost(uint32, tag = "5")]
     pub char_id: u32,
-    /// Single-use handoff token issued by the char server in ZoneServerInfo.auth_token.
-    /// Required by the zone server to prove the client passed character selection;
-    /// unused on the char-server entry path.
+    /// Single-use ZoneServerInfo.auth_token from character selection or a zone transfer.
+    /// Required on zone entry and unused on char-server entry.
     #[prost(bytes = "vec", tag = "6")]
     pub zone_auth_token: ::prost::alloc::vec::Vec<u8>,
 }
@@ -1218,7 +1217,7 @@ pub struct SelectChar {
     #[prost(uint32, tag = "1")]
     pub slot: u32,
 }
-/// Server -> client, zone server to connect to after selecting a character.
+/// Server -> client, zone server to connect to after character selection or a zone transfer.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ZoneServerInfo {
     #[prost(uint32, tag = "1")]

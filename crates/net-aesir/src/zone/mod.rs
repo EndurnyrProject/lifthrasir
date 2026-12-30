@@ -24,7 +24,14 @@ pub enum ZonePhase {
     Failed,
 }
 
-/// Session credentials carried from login/char, sent in zone `SessionAuth`.
+impl ZonePhase {
+    /// The zone has accepted SessionAuth, even if its map is still loading.
+    fn authenticated(self) -> bool {
+        matches!(self, Self::Entering | Self::MapReady | Self::Playing)
+    }
+}
+
+/// Session credentials carried from login or a zone redirect, sent in zone `SessionAuth`.
 #[derive(Debug, Clone, Default)]
 pub struct ZoneAuth {
     pub account_id: u32,

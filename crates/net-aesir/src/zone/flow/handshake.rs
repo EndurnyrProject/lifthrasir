@@ -11,6 +11,7 @@ use bevy_quinnet::client::connection::{
 use super::super::mapping::handshake::enter_ack;
 use super::super::{QuicZoneState, ZonePhase, ZoneSpawn};
 use crate::channels::CONTROL;
+use crate::character::mapping::zone_server_info_to_event;
 use crate::dispatch::IncomingMessage;
 use crate::envelope::Body;
 use crate::proto::aesir::net::{GameMode as WireGameMode, Hello, SessionAuth, TimeSync};
@@ -135,6 +136,18 @@ pub fn zone_drain_control(
                 entered.write(enter_ack(ack));
                 state.phase = next;
             }
+            Body::ZoneServerInfo(info) if state.phase.authenticated() => {
+                match zone_server_info_to_event(info) {
+                    Ok(event) => {
+                        commands.write_message(event);
+                    }
+                    Err(reason) => {
+                        if let Some(event) = fail_zone_session(&mut state, reason) {
+                            commands.write_message(event);
+                        }
+                    }
+                }
+            }
             Body::TimeSyncAck(reply) => {
                 let Some(sent_ms) = state.time_sync_sent_ms.take() else {
                     warn!("TimeSyncAck without an in-flight TimeSync; ignoring");
@@ -178,10 +191,7 @@ pub fn zone_time_sync(
     mut state: ResMut<QuicZoneState>,
     mut disconnected: MessageWriter<ZoneDisconnected>,
 ) {
-    if !matches!(
-        state.phase,
-        ZonePhase::Entering | ZonePhase::MapReady | ZonePhase::Playing
-    ) {
+    if !state.phase.authenticated() {
         return;
     }
     let now_ms = time.elapsed().as_millis() as i64;
@@ -277,6 +287,62 @@ mod tests {
         assert!(should_inspect_control(ZonePhase::Playing, &msg));
         msg.channel = crate::channels::WORLD;
         assert!(!should_inspect_control(ZonePhase::Playing, &msg));
+    }
+
+    #[test]
+    fn zone_redirect_requires_an_authenticated_control_stream() {
+        use net_contract::events::ZoneServerInfoReceived;
+
+        let mut app = App::new();
+        app.add_plugins(bevy_quinnet::client::QuinnetClientPlugin::default())
+            .init_resource::<Time<Real>>()
+            .init_resource::<QuicZoneState>()
+            .add_message::<IncomingMessage>()
+            .add_message::<ZoneEntered>()
+            .add_message::<ServerClockSynced>()
+            .add_message::<ZoneServerInfoReceived>()
+            .add_message::<ZoneDisconnected>()
+            .add_systems(Update, zone_drain_control);
+        for phase in [
+            ZonePhase::HelloSent,
+            ZonePhase::AuthSent,
+            ZonePhase::Failed,
+            ZonePhase::Entering,
+            ZonePhase::MapReady,
+            ZonePhase::Playing,
+        ] {
+            app.world_mut().resource_mut::<QuicZoneState>().phase = phase;
+            app.world_mut().write_message(IncomingMessage {
+                channel: CONTROL,
+                sequence: 1,
+                body: Body::ZoneServerInfo(crate::proto::aesir::net::ZoneServerInfo {
+                    char_id: 42,
+                    map_name: "geffen".into(),
+                    ip: "127.0.0.1".into(),
+                    port: 5123,
+                    auth_token: vec![7; 32],
+                }),
+            });
+            app.update();
+            let events: Vec<_> = app
+                .world_mut()
+                .resource_mut::<Messages<ZoneServerInfoReceived>>()
+                .drain()
+                .collect();
+            if matches!(
+                phase,
+                ZonePhase::Entering | ZonePhase::MapReady | ZonePhase::Playing
+            ) {
+                assert_eq!(events.len(), 1);
+                let info = &events[0].zone_server_info;
+                assert_eq!(info.char_id, 42);
+                assert_eq!(info.map_name, "geffen");
+                assert_eq!(info.port, 5123);
+                assert_eq!(info.auth_token, vec![7; 32]);
+            } else {
+                assert!(events.is_empty());
+            }
+        }
     }
 
     #[test]

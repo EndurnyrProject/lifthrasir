@@ -6,7 +6,9 @@ use net_contract::commands::ServerTrust;
 use serde::Deserialize;
 use url::Url;
 
-/// Maps native Aesir addresses to WebTransport listeners for all three hops.
+/// The page installs `webtransport.toml` at startup. Map each advertised zone's
+/// `ip:port` to its own HTTPS listener in `[routes]`, including transfer targets.
+/// The listener must use the login identity or the installed development hash.
 #[derive(Resource, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WebTransportRoutes {
@@ -149,6 +151,31 @@ mod tests {
             .routes
             .insert(addr.into(), "http://localhost:6901/aesir".into());
         assert!(routes.resolve(addr, &ServerTrust::Development).is_err());
+    }
+
+    #[test]
+    fn zone_transfers_require_a_route_for_each_advertised_address() {
+        let routes: WebTransportRoutes = toml::from_str(
+            r#"
+            [routes]
+            "10.0.0.1:5121" = "https://game.example/east"
+            "10.0.0.2:5121" = "https://game.example/west"
+            "#,
+        )
+        .unwrap();
+        let trust = ServerTrust::PublicCa {
+            server_name: "game.example".into(),
+        };
+        assert_eq!(
+            routes.resolve("10.0.0.1:5121", &trust).unwrap().path(),
+            "/east"
+        );
+        assert_eq!(
+            routes.resolve("10.0.0.2:5121", &trust).unwrap().path(),
+            "/west"
+        );
+        assert!(routes.resolve("10.0.0.3:5121", &trust).is_err());
+        assert!(routes.resolve("https://game.example/east", &trust).is_err());
     }
 
     #[test]
