@@ -1,5 +1,57 @@
 # Changelog
 
+## [0.16.0](https://github.com/EndurnyrProject/lifthrasir/compare/v0.15.0...v0.16.0) (2026-12-31)
+
+
+### Features
+
+* **app:** select local or remote asset startup before plugins ([1a1b8d4](https://github.com/EndurnyrProject/lifthrasir/commit/1a1b8d4f7fcb78f244a210f67210840daf9e39c1))
+* **app:** synchronize the entire signed release before login ([8eb63c5](https://github.com/EndurnyrProject/lifthrasir/commit/8eb63c56b50cf879041a3123150c09df902903f4))
+* **assets:** serve ro paths from an async distribution session ([9c2a4e5](https://github.com/EndurnyrProject/lifthrasir/commit/9c2a4e59b152a3f7171306329be61cbacf855cf6))
+* build and package the WASM client with WebTransport and signed remote assets ([f391293](https://github.com/EndurnyrProject/lifthrasir/commit/f3912930e5b6e528934b5efb2d6b2c61ca5027ac))
+* **client-ui:** show a self-contained startup updater ([01444ef](https://github.com/EndurnyrProject/lifthrasir/commit/01444ef99baaac36614ff4d0b978c9dafa7481d4))
+* **client-ui:** use verified hair discovery data online ([224ccee](https://github.com/EndurnyrProject/lifthrasir/commit/224ccee693d56c97ff70053974da0b249d5d5f88))
+* **client:** accept installation-owned login configuration ([a34a185](https://github.com/EndurnyrProject/lifthrasir/commit/a34a185bb8c23a4bec94279f6bbdb1be374bd8da))
+* **client:** continue map loads across zone redirects ([6c7d796](https://github.com/EndurnyrProject/lifthrasir/commit/6c7d796a86a1f98fc1c97ff2ea2cfa5f0020fc55))
+* **client:** gate online login on verified startup ([aa1abbd](https://github.com/EndurnyrProject/lifthrasir/commit/aa1abbd64b6a9fb08249eff9f4665667f671e4d9))
+* **distribution:** activate complete offline hybrid sessions ([2ac521f](https://github.com/EndurnyrProject/lifthrasir/commit/2ac521f8911a40d381d3d33ea475bc34d4d55fe4))
+* **distribution:** add portable async delivery contracts ([3e3d847](https://github.com/EndurnyrProject/lifthrasir/commit/3e3d847515a77e5bd3132ea4d026eac66b58ce48))
+* **distribution:** define normalized paths and decoded content IDs ([70db7e3](https://github.com/EndurnyrProject/lifthrasir/commit/70db7e35dfb45de364e4b103838bc8fc000d0b38))
+* **distribution:** encode bounded versioned asset indexes ([65a5675](https://github.com/EndurnyrProject/lifthrasir/commit/65a567557e2cbb4f530687aa573f22fdcf99ec96))
+* **distribution:** fetch and persist objects in the browser ([460ef8c](https://github.com/EndurnyrProject/lifthrasir/commit/460ef8cc28fe052781b1f3073328684c51ac9d91))
+* **distribution:** generate desktop bootstrap from login asset requests ([43aaf2c](https://github.com/EndurnyrProject/lifthrasir/commit/43aaf2c21eba2caebcdd7d37bddc292e7550afef))
+* **distribution:** index read-only pak seeds for reuse ([604b8fb](https://github.com/EndurnyrProject/lifthrasir/commit/604b8fb5be9bffd362d76ec020f6aec5b92622e2))
+* **distribution:** persist verified remote content on desktop ([fb4f61a](https://github.com/EndurnyrProject/lifthrasir/commit/fb4f61a61de47cc09f8258f19b55fe948a26fbb8))
+* **distribution:** pin a revalidated release per session ([3114751](https://github.com/EndurnyrProject/lifthrasir/commit/31147517820df1bd66909f5261f843793688bf7f))
+* **distribution:** stage every missing hybrid object ([d34c32c](https://github.com/EndurnyrProject/lifthrasir/commit/d34c32cbfa3a9160896443a07d13b912c5302b7d))
+* **distribution:** stream verified assets from pinned indexes ([38e4d96](https://github.com/EndurnyrProject/lifthrasir/commit/38e4d9683e01b77e4d64417462b0a25e412c259b))
+* **distribution:** verify signed pointers and immutable releases ([d8a8384](https://github.com/EndurnyrProject/lifthrasir/commit/d8a83849ba5d129e949f701b05dbb6d97d8c9074))
+* **effects:** play HP and SP regeneration sparkles and sounds ([9cbb6a4](https://github.com/EndurnyrProject/lifthrasir/commit/9cbb6a4e8a4a7fd5b60e6abb1156bd58e2f50ce3))
+* **grf-utils:** publish and verify signed distributions ([4c7d093](https://github.com/EndurnyrProject/lifthrasir/commit/4c7d0935160e219ab99ee7cc0060b38be1cb722c))
+* **net:** surface authenticated zone redirects ([7ad69a9](https://github.com/EndurnyrProject/lifthrasir/commit/7ad69a9e4de8185ae20b8eebd04b2de2224c71b7))
+* **net:** verify QUIC server certificates with public or private CAs ([edc6289](https://github.com/EndurnyrProject/lifthrasir/commit/edc628922b5a8e95aecd6977e5e21f4d5171b5ca))
+* publish signed development assets and serve them locally with Caddy ([a57fd47](https://github.com/EndurnyrProject/lifthrasir/commit/a57fd471a2aaa082f2dbe9fae03d636da8162b5b))
+* **tooling:** publish approved content as immutable objects ([65beae3](https://github.com/EndurnyrProject/lifthrasir/commit/65beae30cc731d697dedb0a26146581642c606b8))
+
+
+### Bug Fixes
+
+* **assets:** restore Concentration sound and rework Health Conversion visuals ([20df963](https://github.com/EndurnyrProject/lifthrasir/commit/20df963888010ace4e08c328c9d6c294e5d03dd4))
+* **assets:** use the Professor sprite instead of Sage for job 4017 ([8d11867](https://github.com/EndurnyrProject/lifthrasir/commit/8d1186716e8642fdd996dc20cf64c49641aeeaf8))
+* **client:** announce declined party and guild invitations ([0d8163f](https://github.com/EndurnyrProject/lifthrasir/commit/0d8163f15dfca189ad6df8c735138f683e1f98ae))
+* **client:** keep unanswered guild requests across redirects and ignore moves before entry ([3d587a2](https://github.com/EndurnyrProject/lifthrasir/commit/3d587a27532059dbce10b196cafa246e29cded98))
+* **client:** show players seated or standing as they enter view ([dde8aa7](https://github.com/EndurnyrProject/lifthrasir/commit/dde8aa72932e1b2923800b29a84ac109cabb0af0))
+* disable Bevy’s built-in BMP loader to avoid duplicate registration ([c5259a0](https://github.com/EndurnyrProject/lifthrasir/commit/c5259a053afc14008c6319dfe938ca0cc4dbad0e))
+* **distribution:** validate desktop bootstrap before activation and bound storage costs ([b0f7021](https://github.com/EndurnyrProject/lifthrasir/commit/b0f70214d3f4193b1169d47b03233de6f877df7f))
+* **effects:** restore the First Aid sparkle and sound on successful casts ([d347010](https://github.com/EndurnyrProject/lifthrasir/commit/d347010623d26ae84469edf109276080c88d50fa))
+* persist quest pins and hotbars in browser storage on WASM ([bfc9435](https://github.com/EndurnyrProject/lifthrasir/commit/bfc9435d859314bca5a996835f378096d843b2ae))
+* **sprite:** correct shield positioning and draw order in combat ([f32d5bf](https://github.com/EndurnyrProject/lifthrasir/commit/f32d5bf293b055598ade1b66bf05c50b23efa2a1))
+
+
+### Performance Improvements
+
+* **distribution:** record cold warm and patch delivery baselines ([8646257](https://github.com/EndurnyrProject/lifthrasir/commit/8646257c7082caedd85c5ce0862d622d71e134fa))
+
 ## [0.15.0](https://github.com/EndurnyrProject/lifthrasir/compare/v0.14.2...v0.15.0) (2026-12-28)
 
 
