@@ -42,7 +42,7 @@ pub fn get_player_job_sprite_mapping() -> HashMap<u32, &'static str> {
     map.insert(4013, "어세신");
     map.insert(4015, "크루세이더");
     map.insert(4016, "몽크");
-    map.insert(4017, "세이지");
+    map.insert(4017, "프로페서");
     map.insert(4018, "로그");
     map.insert(4019, "연금술사");
     map.insert(4020, "바드");
