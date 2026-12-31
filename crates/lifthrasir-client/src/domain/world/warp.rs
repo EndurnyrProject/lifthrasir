@@ -2,6 +2,7 @@ use crate::core::GameState;
 use crate::domain::character::map_loading::MapLoadingTimer;
 use crate::domain::entities::markers::LocalPlayer;
 use crate::domain::entities::movement::events::{MovementStopped, StopReason};
+use crate::domain::entities::spawning::systems::show_posture;
 use crate::domain::system_sets::ZoneMoveSystems;
 use crate::domain::world::spawn_context::MapSpawnContext;
 use crate::presentation::world::SelectedMapScene;
@@ -65,6 +66,9 @@ pub fn handle_map_change(
 /// off the warp cell toward that stale target on the new map. We trigger `MovementStopped`
 /// to reuse the standard stop cleanup (drops the target/path, resets to Idle) — a no-op
 /// when the player wasn't moving.
+///
+/// A seated player stands up here: the server announces its posture on the new map only
+/// when it still sits, so a sit that ended during the load would otherwise stay shown.
 #[auto_add_system(
     plugin = crate::domain::world::WorldDomainPlugin,
     schedule = OnEnter(GameState::InGame)
@@ -88,6 +92,7 @@ pub fn reposition_local_player(
                 y: ctx.spawn_y,
                 reason: StopReason::ClientInterrupted,
             });
+            commands.entity(entity).queue(show_posture(false));
         }
         Err(QuerySingleError::NoEntities(_)) => {}
         Err(error) => warn!("reposition_local_player: {error}"),
@@ -99,7 +104,9 @@ pub fn reposition_local_player(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::entities::character::states::AnimationState;
     use bevy::state::app::StatesPlugin;
+    use moonshine_behavior::prelude::*;
 
     #[test]
     fn warp_repoints_context_and_queues_loading() {
@@ -192,6 +199,37 @@ mod tests {
         app.update();
 
         assert_eq!(app.world().resource::<StoppedFor>().0, Some(player));
+    }
+
+    #[test]
+    fn a_player_seated_before_the_move_enters_the_new_map_standing() {
+        let mut app = App::new();
+        app.add_plugins((StatesPlugin, BehaviorPlugin::<AnimationState>::default()));
+        app.init_state::<GameState>();
+        app.insert_resource(MapSpawnContext::new("geffen".into(), 50, 60, 42));
+        app.insert_resource(Warping);
+        app.add_systems(OnEnter(GameState::InGame), reposition_local_player);
+        app.add_systems(Update, transition::<AnimationState>);
+
+        let player = app
+            .world_mut()
+            .spawn((
+                LocalPlayer,
+                Transform::default(),
+                AnimationState::Idle,
+                Transition::Next(AnimationState::Sitting),
+            ))
+            .id();
+        app.update();
+        let state = |app: &App| *app.world().get::<AnimationState>(player).unwrap();
+        assert_eq!(state(&app), AnimationState::Sitting);
+
+        app.world_mut()
+            .resource_mut::<NextState<GameState>>()
+            .set(GameState::InGame);
+        app.update();
+
+        assert_eq!(state(&app), AnimationState::Idle);
     }
 
     #[test]

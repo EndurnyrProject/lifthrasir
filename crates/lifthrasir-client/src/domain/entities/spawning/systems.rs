@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 use bevy_auto_plugin::prelude::*;
 use bevy_kira_audio::prelude::SpatialAudioEmitter;
+use moonshine_behavior::prelude::Transition;
 use net_contract::events::{UnitEntered, UnitHpChanged, UnitLeft};
 use {
     crate::{
@@ -81,12 +82,13 @@ struct SpawnFields {
     riding: bool,
     is_boss: bool,
     aggressive: bool,
+    sitting: bool,
 }
 
 impl From<&UnitEntered> for SpawnFields {
     fn from(e: &UnitEntered) -> Self {
         // remote movement is driven by snapshot interpolation, so the spawn path
-        // always sets up a standing entity; `UnitEntered`'s move fields are ignored here.
+        // never sets up a walking entity; `UnitEntered`'s move fields are ignored here.
         SpawnFields {
             aid: e.aid,
             gid: e.gid,
@@ -117,6 +119,7 @@ impl From<&UnitEntered> for SpawnFields {
                 != 0,
             is_boss: e.is_boss,
             aggressive: e.aggressive,
+            sitting: e.sitting,
         }
     }
 }
@@ -206,6 +209,7 @@ pub fn spawn_network_entity_system(
             }
             let mut entity = commands.entity(existing_entity);
             entity.remove::<PendingDespawn>();
+            entity.queue(show_posture(event.sitting));
             if event.object_type == crate::domain::entities::types::ObjectType::Mob {
                 entity.insert(UnitHealth {
                     hp: event.hp,
@@ -401,9 +405,11 @@ pub fn spawn_network_entity_system(
             entity_cmd.insert(EntityName::new(event.name.clone()));
         }
 
-        entity_cmd.insert((AnimationState::Idle, StatusEffects::default()));
+        entity_cmd
+            .insert((AnimationState::Idle, StatusEffects::default()))
+            .queue(show_posture(event.sitting));
 
-        // Remote entities are placed standing; their position is driven by snapshot
+        // Remote entities are placed at rest; their position is driven by snapshot
         // interpolation via `interpolate_remote_entities_system`.
         entity_cmd.insert((
             MovementState::Idle,
@@ -412,8 +418,8 @@ pub fn spawn_network_entity_system(
         ));
 
         debug!(
-            "Entity {} spawned IDLE at ({}, {})",
-            event.name, event.position.0, event.position.1
+            "Entity {} spawned at rest at ({}, {}), sitting: {}",
+            event.name, event.position.0, event.position.1, event.sitting
         );
 
         let entity_id = entity_cmd.id();
@@ -515,6 +521,27 @@ pub fn spawn_network_entity_system(
             "Spawned entity: {} ({:?}) at ({}, {}) - Entity ID: {:?}",
             event.name, event.object_type, event.position.0, event.position.1, entity_id
         );
+    }
+}
+
+/// Shows the posture a unit has as it enters view or a map. It goes through a transition
+/// so that `Idle` stays the unit's initial state, the one a revival resumes, and it runs as
+/// a command so that a repeated spawn in one batch finds the unit the first one made. Not
+/// sitting only stands up a seated unit and leaves any other animation running.
+pub(crate) fn show_posture(sitting: bool) -> impl EntityCommand {
+    move |mut unit: EntityWorldMut| {
+        let shown = match unit.get::<Transition<AnimationState>>() {
+            Some(Transition::Next(next)) => Some(next),
+            _ => unit.get::<AnimationState>(),
+        };
+        if (shown == Some(&AnimationState::Sitting)) == sitting {
+            return;
+        }
+        unit.insert(Transition::Next(if sitting {
+            AnimationState::Sitting
+        } else {
+            AnimationState::Idle
+        }));
     }
 }
 
@@ -893,13 +920,22 @@ pub fn drain_spawn_buffer_system(
 mod tests {
     use super::*;
     use crate::domain::{
+        entities::character::states::setup_character_state_machines, input::LockedTarget,
+    };
+    use crate::domain::{
         entities::{
             components::{EntityName, GuildIdentity},
             name_request_system::name_response_handler_system,
         },
         system_sets::{EntityInteractionSystems, EntityLifecycleSystems},
     };
-    use net_contract::events::EntityNamed;
+    use bevy::time::TimeUpdateStrategy;
+    use lifthrasir_runtime::{
+        actors::sprites::systems::events::EquipmentChangeEvent,
+        audio::events::{PlayMobSfx, PlaySkillSfx},
+    };
+    use net_contract::events::{DamageReceived, EntityNamed, UnitResurrected};
+    use std::time::Duration;
 
     fn unit(guild_id: u32, guild_name: &str, emblem_id: u32) -> UnitEntered {
         UnitEntered {
@@ -935,6 +971,7 @@ mod tests {
             sex: 1,
             is_boss: false,
             aggressive: false,
+            sitting: false,
             name: "Alice".into(),
             display_size: 0,
             moving: false,
@@ -1106,6 +1143,153 @@ mod tests {
         assert_eq!(identity.guild_id, 42);
         assert_eq!(identity.guild_name, "Knights of Midgard");
         assert_eq!(identity.emblem_id, 9);
+    }
+
+    /// Spawning, combat and the animation states, scheduled as the client schedules them.
+    fn posture_app(state: GameState) -> App {
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            bevy::state::app::StatesPlugin,
+            net_contract::NetContractPlugin,
+            crate::domain::entities::spawning::plugin::EntitySpawningDomainPlugin,
+            crate::domain::combat::plugin::CombatPlugin,
+        ))
+        .insert_state(state)
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            200,
+        )))
+        .add_message::<EquipmentChangeEvent>()
+        .add_message::<PlayMobSfx>()
+        .add_message::<PlaySkillSfx>()
+        .init_resource::<LockedTarget>()
+        .init_resource::<EntityRegistry>()
+        .init_resource::<PendingAnimations>()
+        .init_resource::<PendingSpawnBuffer>();
+        setup_character_state_machines(&mut app);
+        app
+    }
+
+    fn alice(sitting: bool) -> UnitEntered {
+        UnitEntered {
+            sitting,
+            ..unit(0, "", 0)
+        }
+    }
+
+    fn posture_action(type_: u32) -> DamageReceived {
+        DamageReceived {
+            src_id: 150_001,
+            target_id: 0,
+            server_tick: 0,
+            src_speed: 0,
+            dmg_speed: 0,
+            damage: 0,
+            div: 0,
+            type_,
+            damage2: 0,
+        }
+    }
+
+    fn alice_state(app: &App) -> AnimationState {
+        let entity = app
+            .world()
+            .resource::<EntityRegistry>()
+            .get_entity(150_001)
+            .unwrap();
+        *app.world().get::<AnimationState>(entity).unwrap()
+    }
+
+    #[test]
+    fn every_spawn_of_a_unit_shows_the_posture_it_reports() {
+        let mut app = posture_app(GameState::InGame);
+        for (sitting, shown) in [
+            (true, AnimationState::Sitting),
+            (true, AnimationState::Sitting),
+            (false, AnimationState::Idle),
+            (true, AnimationState::Sitting),
+        ] {
+            app.world_mut().write_message(alice(sitting));
+            app.update();
+            assert_eq!(alice_state(&app), shown);
+        }
+    }
+
+    #[test]
+    fn a_standing_spawn_does_not_interrupt_a_swing() {
+        let mut app = posture_app(GameState::InGame);
+        app.world_mut().write_message(alice(false));
+        app.update();
+        app.world_mut().write_message(DamageReceived {
+            src_speed: 2_000,
+            ..posture_action(0)
+        });
+        app.update();
+
+        app.world_mut().write_message(alice(false));
+        app.update();
+
+        assert_eq!(alice_state(&app), AnimationState::Attacking);
+    }
+
+    #[test]
+    fn spawns_buffered_while_loading_show_the_last_posture() {
+        for (first, last, shown) in [
+            (false, true, AnimationState::Sitting),
+            (true, false, AnimationState::Idle),
+        ] {
+            let mut app = posture_app(GameState::Loading);
+            app.world_mut().write_message(alice(first));
+            app.update();
+            app.world_mut().write_message(alice(last));
+            app.update();
+
+            app.world_mut()
+                .resource_mut::<NextState<GameState>>()
+                .set(GameState::InGame);
+            app.update();
+
+            assert_eq!(alice_state(&app), shown);
+        }
+    }
+
+    #[test]
+    fn a_posture_change_read_with_the_spawn_wins_over_it() {
+        for (sitting, change, shown) in [
+            (true, 3, AnimationState::Idle),
+            (false, 2, AnimationState::Sitting),
+        ] {
+            let mut app = posture_app(GameState::InGame);
+            app.world_mut().write_message(posture_action(change));
+            app.world_mut().write_message(alice(sitting));
+            app.update();
+
+            assert_eq!(alice_state(&app), shown);
+        }
+    }
+
+    #[test]
+    fn a_player_who_came_into_view_seated_is_revived_standing() {
+        let mut app = posture_app(GameState::InGame);
+        app.world_mut().write_message(alice(true));
+        app.update();
+
+        app.world_mut().write_message(UnitLeft {
+            gid: 150_001,
+            reason: 1,
+        });
+        for _ in 0..3 {
+            app.update();
+        }
+        assert_eq!(alice_state(&app), AnimationState::Dead);
+
+        app.world_mut().write_message(UnitResurrected {
+            gid: 150_001,
+            type_: 0,
+        });
+        app.update();
+
+        assert_eq!(alice_state(&app), AnimationState::Idle);
     }
 
     #[derive(Resource, Default)]

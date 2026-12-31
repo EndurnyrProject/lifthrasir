@@ -1439,6 +1439,11 @@ pub struct UnitSpawn {
     /// Monsters only: attacks players on sight (the aggressive mode).
     #[prost(bool, tag = "39")]
     pub aggressive: bool,
+    /// Players only: sits as it comes into view. This is the whole posture at that
+    /// moment, so false stands up a unit the client still holds as seated. Later
+    /// changes arrive as DamageDealt type 2 (sit) and 3 (stand), on another channel.
+    #[prost(bool, tag = "40")]
+    pub sitting: bool,
 }
 /// Server -> client, authoritative absolute spirit-sphere state for a unit.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]

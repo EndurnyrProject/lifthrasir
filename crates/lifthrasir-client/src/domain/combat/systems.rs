@@ -21,15 +21,17 @@ use {
             character::states::AnimationState, markers::LocalPlayer, registry::EntityRegistry,
         },
         input::LockedTarget,
-        system_sets::CombatSystems,
+        system_sets::{CombatSystems, EntityLifecycleSystems},
     },
     lifthrasir_runtime::actors::sprites::legacy::CharacterDirection,
 };
 
+/// Runs after spawning: a spawn and the unit's posture changes travel on different channels.
+/// Of those read in one frame the last change holds, as an older one agrees with the spawn.
 #[auto_add_system(
     plugin = crate::domain::combat::plugin::CombatDomainPlugin,
     schedule = Update,
-    config(in_set = CombatSystems::ProcessActions)
+    config(in_set = CombatSystems::ProcessActions, after = EntityLifecycleSystems::Spawning)
 )]
 #[allow(clippy::too_many_arguments)]
 pub fn process_combat_actions(
@@ -187,7 +189,7 @@ fn process_posture_action(
     let Ok(mut behavior) = behaviors.get_mut(src) else {
         return;
     };
-    if *behavior.current() != next {
+    if *behavior.current() != next || behavior.has_transition() {
         behavior.start(next);
     }
 }

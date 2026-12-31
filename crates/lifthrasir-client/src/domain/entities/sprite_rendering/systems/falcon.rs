@@ -220,6 +220,7 @@ mod tests {
             sex: 0,
             is_boss: false,
             aggressive: false,
+            sitting: false,
             name: String::new(),
             display_size: 0,
             moving: false,

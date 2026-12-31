@@ -83,6 +83,8 @@ pub struct UnitEntered {
     pub is_boss: bool,
     /// Monsters only: attacks players on sight.
     pub aggressive: bool,
+    /// Players only: seated as it enters view; false stands up a unit still shown seated.
+    pub sitting: bool,
     pub name: String,
     /// Visual size category: 0 normal, 1 small, 2 big.
     pub display_size: u32,
