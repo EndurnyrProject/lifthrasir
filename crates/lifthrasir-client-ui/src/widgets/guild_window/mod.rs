@@ -34,6 +34,7 @@ use lifthrasir_client::core::state::GameState;
 use lifthrasir_client::domain::entities::markers::LocalPlayer;
 use lifthrasir_client::domain::guild::{GuildState, GuildSystems};
 use lifthrasir_client::domain::input::{PlayerAction, UiFocus};
+use lifthrasir_client::domain::world::spawn_context::MapSpawnContext;
 use lifthrasir_client::domain::world::warp::Warping;
 use net_contract::commands::{
     GuildAllianceRequested, GuildAntagonistRemoveRequested, GuildCreateRequested,
@@ -189,7 +190,7 @@ pub(crate) struct GuildUiSession {
     generation: ZoneSessionGeneration,
     char_id: u32,
     guild_id: u32,
-    /// The session ended; nothing from it may be shown or acted on.
+    /// The session or its connection ended; nothing more from it may be shown or acted on.
     blocked: bool,
     /// The UI was reset this frame.
     reset: bool,
@@ -490,8 +491,7 @@ impl Plugin for GuildWindowPlugin {
             OnExit(GameState::InGame),
             (
                 clear_guild_focus_on_exit,
-                block_guild_ui_on_exit,
-                leave_map,
+                (block_guild_ui_on_exit, leave_map).chain(),
                 relation_dialogs::close_relation_dialogs,
             ),
         );
@@ -514,14 +514,25 @@ fn hide(roots: &mut Query<&mut Visibility, With<GuildWindowRoot>>) {
     }
 }
 
+/// The requests waiting for the player's answer, and the zone session that holds them.
+#[derive(SystemParam)]
+struct GuildRequests<'w> {
+    active_zone: Option<Res<'w, MapSpawnContext>>,
+    invite: ResMut<'w, PendingGuildInvite>,
+    alliance: ResMut<'w, relation_dialogs::PendingAllianceInvite>,
+}
+
 /// Starts the UI over when the zone session, the character or the connection changes.
+///
+/// A new connection while a zone session is active is a redirect. The server then still
+/// holds the requests that wait here: [`leave_map`] dropped those it turned down.
 fn reset_guild_ui_session(
     generation: Res<ZoneSessionGeneration>,
     zone_session: Option<Res<ZoneSession>>,
     mut disconnected: Option<MessageReader<ZoneDisconnected>>,
     mut session: ResMut<GuildUiSession>,
     mut ui: ResMut<GuildUi>,
-    mut invite: ResMut<PendingGuildInvite>,
+    mut requests: GuildRequests,
     mut roots: Query<&mut Visibility, With<GuildWindowRoot>>,
 ) {
     let disconnected = disconnected
@@ -539,8 +550,12 @@ fn reset_guild_ui_session(
     session.char_id = char_id;
     session.blocked = !generation_changed && (disconnected || character_changed);
     *ui = GuildUi::default();
-    invite.clear();
     hide(&mut roots);
+    if requests.active_zone.is_some() && !character_changed && !disconnected {
+        requests.alliance.follow(*generation);
+    } else {
+        requests.invite.clear();
+    }
 }
 
 /// Starts the UI over when the player's guild changes.
@@ -577,14 +592,17 @@ fn leave_map(
     }
 }
 
-/// Starts the UI over when the player leaves the map; a warp keeps its session.
+/// Starts the UI over when the player leaves the map. A warp keeps its session. A redirect
+/// off the map blocks it until the new connection opens: the server turned down on the way
+/// out the requests the old one still delivers.
 fn block_guild_ui_on_exit(
     warping: Option<Res<Warping>>,
+    entered: Res<State<GameState>>,
     mut session: ResMut<GuildUiSession>,
     mut ui: ResMut<GuildUi>,
     mut roots: Query<&mut Visibility, With<GuildWindowRoot>>,
 ) {
-    session.blocked = warping.is_none();
+    session.blocked = warping.is_none() || session.on_map && *entered == GameState::Connecting;
     *ui = GuildUi::default();
     hide(&mut roots);
 }

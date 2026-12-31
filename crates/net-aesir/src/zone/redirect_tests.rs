@@ -12,7 +12,9 @@ use bevy_quinnet::server::{
 };
 use bevy_quinnet::shared::ClientId;
 use net_contract::commands::{ConnectZone, LocalMapLoaded, LocalPlayerReady, ServerTrust};
-use net_contract::events::{ZoneDisconnected, ZoneEntered, ZoneServerInfoReceived};
+use net_contract::events::{
+    MapChangeRequested, ZoneDisconnected, ZoneEntered, ZoneServerInfoReceived,
+};
 use net_contract::state::ZoneSessionGeneration;
 
 use super::flow::handshake::{zone_drain_control, zone_send_hello};
@@ -305,6 +307,45 @@ fn second_move_replaces_an_unfinished_load() {
     app.world_mut().write_message(LocalMapLoaded);
     settle(&mut app, &mut [&mut west]);
     assert_eq!((east.maps_loaded(), west.maps_loaded()), (0, 1));
+    assert!(app.world().resource::<Seen>().disconnects.is_empty());
+}
+
+#[test]
+fn a_move_before_the_zone_accepts_the_session_opens_no_way_to_a_redirect() {
+    let mut east = Zone::start();
+    let mut app = client(&east);
+    app.world_mut().write_message(connect(&east, "prontera", 7));
+    wait_for(&mut app, &mut [&mut east], |app| {
+        phase(app) == ZonePhase::AuthSent
+    });
+
+    // The zone has not read the login yet.
+    for body in [Body::MapMove(default()), redirect()] {
+        app.world_mut().write_message(IncomingMessage {
+            channel: CONTROL,
+            sequence: 9,
+            body,
+        });
+        app.update();
+        assert_eq!(phase(&app), ZonePhase::AuthSent);
+    }
+    let moves = app.world().resource::<Messages<MapChangeRequested>>();
+    assert!(moves.is_empty());
+    assert_eq!(app.world().resource::<Seen>().redirects, 0);
+
+    wait_for(&mut app, &mut [&mut east], |app| {
+        app.world().resource::<Seen>().entered == 1
+    });
+    east.send(Body::MapMove(default()));
+    wait_for(&mut app, &mut [&mut east], |app| {
+        !app.world()
+            .resource::<Messages<MapChangeRequested>>()
+            .is_empty()
+    });
+    east.send(redirect());
+    wait_for(&mut app, &mut [&mut east], |app| {
+        app.world().resource::<Seen>().redirects == 1
+    });
     assert!(app.world().resource::<Seen>().disconnects.is_empty());
 }
 

@@ -65,6 +65,11 @@ impl PendingAllianceInvite {
         self.ask();
     }
 
+    /// Keeps the request over a redirect to the zone session `generation`.
+    pub(super) fn follow(&mut self, generation: ZoneSessionGeneration) {
+        self.generation = generation;
+    }
+
     fn ask(&mut self) {
         self.next_correlation = self.next_correlation.wrapping_add(1).max(1);
         self.correlation = Some(self.next_correlation);
@@ -221,6 +226,8 @@ fn interaction_is_valid(
         && guild.can_relations(session.char_id)
 }
 
+/// Drops what the player may no longer answer. An alliance request is checked against the
+/// session the UI follows, since a redirect moves both to the new one together.
 pub(crate) fn reset_invalid_relation_dialogs(
     context: RelationValidationContext,
     mut invite: ResMut<PendingAllianceInvite>,
@@ -229,15 +236,13 @@ pub(crate) fn reset_invalid_relation_dialogs(
     mut commands: Commands,
 ) {
     let invite_invalid = invite.is_pending()
-        && (context.ui_session.reset
-            || context.ui_session.blocked
-            || !interaction_is_valid(
-                &context.guild,
-                &context.zone_session,
-                *context.generation,
-                invite.generation,
-                invite.own_guild_id,
-            ));
+        && !interaction_is_valid(
+            &context.guild,
+            &context.zone_session,
+            context.ui_session.generation,
+            invite.generation,
+            invite.own_guild_id,
+        );
     if invite_invalid {
         let correlation = invite.correlation;
         invite.clear();

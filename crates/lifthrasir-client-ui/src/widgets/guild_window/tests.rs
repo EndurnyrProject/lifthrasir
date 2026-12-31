@@ -3,6 +3,7 @@ use bevy::scene::ScenePlugin;
 use bevy::state::app::StatesPlugin;
 use bevy::time::TimeUpdateStrategy;
 use lifthrasir_client::domain::guild::GuildPlugin;
+use lifthrasir_client::domain::world::spawn_context::MapSpawnContext;
 use lifthrasir_client::presentation::ui::events::{ShowSystemDialog, SystemDialogChoice};
 use net_contract::NetContractPlugin;
 use net_contract::commands::GuildAllianceResponded;
@@ -1258,6 +1259,139 @@ fn a_request_the_server_keeps_over_a_warp_outlives_it() {
         asked_alliance(&mut app).is_none(),
         "the next warp turned it down"
     );
+}
+
+/// A guild invitation and an alliance request, delivered by the connection `generation`.
+fn requests(app: &mut App, generation: ZoneSessionGeneration) {
+    for payload in [GuildIngressPayload::InviteNotified(invitation()), ravens()] {
+        app.world_mut().write_message(GuildIngress {
+            generation,
+            payload,
+        });
+    }
+    app.update();
+}
+
+/// Whether a guild invitation and an alliance request are pending.
+fn pending_requests(app: &App) -> (bool, bool) {
+    (
+        app.world().resource::<PendingGuildInvite>().is_pending(),
+        app.world()
+            .resource::<relation_dialogs::PendingAllianceInvite>()
+            .is_pending(),
+    )
+}
+
+/// Follows the server to another zone, whose connection is `generation`. `late` runs the
+/// last frame of the replaced connection.
+fn change_zone(app: &mut App, generation: u64, late: impl FnOnce(&mut App)) {
+    app.insert_resource(Warping);
+    app.world_mut()
+        .resource_mut::<NextState<GameState>>()
+        .set(GameState::Connecting);
+    late(app);
+    app.insert_resource(ZoneSessionGeneration(generation));
+    app.update();
+    enter(app, GameState::Loading);
+}
+
+#[test]
+fn requests_received_between_maps_are_answered_after_another_change_of_zone() {
+    let mut app = plugin_app();
+    app.insert_resource(MapSpawnContext::new("prontera".into(), 1, 1, ASTRID));
+    change_zone(&mut app, 10, App::update);
+    requests(&mut app, ZoneSessionGeneration(10));
+    assert_eq!(pending_requests(&app), (true, true));
+
+    // The adapter publishes a connection in no fixed order with the UI's reset.
+    app.add_systems(
+        Update,
+        (|mut generation: ResMut<ZoneSessionGeneration>| generation.0 = 11)
+            .after(GuildSystems::SessionReset)
+            .before(GuildSystems::Apply),
+    );
+    change_zone(&mut app, 11, App::update);
+    assert_eq!(pending_requests(&app), (true, true), "the server kept them");
+    assert!(asked_alliance(&mut app).is_none(), "still loading");
+
+    enter(&mut app, GameState::InGame);
+    let dialog = asked_alliance(&mut app).expect("the request is asked");
+    choose(&mut app, &dialog, true);
+    press(&mut app, GuildAction::AnswerInvite(true));
+    assert_eq!(sent::<GuildAllianceResponded>(&app)[0].guild_id, 8);
+    assert_eq!(sent::<GuildInviteResponded>(&app)[0].guild_id, 7);
+}
+
+#[test]
+fn a_change_of_zone_from_the_map_turns_its_requests_down() {
+    let mut app = plugin_app();
+    app.insert_resource(MapSpawnContext::new("prontera".into(), 1, 1, ASTRID));
+    requests(&mut app, GENERATION);
+    change_zone(&mut app, 10, |app| requests(app, GENERATION));
+    assert_eq!(pending_requests(&app), (false, false));
+
+    requests(&mut app, ZoneSessionGeneration(10));
+    assert_eq!(pending_requests(&app), (true, true), "the new zone's");
+}
+
+#[test]
+fn requests_received_after_a_warp_survive_the_change_of_zone_that_follows_it() {
+    let mut app = plugin_app();
+    app.insert_resource(MapSpawnContext::new("prontera".into(), 1, 1, ASTRID));
+    warp(&mut app);
+    app.update();
+    change_zone(&mut app, 10, |app| requests(app, GENERATION));
+    assert_eq!(pending_requests(&app), (true, true));
+}
+
+#[test]
+fn an_alliance_request_the_server_keeps_outlives_a_change_of_zone() {
+    let mut app = plugin_app();
+    app.insert_resource(MapSpawnContext::new("prontera".into(), 1, 1, ASTRID));
+    ingress(&mut app, ravens());
+    answer(&mut app, "alliance_response", GuildErrorKind::TargetOffline);
+    change_zone(&mut app, 10, App::update);
+    enter(&mut app, GameState::InGame);
+    asked_alliance(&mut app);
+
+    press_and_settle(&mut app, GuildAction::ReviewAlliance);
+    let dialog = asked_alliance(&mut app).expect("the request is asked again");
+    choose(&mut app, &dialog, true);
+    assert_eq!(sent::<GuildAllianceResponded>(&app)[0].guild_id, 8);
+}
+
+#[test]
+fn requests_received_between_maps_end_with_the_session() {
+    let load = |app: &mut App| {
+        app.insert_resource(MapSpawnContext::new("prontera".into(), 1, 1, ASTRID));
+        change_zone(app, 10, App::update);
+        requests(app, ZoneSessionGeneration(10));
+        assert_eq!(pending_requests(app), (true, true));
+    };
+
+    let mut app = plugin_app();
+    load(&mut app);
+    app.world_mut().remove_resource::<MapSpawnContext>();
+    enter(&mut app, GameState::CharacterSelection);
+    app.insert_resource(ZoneSessionGeneration(11));
+    app.update();
+    ingress(&mut app, GuildIngressPayload::Info(wardens()));
+    assert_eq!(pending_requests(&app), (false, false), "selected again");
+
+    let mut app = plugin_app();
+    load(&mut app);
+    app.world_mut().write_message(ZoneDisconnected {
+        reason: "connection lost".into(),
+    });
+    app.update();
+    assert_eq!(pending_requests(&app), (false, false), "disconnected");
+
+    let mut app = plugin_app();
+    load(&mut app);
+    app.world_mut().resource_mut::<ZoneSession>().char_id = FREYJA;
+    app.insert_resource(ZoneSessionGeneration(11));
+    app.update();
+    assert_eq!(pending_requests(&app), (false, false), "another character");
 }
 
 #[test]
