@@ -1,0 +1,138 @@
+// PF_HPCONVERSION: EF_ENERGYDRAIN3 (383) and EF_ENERGYDRAIN2 (378).
+// Five green motes arc back to the caster, each trailed by a cyan one.
+(
+    fps: 30,
+    layers: [
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (278.0, 260.0), quad: (4.0, 4.0), color: (94, 255, 142, 0)),
+                (at: 3, offset: (265.0, 240.0), quad: (14.0, 14.0), color: (94, 255, 142, 220)),
+                (at: 7, offset: (270.0, 207.0), quad: (19.0, 19.0), color: (94, 255, 142, 255)),
+                (at: 10, offset: (292.0, 206.0), quad: (22.0, 22.0), color: (94, 255, 142, 255)),
+                (at: 13, offset: (312.0, 230.0), quad: (15.0, 15.0), color: (94, 255, 142, 195)),
+                (at: 15, offset: (319.0, 236.0), quad: (4.0, 4.0), color: (94, 255, 142, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 2, offset: (285.0, 251.0), quad: (8.0, 8.0), color: (77, 212, 255, 0)),
+                (at: 5, offset: (272.0, 231.0), quad: (28.0, 28.0), color: (77, 212, 255, 220)),
+                (at: 9, offset: (277.0, 198.0), quad: (36.0, 36.0), color: (77, 212, 255, 255)),
+                (at: 12, offset: (300.0, 197.0), quad: (48.0, 48.0), color: (77, 212, 255, 255)),
+                (at: 15, offset: (312.0, 230.0), quad: (30.0, 30.0), color: (77, 212, 255, 195)),
+                (at: 17, offset: (319.0, 236.0), quad: (8.0, 8.0), color: (77, 212, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 1, offset: (347.0, 275.0), quad: (4.0, 4.0), color: (94, 255, 142, 0)),
+                (at: 4, offset: (365.0, 266.0), quad: (14.0, 14.0), color: (94, 255, 142, 220)),
+                (at: 8, offset: (371.0, 237.0), quad: (19.0, 19.0), color: (94, 255, 142, 255)),
+                (at: 11, offset: (352.0, 213.0), quad: (22.0, 22.0), color: (94, 255, 142, 255)),
+                (at: 14, offset: (328.0, 231.0), quad: (15.0, 15.0), color: (94, 255, 142, 195)),
+                (at: 16, offset: (319.0, 236.0), quad: (4.0, 4.0), color: (94, 255, 142, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 3, offset: (354.0, 266.0), quad: (8.0, 8.0), color: (77, 212, 255, 0)),
+                (at: 6, offset: (372.0, 257.0), quad: (28.0, 28.0), color: (77, 212, 255, 220)),
+                (at: 10, offset: (378.0, 228.0), quad: (36.0, 36.0), color: (77, 212, 255, 255)),
+                (at: 13, offset: (359.0, 204.0), quad: (48.0, 48.0), color: (77, 212, 255, 255)),
+                (at: 16, offset: (328.0, 231.0), quad: (30.0, 30.0), color: (77, 212, 255, 195)),
+                (at: 18, offset: (319.0, 236.0), quad: (8.0, 8.0), color: (77, 212, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 0, offset: (295.0, 190.0), quad: (4.0, 4.0), color: (94, 255, 142, 0)),
+                (at: 3, offset: (306.0, 170.0), quad: (14.0, 14.0), color: (94, 255, 142, 220)),
+                (at: 7, offset: (331.0, 173.0), quad: (19.0, 19.0), color: (94, 255, 142, 255)),
+                (at: 10, offset: (340.0, 196.0), quad: (22.0, 22.0), color: (94, 255, 142, 255)),
+                (at: 13, offset: (325.0, 225.0), quad: (15.0, 15.0), color: (94, 255, 142, 195)),
+                (at: 15, offset: (319.0, 236.0), quad: (4.0, 4.0), color: (94, 255, 142, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 2, offset: (302.0, 181.0), quad: (8.0, 8.0), color: (77, 212, 255, 0)),
+                (at: 5, offset: (313.0, 161.0), quad: (28.0, 28.0), color: (77, 212, 255, 220)),
+                (at: 9, offset: (338.0, 164.0), quad: (36.0, 36.0), color: (77, 212, 255, 255)),
+                (at: 12, offset: (347.0, 187.0), quad: (48.0, 48.0), color: (77, 212, 255, 255)),
+                (at: 15, offset: (325.0, 225.0), quad: (30.0, 30.0), color: (77, 212, 255, 195)),
+                (at: 17, offset: (319.0, 236.0), quad: (8.0, 8.0), color: (77, 212, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 2, offset: (287.0, 282.0), quad: (4.0, 4.0), color: (94, 255, 142, 0)),
+                (at: 5, offset: (282.0, 269.0), quad: (14.0, 14.0), color: (94, 255, 142, 220)),
+                (at: 9, offset: (287.0, 250.0), quad: (19.0, 19.0), color: (94, 255, 142, 255)),
+                (at: 12, offset: (303.0, 242.0), quad: (22.0, 22.0), color: (94, 255, 142, 255)),
+                (at: 15, offset: (314.0, 240.0), quad: (15.0, 15.0), color: (94, 255, 142, 195)),
+                (at: 17, offset: (319.0, 236.0), quad: (4.0, 4.0), color: (94, 255, 142, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 4, offset: (294.0, 273.0), quad: (8.0, 8.0), color: (77, 212, 255, 0)),
+                (at: 7, offset: (289.0, 260.0), quad: (28.0, 28.0), color: (77, 212, 255, 220)),
+                (at: 11, offset: (295.0, 241.0), quad: (36.0, 36.0), color: (77, 212, 255, 255)),
+                (at: 14, offset: (310.0, 233.0), quad: (48.0, 48.0), color: (77, 212, 255, 255)),
+                (at: 17, offset: (314.0, 240.0), quad: (30.0, 30.0), color: (77, 212, 255, 195)),
+                (at: 19, offset: (319.0, 236.0), quad: (8.0, 8.0), color: (77, 212, 255, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 1, offset: (364.0, 201.0), quad: (4.0, 4.0), color: (94, 255, 142, 0)),
+                (at: 4, offset: (361.0, 182.0), quad: (14.0, 14.0), color: (94, 255, 142, 220)),
+                (at: 8, offset: (350.0, 179.0), quad: (19.0, 19.0), color: (94, 255, 142, 255)),
+                (at: 11, offset: (338.0, 203.0), quad: (22.0, 22.0), color: (94, 255, 142, 255)),
+                (at: 14, offset: (324.0, 228.0), quad: (15.0, 15.0), color: (94, 255, 142, 195)),
+                (at: 16, offset: (319.0, 236.0), quad: (4.0, 4.0), color: (94, 255, 142, 0)),
+            ],
+        ),
+        (
+            textures: ["ro://data/texture/effect/pok1.tga"],
+            blend: Add,
+            keys: [
+                (at: 3, offset: (371.0, 192.0), quad: (8.0, 8.0), color: (77, 212, 255, 0)),
+                (at: 6, offset: (369.0, 173.0), quad: (28.0, 28.0), color: (77, 212, 255, 220)),
+                (at: 10, offset: (357.0, 170.0), quad: (36.0, 36.0), color: (77, 212, 255, 255)),
+                (at: 13, offset: (346.0, 194.0), quad: (48.0, 48.0), color: (77, 212, 255, 255)),
+                (at: 16, offset: (324.0, 228.0), quad: (30.0, 30.0), color: (77, 212, 255, 195)),
+                (at: 18, offset: (319.0, 236.0), quad: (8.0, 8.0), color: (77, 212, 255, 0)),
+            ],
+        ),
+        // EF_TRANSBLUEBODY (379): approximate the brief blue tint with a halo.
+        (
+            textures: ["ro://data/texture/effect/glow11.bmp"],
+            blend: Add,
+            keys: [
+                (at: 14, offset: (319.0, 236.0), quad: (48.0, 60.0), color: (75, 238, 255, 0)),
+                (at: 17, offset: (319.0, 236.0), quad: (104.0, 157.0), color: (70, 193, 255, 220)),
+                (at: 20, offset: (319.0, 235.0), quad: (122.0, 188.0), color: (53, 121, 255, 200)),
+                (at: 27, offset: (319.0, 224.0), quad: (102.0, 155.0), color: (52, 97, 255, 0)),
+            ],
+        ),
+    ],
+)

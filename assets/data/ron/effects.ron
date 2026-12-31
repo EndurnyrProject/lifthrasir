@@ -1830,9 +1830,9 @@
             color: (1.0, 1.0, 1.0, 1.0),
             repeating: false,
         ),
-        357: ( // LK_CONCENTRATION -- EF_LKCONCENTRATION uses twohand.str.
+        357: ( // LK_CONCENTRATION -- EF_LKCONCENTRATION shares Two-Hand Quicken's visual and sound.
             visuals: [Str("twohand.str")],
-            sound: None,
+            sound: Some("effect/knight_twohandquicken.wav"),
             placement: Caster,
             color: (1.0, 1.0, 1.0, 1.0),
             repeating: false,
@@ -1938,11 +1938,11 @@
             repeating: false,
         ),
         // --- Professor (PF_*) ------------------------------------------------
-        373: ( // PF_HPCONVERSION -- approximate conversion flash.
-            visuals: [Str("heal.strfx.ron")],
+        373: ( // PF_HPCONVERSION -- energy drain (383, 378) followed by a blue halo (379).
+            visuals: [Str("health_conversion.strfx.ron")],
             sound: Some("effect/ef_soulstrike.wav"),
             placement: Caster,
-            color: (0.65, 0.75, 1.0, 1.0),
+            color: (1.0, 1.0, 1.0, 1.0),
             repeating: false,
         ),
         374: ( // PF_SOULCHANGE -- approximate recipient flash.
